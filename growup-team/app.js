@@ -1925,7 +1925,7 @@ function vObiettivo(){
     <h2 style="margin-top:4px">Quanto vorresti guadagnare al mese?</h2>
     <p class="small">Scrivi la cifra e per quando: qui vedrai la tappa che la vale e il percorso per arrivarci.</p>
     <button class="btn primary wide" style="margin-top:8px" data-act="obiettivo-modifica">Scrivi il tuo obiettivo</button>
-  </div>${versioneSemplice() ? `${vProssimaTappa()}${vVediTutto(vComeArrivarci(st.profilo.id, "io"))}`
+  </div>${versioneSemplice() ? `${vProssimaTappa()}${vModelloDuplicare()}${vVediTutto(vComeArrivarci(st.profilo.id, "io"))}`
     : `${vModelloDuplicare()}${vProssimaQualifica()}${vReportDaImportare()}${vComeArrivarci(st.profilo.id, "io")}`}`;
   const t = tappaPerCifra(o.cifra_mese), S = st.stages, { indice, attuale } = percorso();
   const fino = t ? S.findIndex(s => s.chiave === t.tappa.chiave) : -1;
@@ -1942,7 +1942,7 @@ function vObiettivo(){
     <div class="spread"><span><span class="small">La tappa che vale la tua cifra</span><br><b>${esc(t.tappa.nome)}</b></span>
       <span class="num">${euro(t.tappa.guadagno_mese)}<span class="small"> /mese*</span></span></div>
     <p class="nota" style="margin-top:6px">* ${notaGuadagni()}</p>
-  </div>` : ""}${vProssimaTappa()}${vVediTutto(`${t ? vPercorsoDiamante(t) : ""}${vComeArrivarci(st.profilo.id, "io")}`)}` : `
+  </div>` : ""}${vProssimaTappa()}${vModelloDuplicare()}${vVediTutto(`${t ? vPercorsoDiamante(t) : ""}${vComeArrivarci(st.profilo.id, "io")}`)}` : `
   ${t ? `<div class="card">
     <span class="eyebrow">La tappa che vale la tua cifra</span>
     <div class="spread" style="margin-top:4px"><h2>${esc(t.tappa.nome)}</h2><span class="num">${euro(t.tappa.guadagno_mese)}<span class="small"> /mese*</span></span></div>
@@ -1959,7 +1959,8 @@ function vObiettivo(){
   ${vComeArrivarci(st.profilo.id, "io")}`}`;
 }
 /* «Il modello da duplicare» (29 novembre 2026, scelta di Stefano): il disegno fisso del Path to Bronze, subito prima di «Il tuo
-   percorso fino a Diamante» (senza percorso, nello stesso punto). «Tu» in alto e tre persone sotto, ciascuno con la soglia del
+   percorso fino a Diamante» (senza percorso, nello stesso punto). Nella versione semplificata resta in vista, subito prima di
+   «Vedi tutto il percorso» (anche a percorso chiuso). «Tu» in alto e tre persone sotto, ciascuno con la soglia del
    Path to Bronze (soglia(), oggi 100 VP). È un modello e non uno stato: colori neutri (--modello-*), niente dati della persona,
    niente cifre in euro, niente pulsanti né animazioni. La frase è un'eccezione voluta alla regola «niente suggerimenti»
    (vedi CLAUDE.md). SVG con viewBox: si stringe con lo schermo e i testi nei cerchi non vanno mai a capo. */

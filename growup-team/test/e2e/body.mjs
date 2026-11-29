@@ -9344,6 +9344,50 @@ const controllaModello = async (pg, chi, vp) => {
   DB.obiettivi = (DB.obiettivi || []).filter(o => !tutti.includes(o.partner_id));
 }
 
+// 121. «Il modello da duplicare» nella versione semplificata per chi inizia (29 novembre 2026, scelta di Stefano): la card si
+//      vede anche lì, subito prima del pulsante «Vedi tutto il percorso», quindi resta in vista anche a percorso chiuso.
+//      Aprendo il percorso non si ripete; il percorso fino a Diamante compare sotto il pulsante, come prima.
+{
+  const giorno = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), ora = new Date().toISOString();
+  DB.partners.push({ id:"mo121", nome:"Nina Nuova", sponsor_id:"R", invitato_da:"R", stato:"attivo", chiave:"d5".repeat(16), codice_invito:"MO121X",
+    codice_amway:"7921010", data_iscrizione:giorno(-3), privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora, conPercorso:true });
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + "d5".repeat(16)));
+  await page.getByText("Ciao Nina").waitFor();
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  check(await page.evaluate(() => GROWUP_TEST.versioneSemplice()), "121: Nina vede la versione semplificata");
+  await page.click("button[data-act=vista-obiettivo]"); await page.locator(".card.visione").waitFor(); await page.waitForTimeout(200);
+  /* cosa viene subito dopo la card del modello e subito prima */
+  const vicini = () => page.locator("#app .card.modello-duplicare").evaluate(c => ({
+    dopo:c.nextElementSibling && (c.nextElementSibling.matches("button[data-act=percorso-tutto]") ? "vedi-tutto" : c.nextElementSibling.className),
+    prima:c.previousElementSibling && (c.previousElementSibling.classList.contains("prossima-tappa") ? "prossima-tappa" : c.previousElementSibling.className) }));
+  let v = await vicini();
+  check(v.dopo === "vedi-tutto" && v.prima === "prossima-tappa", "121 semplice, percorso chiuso: il modello subito prima di «Vedi tutto il percorso», dopo «La prossima tappa» (" + JSON.stringify(v) + ")");
+  check(await page.locator("button[data-act=percorso-tutto]").getAttribute("aria-expanded") === "false" && await page.locator("#app .card.modello-duplicare").isVisible()
+    && !(await page.getByText("Il tuo percorso fino a Diamante").count()), "121 semplice: a percorso chiuso il modello resta in vista");
+  await controllaModello(page, "121 semplice", "100");
+  const ritagli = { light:[], dark:[] };
+  const foto = async titolo => { await page.locator("#app .card.modello-duplicare").evaluate(c => window.scrollTo(0, c.getBoundingClientRect().top + window.scrollY - 70));
+    await page.waitForTimeout(100);
+    for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(80);
+      ritagli[tema].push({ titolo, png:await page.screenshot({ clip:{ x:0, y:0, width:360, height:780 } }) }); } await page.emulateMedia({ colorScheme:"light" }); };
+  await foto("Semplificata · percorso chiuso");
+  await page.click("button[data-act=percorso-tutto]");
+  await page.getByText("Il tuo percorso fino a Diamante").waitFor();
+  v = await vicini();
+  const dopoBottone = await page.evaluate(() => { const b = document.querySelector("button[data-act=percorso-tutto]"), d = [...document.querySelectorAll("#app .card")].find(c => /Il tuo percorso fino a Diamante/.test(c.textContent));
+    return !!(b.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING); });
+  check(v.dopo === "vedi-tutto" && await page.locator("#app .card.modello-duplicare").count() === 1 && dopoBottone,
+    "121 semplice, percorso aperto: il modello una volta sola, prima del pulsante; il percorso fino a Diamante sotto il pulsante");
+  await foto("Semplificata · percorso aperto");
+  await page.click("button[data-act=percorso-tutto]");
+  check(await page.locator("#app .card.modello-duplicare").isVisible() && !(await page.getByText("Il tuo percorso fino a Diamante").count()), "121 semplice: richiudendo, il modello resta");
+  await ctx.close();
+  await tavola(S + "/e2e/121-modello-semplice-light.png", ritagli.light); await tavola(S + "/e2e/121-modello-semplice-dark.png", ritagli.dark, true);
+  check(!errori.length, "121: nessun errore nella pagina");
+  DB.partners = DB.partners.filter(p => p.id !== "mo121");
+  DB.obiettivi = (DB.obiettivi || []).filter(o => o.partner_id !== "mo121");
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }
