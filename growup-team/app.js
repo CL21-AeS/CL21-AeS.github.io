@@ -1926,7 +1926,7 @@ function vObiettivo(){
     <p class="small">Scrivi la cifra e per quando: qui vedrai la tappa che la vale e il percorso per arrivarci.</p>
     <button class="btn primary wide" style="margin-top:8px" data-act="obiettivo-modifica">Scrivi il tuo obiettivo</button>
   </div>${versioneSemplice() ? `${vProssimaTappa()}${vVediTutto(vComeArrivarci(st.profilo.id, "io"))}`
-    : `${vProssimaQualifica()}${vReportDaImportare()}${vComeArrivarci(st.profilo.id, "io")}`}`;
+    : `${vModelloDuplicare()}${vProssimaQualifica()}${vReportDaImportare()}${vComeArrivarci(st.profilo.id, "io")}`}`;
   const t = tappaPerCifra(o.cifra_mese), S = st.stages, { indice, attuale } = percorso();
   const fino = t ? S.findIndex(s => s.chiave === t.tappa.chiave) : -1;
   const giaFatto = fino >= 0 && indice > fino;
@@ -1952,10 +1952,28 @@ function vObiettivo(){
       : mancano === 1 ? "È la tua tappa attuale." : `Da qui: ${mancano} tappe, compresa quella attuale.`}</p>
     <p class="nota">* ${notaGuadagni()}</p>
   </div>
-  ${vPercorsoDiamante(t)}` : ""}
+  ${vModelloDuplicare()}
+  ${vPercorsoDiamante(t)}` : vModelloDuplicare()}
   ${vProssimaQualifica()}
   ${vReportDaImportare()}
   ${vComeArrivarci(st.profilo.id, "io")}`}`;
+}
+/* «Il modello da duplicare» (29 novembre 2026, scelta di Stefano): il disegno fisso del Path to Bronze, subito prima di «Il tuo
+   percorso fino a Diamante» (senza percorso, nello stesso punto). «Tu» in alto e tre persone sotto, ciascuno con la soglia del
+   Path to Bronze (soglia(), oggi 100 VP). È un modello e non uno stato: colori neutri (--modello-*), niente dati della persona,
+   niente cifre in euro, niente pulsanti né animazioni. La frase è un'eccezione voluta alla regola «niente suggerimenti»
+   (vedi CLAUDE.md). SVG con viewBox: si stringe con lo schermo e i testi nei cerchi non vanno mai a capo. */
+function vModelloDuplicare(){
+  const vp = `${num(soglia())} VP`, sotto = [48, 140, 232];
+  return `<div class="card modello-duplicare">
+    <span class="eyebrow">Il modello da duplicare</span>
+    <svg class="modello" viewBox="0 0 280 178" role="img" aria-label="Tu e tre linee, ${vp} ciascuno" focusable="false">
+      ${sotto.map(x => `<line x1="140" y1="40" x2="${x}" y2="142"/>`).join("")}
+      <circle cx="140" cy="40" r="36"/><text x="140" y="31" class="tu">Tu</text><text x="140" y="53">${vp}</text>
+      ${sotto.map(x => `<circle cx="${x}" cy="142" r="33"/><text x="${x}" y="142">${vp}</text>`).join("")}
+    </svg>
+    <p class="modello-testo">Tu e 3 persone, ${vp} ciascuno: è il Path to Bronze. Insegnalo alle tue 3 e loro alle loro: duplicando questo modello costruisci la strada verso ciò che vuoi.</p>
+  </div>`;
 }
 /* «Il tuo percorso fino a Diamante», con la tappa dell'obiettivo evidenziata (t = tappaPerCifra) */
 function vPercorsoDiamante(t){

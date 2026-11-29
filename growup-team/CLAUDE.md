@@ -30,6 +30,11 @@
   calcolata per quella persona con la stessa funzione (`strategia(null, pid)`), solo dai dati della mappa: la sua
   situazione, la sua prossima tappa vera, cosa manca con i numeri e la strada consigliata con la logica delle caselle. Le
   caselle salvate da quella persona non si vedono mai (restano solo sue); niente cifre in euro, niente proiezioni.
+  Eccezione voluta da Stefano (29 novembre 2026): **«Il modello da duplicare»** nella pagina Obiettivo, subito prima di «Il tuo
+  percorso fino a Diamante» (`vModelloDuplicare`): il disegno fisso del Path to Bronze (Tu e 3 persone con la soglia del Path
+  to Bronze ciascuno) e la frase di Stefano «…Insegnalo alle tue 3 e loro alle loro: duplicando questo modello costruisci la
+  strada verso ciò che vuoi.», identica. Colori neutri (è un modello, non uno stato), niente dati della persona, niente euro,
+  niente pulsanti né animazioni.
 - **Versione semplificata per chi inizia**: nei primi 30 giorni del percorso di partenza una parte dell'app si nasconde
   (Verifica, Storico, promemoria dell'import, percorso completo dell'Obiettivo, Gruppo senza partner sotto). La regola sta
   in una sola funzione, `versioneSemplice()` in `app.js`: ogni cosa nuova da nascondere a chi inizia passa da lì. Si
