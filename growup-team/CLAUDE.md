@@ -34,7 +34,8 @@
   percorso fino a Diamante» (`vModelloDuplicare`): il disegno fisso del Path to Bronze (Tu e 3 persone con la soglia del Path
   to Bronze ciascuno) e la frase di Stefano «…Insegnalo alle tue 3 e loro alle loro: duplicando questo modello costruisci la
   strada verso ciò che vuoi.», identica. Colori neutri (è un modello, non uno stato), niente dati della persona, niente euro,
-  niente pulsanti né animazioni.
+  niente pulsanti né animazioni. Si vede anche nella versione semplificata, subito prima di «Vedi tutto il percorso» (in vista anche
+  a percorso chiuso).
 - **Versione semplificata per chi inizia**: nei primi 30 giorni del percorso di partenza una parte dell'app si nasconde
   (Verifica, Storico, promemoria dell'import, percorso completo dell'Obiettivo, Gruppo senza partner sotto). La regola sta
   in una sola funzione, `versioneSemplice()` in `app.js`: ogni cosa nuova da nascondere a chi inizia passa da lì. Si

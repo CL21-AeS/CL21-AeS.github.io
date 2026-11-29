@@ -3,6 +3,16 @@
 Ultimo aggiornamento: 29 novembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+## «Il modello da duplicare» anche per chi inizia (29 novembre 2026, scelta di Stefano, app v144, database non toccato)
+
+- Nella **versione semplificata** (`versioneSemplice()`) la card «Il modello da duplicare» si vede subito prima del pulsante
+  **«Vedi tutto il percorso»**, dopo «La prossima tappa»: resta in vista anche quando il percorso è chiuso. Aprendo il percorso
+  non si ripete; «Il tuo percorso fino a Diamante» e «Come arrivarci» compaiono sotto il pulsante, come prima.
+- Stessa card dell'app completa (`vModelloDuplicare()`), nessun'altra differenza. La prova (`prova/`) si aggiorna da sola.
+Test: interfaccia sezione 121 (versione semplificata: posizione prima del pulsante con il percorso chiuso e aperto, una volta
+sola, richiudendo resta; gli stessi controlli della sezione 120 su frase, disegno, colori, contrasto e 360 px; anteprime
+`design/anteprime/121-modello-semplice-light/dark.png`).
+
 ## «Il modello da duplicare» nella pagina Obiettivo (29 novembre 2026, scelta di Stefano, app v143, database non toccato)
 
 - Nell'app completa, subito prima di **«Il tuo percorso fino a Diamante»**, una card nuova con un **disegno fisso del Path to
