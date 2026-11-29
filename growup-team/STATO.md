@@ -1,7 +1,27 @@
 # Growup Team — a che punto siamo
 
-Ultimo aggiornamento: 28 novembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
+Ultimo aggiornamento: 29 novembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
+
+## «Il modello da duplicare» nella pagina Obiettivo (29 novembre 2026, scelta di Stefano, app v143, database non toccato)
+
+- Nell'app completa, subito prima di **«Il tuo percorso fino a Diamante»**, una card nuova con un **disegno fisso del Path to
+  Bronze**: un cerchio in alto con «Tu» e «100 VP», collegato con tre linee a tre cerchi sotto con «100 VP». Sotto il disegno la
+  frase di Stefano, identica: «Tu e 3 persone, 100 VP ciascuno: è il Path to Bronze. Insegnalo alle tue 3 e loro alle loro:
+  duplicando questo modello costruisci la strada verso ciò che vuoi.».
+- **Colori neutri** (grigio caldo con bordo scuro, variabili `--modello-*` in chiaro e scuro): è un modello, non uno stato, quindi
+  niente verde, pesca o ambra. Contrasto almeno AA. Niente dati della persona, niente euro, niente pulsanti né animazioni.
+- Disegno in SVG dentro l'app (niente immagini): si stringe con lo schermo, a 360 px sta tutto e i testi nei cerchi restano su
+  una riga. Per i lettori di schermo: «Tu e tre linee, 100 VP ciascuno».
+- «100 VP» segue la **soglia del Path to Bronze** nelle impostazioni (`soglia()`, oggi 100): se cambia, disegno, frase e
+  descrizione si aggiornano da soli.
+- Senza obiettivo (caso raro: di solito «Da dove parti?» lo chiede prima) la card sta nello stesso punto, sotto «Scrivi il tuo
+  obiettivo». La frase è una nuova eccezione alla regola «niente suggerimenti», scritta in `CLAUDE.md`.
+- Funzione nuova `vModelloDuplicare()`. La versione di prova (`prova/`) usa lo stesso `app.js`: si aggiorna da sola.
+Test: interfaccia sezione 120 (posizione subito prima del percorso, anche per un Platino con «La prossima qualifica»; frase
+identica; quattro cerchi e tre linee; descrizione per i lettori di schermo; niente euro, pulsanti o animazioni; colori neutri e
+contrasto in chiaro e scuro; tutto nello schermo a 360 px e testi dentro i cerchi; la soglia a 150 si vede nel disegno e nella
+frase; anteprime `design/anteprime/120-modello-light/dark.png`).
 
 ## Il nuovo ordine di Io (28 novembre 2026, scelta di Stefano, app v142, database non toccato)
 

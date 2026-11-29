@@ -9230,6 +9230,120 @@ async function tavola(path, ritagli, scuro){
   DB.obiettivi = DB.obiettivi.filter(o => !tutti.includes(o.partner_id));
 }
 
+// 120. «Il modello da duplicare» (29 novembre 2026, scelta di Stefano). Nella pagina Obiettivo, subito prima di «Il tuo
+//      percorso fino a Diamante», un disegno fisso del Path to Bronze: «Tu» in alto e tre persone sotto, ciascuno con la soglia
+//      del Path to Bronze (oggi 100 VP), e sotto la frase di Stefano. Colori neutri (è un modello, non uno stato), contrasto
+//      almeno AA in chiaro e scuro, niente dati della persona, niente euro, niente pulsanti né animazioni. Sta tutto a 360 px
+//      e i testi nei cerchi restano su una riga. Per i lettori di schermo: «Tu e tre linee, 100 VP ciascuno».
+//      La soglia viene dalle impostazioni: se cambia, disegno e testo la seguono.
+const FRASE_MODELLO = vp => `Tu e 3 persone, ${vp} VP ciascuno: è il Path to Bronze. Insegnalo alle tue 3 e loro alle loro: duplicando questo modello costruisci la strada verso ciò che vuoi.`;
+/* controlli comuni sulla card del modello (usati anche dalla sezione 121): forma, testi, colori, contrasto e misure a 360 px */
+const controllaModello = async (pg, chi, vp) => {
+  const card = pg.locator("#app .card.modello-duplicare");
+  check(await card.count() === 1, chi + ": la card «Il modello da duplicare» c'è, una volta");
+  check((await card.locator(".eyebrow").innerText()).trim().toLowerCase() === "il modello da duplicare", chi + ": il titolo della card");
+  check((await card.locator("p.modello-testo").innerText()).trim() === FRASE_MODELLO(vp), chi + ": la frase sotto il disegno, identica");
+  const svg = card.locator("svg.modello");
+  check(await svg.getAttribute("role") === "img" && await svg.getAttribute("aria-label") === `Tu e tre linee, ${vp} VP ciascuno`,
+    chi + ": il disegno ha la descrizione per i lettori di schermo");
+  const testi = await svg.locator("text").allTextContents();
+  check(await svg.locator("circle").count() === 4 && await svg.locator("line").count() === 3
+    && JSON.stringify(testi.map(t => t.trim())) === JSON.stringify(["Tu", `${vp} VP`, `${vp} VP`, `${vp} VP`, `${vp} VP`]),
+    chi + ": quattro cerchi (Tu in alto, tre sotto) e tre linee (" + testi.join(" | ") + ")");
+  const testoCard = await card.innerText();
+  check(!testoCard.includes("€") && !/euro/i.test(testoCard) && !(await card.locator("button, a, input, select, textarea, details").count()),
+    chi + ": niente euro, niente pulsanti o link");
+  const fermo = await card.evaluate(c => !c.querySelector("animate, animateTransform, animateMotion, set")
+    && [c, ...c.querySelectorAll("*")].every(e => { const s = getComputedStyle(e); return s.animationName === "none" && (parseFloat(s.transitionDuration) || 0) === 0; }));
+  check(fermo, chi + ": niente animazioni");
+  for(const tema of ["light", "dark"]){
+    await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80);
+    const c = await card.evaluate(el => {
+      const rgb = s => (s.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+      const lum = s => { const [r, g, b] = rgb(s).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const contrasto = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      /* grigio caldo: croma (distanza dal grigio puro) sotto 0,1 e rosso ≥ verde ≥ blu. Il verde dell'app (#127256) ha croma
+         0,38, la pesca (#f08a4b) 0,65, l'ambra (#8a5f00) 0,54 */
+      const caldo = s => { const [r, g, b] = rgb(s).map(v => v / 255); return Math.max(r, g, b) - Math.min(r, g, b) < 0.1 && r >= g && g >= b; };
+      const cs = (sel, p) => getComputedStyle(el.querySelector(sel))[p];
+      const fondoCard = getComputedStyle(el).backgroundColor, cerchio = cs("svg.modello circle", "fill"), bordo = cs("svg.modello circle", "stroke"),
+        linea = cs("svg.modello line", "stroke"), testo = cs("svg.modello text", "fill"), frase = cs("p.modello-testo", "color");
+      return { testoCerchio:contrasto(testo, cerchio), bordoCard:contrasto(bordo, fondoCard), bordoCerchio:contrasto(bordo, cerchio), lineaCard:contrasto(linea, fondoCard),
+        fraseCard:contrasto(frase, fondoCard), neutri:[cerchio, bordo, linea, testo].every(caldo), colori:[cerchio, bordo, linea, testo].join(" ") };
+    });
+    check(c.testoCerchio >= 4.5 && c.fraseCard >= 4.5, `${chi} (${tema}): testi con contrasto almeno AA (nei cerchi ${c.testoCerchio.toFixed(1)}, frase ${c.fraseCard.toFixed(1)})`);
+    check(c.bordoCard >= 3 && c.lineaCard >= 3 && c.bordoCerchio >= 3,
+      `${chi} (${tema}): bordi e linee visibili, almeno 3:1 (bordo ${c.bordoCard.toFixed(1)}, linee ${c.lineaCard.toFixed(1)}, bordo sul cerchio ${c.bordoCerchio.toFixed(1)})`);
+    check(c.neutri, `${chi} (${tema}): colori neutri (grigio caldo), niente verde, pesca o ambra (${c.colori})`);
+  }
+  await pg.emulateMedia({ colorScheme:"light" });
+  const m = await card.evaluate(el => {
+    const s = el.querySelector("svg.modello"), r = s.getBoundingClientRect();
+    /* ogni testo sta dentro il suo cerchio, con margine: larghezza del testo < diametro, su una riga sola */
+    const cerchi = [...s.querySelectorAll("circle")].map(c => ({ x:+c.getAttribute("cx"), y:+c.getAttribute("cy"), r:+c.getAttribute("r") }));
+    const dentro = [...s.querySelectorAll("text")].every(t => { const b = t.getBBox(), cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+      const c = cerchi.find(c => Math.hypot(c.x - cx, c.y - cy) < c.r);
+      return c && b.width < 2 * c.r - 8 && b.height < parseFloat(getComputedStyle(t).fontSize) * 1.6; });
+    return { sinistra:r.left, destra:r.right, largo:document.documentElement.scrollWidth, dentro, alto:r.height };
+  });
+  check(m.sinistra >= 0 && m.destra <= 360 && m.largo <= 360 && m.alto > 100, `${chi}: il disegno sta tutto nello schermo a 360 px, senza scorrimento (${Math.round(m.sinistra)}–${Math.round(m.destra)}, pagina ${m.largo})`);
+  check(m.dentro, chi + ": i testi stanno dentro i cerchi, su una riga");
+};
+{
+  const id = n => "a1200000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const giorno = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), quando = n => new Date(Date.now() + n * 864e5).toISOString();
+  const ora = new Date().toISOString(), chiave = n => "c" + String(n).padStart(2, "0") + "0".repeat(29);
+  const tutti = [id(10), id(11)];
+  DB.partners.push({ id:id(10), nome:"Mara Modello", sponsor_id:"R", stato:"attivo", codice_invito:"MM120X", codice_amway:"7920010", chiave:chiave(10),
+    privacy_accettata_il:quando(-300), confermato_il:ora, partenza_confermata_il:ora, creato_il:quando(-300), ultimo_aggiornamento:ora, data_iscrizione:giorno(-700) });
+  DB.partners.push({ id:id(11), nome:"Pino Platino", sponsor_id:"R", stato:"attivo", codice_invito:"PP120X", codice_amway:"7920011", chiave:chiave(11), qualifica_iniziale:"platino",
+    prossima_qualifica:"rubino", privacy_accettata_il:quando(-300), confermato_il:ora, partenza_confermata_il:ora, creato_il:quando(-300), ultimo_aggiornamento:ora, data_iscrizione:giorno(-900) });
+  const apriObiettivo = async n => { const r = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + chiave(n));
+    await r.page.locator(".testata h1").waitFor(); if(await r.page.locator(".sheet").count()) await r.page.click(".sheet [data-act=chiudi]");
+    await r.page.click("button[data-act=vista-obiettivo]"); await r.page.locator(".card.visione").waitFor(); await r.page.waitForTimeout(200); return r; };
+  /* le card di Obiettivo dall'alto in basso, col loro nome */
+  const carteObiettivo = pg => pg.evaluate(() => [...document.querySelectorAll("#app .card")].filter(c => !c.parentElement.closest(".card")).map(c =>
+    c.classList.contains("visione") ? "obiettivo" : c.classList.contains("modello-duplicare") ? "modello" : c.classList.contains("prossima-qualifica") ? "prossima-qualifica"
+    : c.classList.contains("consigli") || c.querySelector("details.consigli") ? "come-arrivarci"
+    : /Il tuo percorso fino a Diamante/i.test(c.innerText) ? "percorso" : /La tappa che vale la tua cifra/i.test(c.innerText) ? "tappa" : "?" + c.className));
+  const ritagli = { light:[], dark:[] };
+  const foto = async (pg, titolo) => { await pg.locator("#app .card.modello-duplicare").evaluate(c => window.scrollTo(0, c.getBoundingClientRect().top + window.scrollY - 70));
+    await pg.waitForTimeout(100);
+    for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80);
+      ritagli[tema].push({ titolo, png:await pg.screenshot({ clip:{ x:0, y:0, width:360, height:780 } }) }); } await pg.emulateMedia({ colorScheme:"light" }); };
+
+  // app completa: obiettivo, tappa che vale la cifra, il modello, subito dopo il percorso fino a Diamante
+  ({ ctx, page } = await apriObiettivo(10));
+  let o = await carteObiettivo(page);
+  check(o.indexOf("modello") >= 0 && o[o.indexOf("modello") + 1] === "percorso" && o[o.indexOf("modello") - 1] === "tappa" && o.filter(x => x === "modello").length === 1,
+    "120 app completa: il modello subito prima di «Il tuo percorso fino a Diamante», dopo la tappa che vale la cifra (" + o.join(",") + ")");
+  check(!(await page.locator("button[data-act=percorso-tutto]").count()), "120 app completa: niente «Vedi tutto il percorso» (non è la versione semplificata)");
+  await controllaModello(page, "120 app completa", "100");
+  check(!(await page.locator("#app .card.modello-duplicare").innerText()).includes("Mara"), "120 app completa: nessun dato della persona nella card");
+  await foto(page, "App completa · Obiettivo");
+  await ctx.close();
+
+  // Platino: con «La prossima qualifica» il modello resta subito prima del percorso
+  ({ ctx, page } = await apriObiettivo(11));
+  o = await carteObiettivo(page);
+  check(o[o.indexOf("modello") + 1] === "percorso" && o.indexOf("prossima-qualifica") > o.indexOf("percorso"),
+    "120 Platino: il modello subito prima del percorso, «La prossima qualifica» più sotto (" + o.join(",") + ")");
+  await ctx.close();
+
+  // la soglia cambia nelle impostazioni: disegno, frase e descrizione la seguono
+  DB.settings.push({ chiave:"soglia_linea_attiva", valore:150 });
+  ({ ctx, page } = await apriObiettivo(10));
+  await controllaModello(page, "120 soglia a 150", "150");
+  await ctx.close();
+  DB.settings = DB.settings.filter(s => s.chiave !== "soglia_linea_attiva");
+
+  await tavola(S + "/e2e/120-modello-light.png", ritagli.light); await tavola(S + "/e2e/120-modello-dark.png", ritagli.dark, true);
+  check(!errori.length, "120: nessun errore nella pagina");
+  DB.partners = DB.partners.filter(p => !tutti.includes(p.id));
+  DB.numeri = (DB.numeri || []).filter(x => !tutti.includes(x.partner_id));
+  DB.obiettivi = (DB.obiettivi || []).filter(o => !tutti.includes(o.partner_id));
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }

@@ -46,6 +46,8 @@
      scelte) è verde scuro, la pagina scelta in alto avorio; verde = fatto e progresso; ambra/terracotta = solo attenzione */
   --azione:#f08a4b; --azione-ink:#0a2a20;
   --scelta:#0a3a2c; --scelta-ink:#f7f0e3; --scelta-wash:#e6efe9;
+  /* «Il modello da duplicare»: grigio caldo con bordo scuro, perché è un modello e non uno stato (niente verde, pesca o ambra) */
+  --modello-fondo:#ece6dc; --modello-bordo:#3b362f; --modello-linea:#6b6358; --modello-testo:#211e1a;
   --f-numeri:"Source Serif 4", Georgia, "Times New Roman", serif;
   --progresso:#13795b; --progresso2:#1f9a73;
   --f-titoli:"Cormorant Garamond", Georgia, "Times New Roman", serif;
@@ -65,6 +67,7 @@
     --linguetta:#f7f0e3; --linguetta-ink:#0a3a2c;
     --azione:#f08a4b; --azione-ink:#0a2a20;
     --scelta:#f7f0e3; --scelta-ink:#07130e; --scelta-wash:#16291f;
+    --modello-fondo:#2f2b26; --modello-bordo:#d6cdbf; --modello-linea:#a59b8d; --modello-testo:#f4efe7;
     --progresso:#2fae82; --progresso2:#4fd1a3;
     color-scheme:dark;
   }
@@ -80,6 +83,7 @@
   --linguetta:#f7f0e3; --linguetta-ink:#0a3a2c;
   --azione:#f08a4b; --azione-ink:#0a2a20;
   --scelta:#f7f0e3; --scelta-ink:#07130e; --scelta-wash:#16291f;
+  --modello-fondo:#2f2b26; --modello-bordo:#d6cdbf; --modello-linea:#a59b8d; --modello-testo:#f4efe7;
   --progresso:#2fae82; --progresso2:#4fd1a3;
   color-scheme:dark;
 }
@@ -230,6 +234,13 @@ button.x:hover{background:var(--bg)}
 .storico .dati{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:6px;font-size:14px;color:var(--ink2)}
 .storico .dati b{color:var(--ink)}
 .perche{margin:10px 0 0;font-family:var(--f-titoli);font-size:19px;line-height:1.35;font-style:italic}
+/* «Il modello da duplicare» (pagina Obiettivo): disegno fisso, neutro, senza animazioni */
+.modello{display:block;width:100%;max-width:300px;height:auto;margin:12px auto 0}
+.modello line{stroke:var(--modello-linea);stroke-width:2}
+.modello circle{fill:var(--modello-fondo);stroke:var(--modello-bordo);stroke-width:2}
+.modello text{fill:var(--modello-testo);font-family:var(--f-testo);font-size:13px;font-weight:700;text-anchor:middle;dominant-baseline:central;white-space:nowrap}
+.modello text.tu{font-size:18px;font-weight:800}
+.modello-testo{margin:12px 0 0;font-size:15px;line-height:1.45;color:var(--ink)}
 .percorso{list-style:none;margin:10px 0 0;padding:0}
 .percorso>li{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .percorso>li:first-child{border-top:0}
