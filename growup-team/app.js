@@ -3530,7 +3530,7 @@ function vPosizioneScheda(p){
        nome(c[c.length - 2]), nome(c[c.length - 1])]
     : c.map(nome));
   return `<p class="posizione-scheda small">${cerchio}<span>${testo}</span></p>
-    <nav class="percorso-scheda small" aria-label="La sua strada nella tua struttura">${pezzi.join(sep)}</nav>`;
+    <nav class="strada-scheda small" aria-label="La sua strada nella tua struttura">${pezzi.join(sep)}</nav>`;
 }
 if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { catenaDaMe, vPosizioneScheda });
 function vScheda(){

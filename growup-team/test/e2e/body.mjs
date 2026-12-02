@@ -9414,7 +9414,7 @@ const controllaModello = async (pg, chi, vp) => {
   await page.evaluate(() => { window.__chiamate = []; const api = window.GROWUP_API;
     for(const k of Object.keys(api)) if(typeof api[k] === "function"){ const f = api[k]; api[k] = (...a) => { window.__chiamate.push(k); return f(...a); }; } });
   const riga = () => page.locator("#app .posizione-scheda > span:not(.livello)").innerText().then(t => t.replace(/\s+/g, " ").trim());
-  const strada = () => page.locator("#app .percorso-scheda").innerText().then(t => t.replace(/\s+/g, " ").trim());
+  const strada = () => page.locator("#app .strada-scheda").innerText().then(t => t.replace(/\s+/g, " ").trim());
   const apriDalGruppo = async nome => { await page.click("button[data-act=vista-gruppo]"); await page.locator(".albero.struttura").waitFor();
     await page.locator(".albero.struttura .nome-apri", { hasText:nome }).click(); await page.locator("#app h2", { hasText:nome }).waitFor(); };
   const coloreAlbero = async nome => { await page.click("button[data-act=vista-gruppo]"); await page.locator(".albero.struttura").waitFor();
@@ -9426,10 +9426,10 @@ const controllaModello = async (pg, chi, vp) => {
   const foto = async titolo => { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(80);
     for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(80);
       ritagli[tema].push({ titolo, png:await page.screenshot({ clip:{ x:0, y:0, width:360, height:470 } }) }); } await page.emulateMedia({ colorScheme:"light" }); };
-  const unaRiga = async () => { const r = await page.locator("#app .percorso-scheda").evaluate(e => ({ h:e.getBoundingClientRect().height, sw:e.scrollWidth, cw:e.clientWidth,
+  const unaRiga = async () => { const r = await page.locator("#app .strada-scheda").evaluate(e => ({ h:e.getBoundingClientRect().height, sw:e.scrollWidth, cw:e.clientWidth,
       dentro:e.getBoundingClientRect().right <= e.closest(".card").getBoundingClientRect().right + 0.5,
       figli:[...e.children].filter(x => !x.classList.contains("visually-hidden")).map(x => { const b = x.getBoundingClientRect(); return Math.round(b.top + b.height / 2); }) }));
-    return r.dentro && new Set(r.figli).size === 1 && !(await aCapoIn(page.locator("#app"), ".posizione-scheda span, .percorso-scheda > *")).length; };
+    return r.dentro && new Set(r.figli).size === 1 && !(await aCapoIn(page.locator("#app"), ".posizione-scheda span, .strada-scheda > *")).length; };
 
   // Marco, frontale: «Prima linea», cerchio 2 come nell'albero, «Tu › Marco Primo»
   const cMarco = await coloreAlbero("Marco Primo");
@@ -9437,7 +9437,7 @@ const controllaModello = async (pg, chi, vp) => {
   check(await riga() === "Prima linea", "122: Marco, frontale: «Prima linea» (" + await riga() + ")");
   check(JSON.stringify(await cerchio()) === JSON.stringify(cMarco) && cMarco.n === "2", "122: il cerchietto di Marco è quello dell'albero (2, stesso colore) " + JSON.stringify([await cerchio(), cMarco]));
   check(await strada() === "Tu › Marco Primo", "122: la strada di Marco: «Tu › Marco Primo» (" + await strada() + ")");
-  check(!(await page.locator("#app .percorso-scheda button").count()), "122: nella strada di Marco nessun nome da toccare (Tu e lui stesso)");
+  check(!(await page.locator("#app .strada-scheda button").count()), "122: nella strada di Marco nessun nome da toccare (Tu e lui stesso)");
   await foto("Frontale · Prima linea");
 
   // Giada, sotto Marco: «Linea di Marco Primo · 3° livello», «Tu › Marco Primo › Giada Seconda»; toccando Marco si apre la sua scheda
@@ -9446,9 +9446,9 @@ const controllaModello = async (pg, chi, vp) => {
   check(await riga() === "Linea di Marco Primo · 3° livello", "122: Giada: «Linea di Marco Primo · 3° livello» (" + await riga() + ")");
   check(JSON.stringify(await cerchio()) === JSON.stringify(cGiada) && cGiada.n === "3" && cGiada.c !== cMarco.c, "122: il cerchietto di Giada è quello dell'albero (3, colore del 3° livello)");
   check(await strada() === "Tu › Marco Primo › Giada Seconda", "122: la strada di Giada (" + await strada() + ")");
-  check(await page.locator("#app .percorso-scheda [aria-current]").innerText() === "Giada Seconda", "122: il suo nome è l'ultimo, non si tocca");
+  check(await page.locator("#app .strada-scheda [aria-current]").innerText() === "Giada Seconda", "122: il suo nome è l'ultimo, non si tocca");
   await foto("Terzo livello · Linea di Marco");
-  await page.click("#app .percorso-scheda button[data-act=apri-scheda]:has-text('Marco Primo')");
+  await page.click("#app .strada-scheda button[data-act=apri-scheda]:has-text('Marco Primo')");
   await page.locator("#app h2", { hasText:"Marco Primo" }).waitFor();
   check(await riga() === "Prima linea", "122: toccando Marco nella strada si apre la scheda di Marco");
   await page.click("button[data-act=scheda-indietro]"); await page.locator("#app h2", { hasText:"Giada Seconda" }).waitFor();
@@ -9459,15 +9459,15 @@ const controllaModello = async (pg, chi, vp) => {
   await apriDalGruppo("Teodoro Valentini De Rossi");
   check(await riga() === "Linea di Marco Primo · 6° livello", "122: Teodoro: «Linea di Marco Primo · 6° livello» (" + await riga() + ")");
   check(JSON.stringify(await cerchio()) === JSON.stringify(cTeo) && cTeo.n === "6", "122: il cerchietto di Teodoro è quello dell'albero (6, nocciola)");
-  const pezzi = await page.locator("#app .percorso-scheda > :not(.sep):not(.visually-hidden)").allInnerTexts();
+  const pezzi = await page.locator("#app .strada-scheda > :not(.sep):not(.visually-hidden)").allInnerTexts();
   check(JSON.stringify(pezzi) === JSON.stringify(["Tu", "Marco Primo", "…", "Massimiliana Bartolomei Castellani", "Teodoro Valentini De Rossi"]),
     "122: strada lunga = Tu › frontale › … › ultimi due (" + pezzi.join(" | ") + ")");
   check(await unaRiga(), "122: la strada lunga non va a capo e resta nella card a 360 px");
-  check(/Giada Seconda, Luca Terzo/.test(await page.locator("#app .percorso-scheda .visually-hidden").textContent()), "122: i nomi dei «…» si leggono con il lettore di schermo");
+  check(/Giada Seconda, Luca Terzo/.test(await page.locator("#app .strada-scheda .visually-hidden").textContent()), "122: i nomi dei «…» si leggono con il lettore di schermo");
   await foto("Strada lunga · nomi lunghi");
-  await page.click("#app .percorso-scheda button:has-text('Massimiliana')"); await page.locator("#app h2", { hasText:"Massimiliana" }).waitFor();
+  await page.click("#app .strada-scheda button:has-text('Massimiliana')"); await page.locator("#app h2", { hasText:"Massimiliana" }).waitFor();
   check(await riga() === "Linea di Marco Primo · 5° livello" && await unaRiga(), "122: toccando il penultimo si apre la sua scheda (5° livello, una riga)");
-  await page.click("#app .percorso-scheda button:has-text('Marco Primo')"); await page.locator("#app h2", { hasText:"Marco Primo" }).waitFor();
+  await page.click("#app .strada-scheda button:has-text('Marco Primo')"); await page.locator("#app h2", { hasText:"Marco Primo" }).waitFor();
   check(true, "122: anche il frontale nella strada lunga apre la sua scheda");
 
   // mai l'upline: lo sponsor di Ugo (Stefano e Alessia) non compare né nella riga né nella strada
@@ -9481,7 +9481,7 @@ const controllaModello = async (pg, chi, vp) => {
   // senza posto (non raggiungibile da chi guarda): «In attesa della mappa · ancora senza posto», senza cerchio né strada
   const senza = await page.evaluate(() => { const d = document.createElement("div");
     d.innerHTML = GROWUP_TEST.vPosizioneScheda({ id:"x-attesa", nome:"Nuova In Attesa", sponsor_id:"chi-non-so" }); return { t:d.textContent.replace(/\s+/g, " ").trim(),
-      c:d.querySelectorAll(".livello").length, s:d.querySelectorAll(".percorso-scheda").length }; });
+      c:d.querySelectorAll(".livello").length, s:d.querySelectorAll(".strada-scheda").length }; });
   check(senza.t === "In attesa della mappa · ancora senza posto" && !senza.c && !senza.s, "122: senza posto: «In attesa della mappa · ancora senza posto» (" + senza.t + ")");
   /* nessuna lettura nuova: aprendo le schede solo le letture di sempre della scheda */
   const chiamate = [...new Set(await page.evaluate(() => window.__chiamate))].sort();
