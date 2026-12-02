@@ -9712,7 +9712,7 @@ const controllaModello = async (pg, chi, vp) => {
   await page.locator(".sheet h2").first().waitFor(); await page.waitForTimeout(300);
   if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
   await sync(page);
-  const fotoNov = (DB.foto || []).filter(f => f.mese === mesePrima + "-01");
+  const fotoNov = (DB.foto || []).filter(f => f.mese === mesePrima + "-01" && String(f.codice).startsWith("79240"));   // (altre sezioni salvano altre fotografie dello stesso mese)
   check(fotoNov.length === 5 && fotoNov.find(f => f.codice === "7924013").sponsor === "7924011" && fotoNov.find(f => f.codice === "7924010").sponsor === "1111111",
     "124: l'import di novembre salva la fotografia (5 righe, Giada sotto Marco)");
   check(fotoNov.every(f => Object.keys(f).every(k => ["mese","codice","nome","sponsor","vpp","vpg","percentuale","linee_nascoste","dati_al"].includes(k))),
