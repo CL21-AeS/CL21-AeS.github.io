@@ -4883,7 +4883,7 @@ const RISPOSTE_AGENDA = {
   piano:[["piano_mostrato", "Piano mostrato"], ["di_nuovo", "Rimandato"]],
   followup:[["followup", "Fatto"], ["di_nuovo", "Non risponde"]],
   consegna:[["fatto", "Consegnato"], ["di_nuovo", "Rimando"]],
-  riordino:[["riordinato", "Ha riordinato"], ["fatto", "Non ora"], ["di_nuovo", "Non risponde"]],
+  riordino:[["riordinato", "Ha riordinato"], ["non_ora_riordino", "Non ora"], ["di_nuovo", "Non risponde"]],
   come_trovato:[["come_trovato", "Fatto"], ["di_nuovo", "Non risponde"]],
   far_provare:[["fatto", "Fatto"], ["di_nuovo", "Rimando"]],
   auguri:[["auguri", "Fatti"]],
@@ -4891,6 +4891,9 @@ const RISPOSTE_AGENDA = {
 const MSG_AGENDA = { contattato:"Contatto segnato", piano_fissato:"Piano fissato: un invito in più", non_ora_piano:"Segnato: per ora no",
   piano_mostrato:"Piano mostrato: un piano in più", followup:"Follow-up segnato", come_trovato:"Fatto: gli hai chiesto come si è trovato",
   auguri:"Auguri fatti", riordinato:"Ha riordinato: segna l'ordine", fatto:"Fatto" };
+/* «Non ora» sul riordino (2 dicembre 2026, scelta di Stefano): vale come «Rimanda» di 7 giorni. Senza, il cliente tornava subito
+   in Io tra quelli da sentire, perché il riordino era ancora atteso */
+const GIORNI_NON_ORA_RIORDINO = 7;
 const COME_PASSO = { telefono:"Telefono", whatsapp:"Messaggio", persona:"Di persona" };
 function nomePer(k){ const x = AGENDA_PER.lista.concat(AGENDA_PER.cliente).find(y => y[0] === k); return x ? x[1] : ""; }
 function nomeCome(k){ const x = AGENDA_COME.find(y => y[0] === k); return x ? x[1] : ""; }
@@ -5536,6 +5539,12 @@ Object.assign(AZIONI, {
       if(r === "followup") await passo("followup", { come:COME_PASSO[p.prossima_come] || null });
       if(r === "come_trovato"){ const v = verificaDi(p); if(v) await api.aggiornaOrdine(v.o.id, { verificato:oggi() }); }
       if(r === "auguri"){ const c = compleannoDi(p); await api.modificaPersona(p.id, { auguri_anno:c ? c.anno : Number(oggi().slice(0, 4)) }); }
+      if(r === "non_ora_riordino"){
+        const quando = piuGiorni(oggi(), GIORNI_NON_ORA_RIORDINO);
+        await salvaAgenda(p, Object.assign({}, AGENDA_VUOTA, { prossima_data:quando, prossima_per:"riordino", nascosta_io:false }));
+        await dopoPersone(`Rimandato al ${dataIt(quando)}: quel giorno lo trovi in agenda`);
+        return;
+      }
       await api.modificaPersona(p.id, Object.assign({}, AGENDA_VUOTA, { nascosta_io:false }));
       await dopoPersone(MSG_AGENDA[r] || "Fatto");
       /* il seguito: fissato il piano, quando è il piano; mostrato il piano, quando lo risenti; riordinato, l'ordine */

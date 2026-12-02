@@ -9522,14 +9522,19 @@ const controllaModello = async (pg, chi, vp) => {
     { id:"g123a", proprietario:id(10), nome:"Anna Fissare", fase:"contattato", esito:null, prossima_data:oggiIt, prossima_ora:"18:00", prossima_per:"fissare_piano",
       prossima_come:"telefono", prossima_avviso:30, creato_il:quando(-20) },
     { id:"g123b", proprietario:id(10), nome:"Bea Contatto", fase:"lista", esito:null, prossima_data:oggiIt, prossima_per:"contatto", creato_il:quando(-10) },
-    { id:"g123c", proprietario:id(10), nome:"Carla Piano", fase:"invitato", esito:null, prossima_data:oggiIt, prossima_ora:"21:00", prossima_per:"piano", creato_il:quando(-30) }];
+    { id:"g123c", proprietario:id(10), nome:"Carla Piano", fase:"invitato", esito:null, prossima_data:oggiIt, prossima_ora:"21:00", prossima_per:"piano", creato_il:quando(-30) },
+    /* Dino: cliente con il riordino atteso (l'ordine di 30 giorni fa dura 20) e in agenda oggi per il riordino */
+    { id:"g123d", proprietario:id(10), nome:"Dino Riordino", fase:"lista", esito:"cliente", prossima_data:oggiIt, prossima_per:"riordino", creato_il:quando(-60) }];
   const passiIniziali = () => [{ id:"g123pa", persona_id:"g123a", proprietario:id(10), tipo:"contatto", data:giorno(-5), creato_il:quando(-5) },
     { id:"g123pc", persona_id:"g123c", proprietario:id(10), tipo:"contatto", data:giorno(-9), creato_il:quando(-9) },
     { id:"g123pc2", persona_id:"g123c", proprietario:id(10), tipo:"invito", data:giorno(-8), creato_il:quando(-8), reazione:"Sì, appuntamento fissato" }];
   const prepara = seg => { DB.persone = (DB.persone || []).filter(p => !String(p.id).startsWith("g123")).concat(persone());
     DB.passi = (DB.passi || []).filter(x => !String(x.persona_id).startsWith("g123")).concat(passiIniziali());
     DB.seguimi = (DB.seguimi || []).filter(x => x.partner_id !== id(10)).concat(seg ? [{ partner_id:id(10), attivo:true, condividi:true }] : []);
-    DB.seguimiGiorni = (DB.seguimiGiorni || []).filter(x => x.partner_id !== id(10)); };
+    DB.seguimiGiorni = (DB.seguimiGiorni || []).filter(x => x.partner_id !== id(10));
+    DB.ordini = (DB.ordini || []).filter(o => o.id !== "g123o").concat([{ id:"g123o", proprietario:id(10), persona_id:"g123d", data:giorno(-30), modo:"sito", creato_il:quando(-30) }]);
+    DB.righe = (DB.righe || []).filter(r => r.id !== "g123r").concat([{ id:"g123r", proprietario:id(10), ordine_id:"g123o", codice:"RR123", nome:"Prodotto Dino", quantita:1, prezzo:20 }]);
+    DB.durate = (DB.durate || []).filter(d => d.proprietario !== id(10)).concat([{ proprietario:id(10), codice:"RR123", giorni:20 }]); };
   const dialoghi = [];
   const apriAda = async () => { const r = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + chiave);
     r.page.on("dialog", d => dialoghi.push(d.message()));
@@ -9616,10 +9621,25 @@ const controllaModello = async (pg, chi, vp) => {
   check(vuota(pers("Carla Piano")) && DB.passi.some(x => x.persona_id === "g123c" && x.tipo === "piano"), "123: «Fatto» → «Piano mostrato»: il passo segnato e l'appuntamento chiuso");
   check(!(await inIo("Carla Piano")), "123: dopo la risposta Carla non è più tra gli appuntamenti di Io");
   check(await complimento() === 1, "123: il complimento a Gemma c'è ancora");
+
+  // «Non ora» sul riordino (scelta di Stefano, 2 dicembre): vale come «Rimanda» di 7 giorni, così Dino non torna subito in Io
+  check(await inIo("Dino Riordino"), "123: Dino, cliente con il riordino in agenda oggi, è in Io");
+  await page.click('#app button[data-act=agenda-fatto][data-id="g123d"]');
+  check(JSON.stringify(await page.locator(".sheet .risposte-agenda button").allInnerTexts()) === JSON.stringify(["Ha riordinato", "Non ora", "Non risponde"]),
+    "123: «Com'è andata?» per il riordino: le stesse tre risposte");
+  await page.click(".sheet button:has-text('Non ora')"); await page.waitForTimeout(400); await sync(page);
+  const dino = pers("Dino Riordino"), tra7 = new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Rome" }).format(new Date(Date.now() + 7 * 864e5));
+  check(dino.prossima_data === tra7 && dino.prossima_per === "riordino" && !dino.prossima_ora && !dino.prossima_come && !dino.nascosta_io,
+    "123: «Non ora» sul riordino = rinvio di 7 giorni, per il riordino (" + dino.prossima_data + " " + dino.prossima_per + ")");
+  check(!(await inIo("Dino Riordino")), "123: dopo «Non ora» Dino non torna in Io tra quelli da sentire");
+  await page.click("button[data-act=vista-persone]"); await page.click("button[data-sez=clienti]"); await page.click("button[data-filtro=tutti]").catch(() => {});
+  check(await page.locator(".persone li", { hasText:"Dino Riordino" }).locator("button.cal.on").count() === 1, "123: nei Clienti Dino ha l'icona accesa (il rinvio è in agenda)");
+  await page.click("button[data-sez=lista]").catch(() => {});
+
   await riapri(page); await page.locator(".testata h1").waitFor(); await page.waitForTimeout(400);
-  check(!(await inIo("Anna Fissare")) && !(await inIo("Bea Contatto")) && !(await inIo("Carla Piano")), "123: ricaricando l'app nessuno dei tre ricompare in Io");
+  check(!(await inIo("Anna Fissare")) && !(await inIo("Bea Contatto")) && !(await inIo("Carla Piano")) && !(await inIo("Dino Riordino")), "123: ricaricando l'app nessuno ricompare in Io");
   await domani();
-  check(!(await inIo("Anna Fissare")) && !(await inIo("Bea Contatto")) && !(await inIo("Carla Piano")), "123: il giorno dopo nessuno dei tre ricompare in Io");
+  check(!(await inIo("Anna Fissare")) && !(await inIo("Bea Contatto")) && !(await inIo("Carla Piano")) && !(await inIo("Dino Riordino")), "123: il giorno dopo nessuno ricompare in Io");
   await ctx.close();
 
   // ---- Seguimi acceso: «Da fare oggi» ----
@@ -9642,6 +9662,7 @@ const controllaModello = async (pg, chi, vp) => {
   await tavola(S + "/e2e/123-togli-light.png", ritagli.light); await tavola(S + "/e2e/123-togli-dark.png", ritagli.dark, true);
   check(!errori.length, "123: nessun errore nella pagina");
   DB.persone = DB.persone.filter(p => !String(p.id).startsWith("g123")); DB.passi = DB.passi.filter(x => !String(x.persona_id).startsWith("g123"));
+  DB.ordini = DB.ordini.filter(o => o.id !== "g123o"); DB.righe = DB.righe.filter(r => r.id !== "g123r"); DB.durate = DB.durate.filter(d => d.proprietario !== id(10));
   DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1230000"));
 }
 
