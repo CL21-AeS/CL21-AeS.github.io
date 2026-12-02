@@ -21,7 +21,7 @@ le tre fotografie lette; l'ordine delle righe; i numeri di ognuno con ▲▼ e �
 sola lettura; 360 px; cambiare i mesi, uno solo, almeno uno; uscire in tre modi; anteprime
 `design/anteprime/125-confronto-light/dark.png`).
 
-## La fotografia dei mesi chiusi (2 dicembre 2026, richiesta di Stefano, app v147, migrazione 072 DA APPLICARE)
+## La fotografia dei mesi chiusi (2 dicembre 2026, richiesta di Stefano, app v147, migrazioni 072 e 072b applicate)
 
 - **Prima** il database conservava dei mesi chiusi solo i numeri per codice (`numeri_mese`: VP, percentuale, linee dell'ultimo
   file del mese), non chi stava sotto chi: lo sponsor di ognuno è uno solo e ogni mappa più recente lo sovrascrive (046).
@@ -51,8 +51,17 @@ sola lettura; 360 px; cambiare i mesi, uno solo, almeno uno; uscire in tre modi;
 - **Privacy**: nell'informativa (sezione «Per quanto») «Le mappe dei mesi chiusi si conservano 12 mesi, solo con i dati della
   mappa Amway (codice, nome, sponsor, VP e percentuale), poi si cancellano da sole.»; riga nuova in `PRIVACY.md`. (Il file
   `privacy.html` non esiste: l'informativa sta dentro l'app.) Riga 072 in `SICUREZZA.md`.
-- **Da fare**: applicare 072 e 072b al database vero dopo l'unione della PR, con l'ok di Stefano. Il confronto fino a tre mesi
-  è la consegna qui sopra.
+- **Applicate al database vero il 2 dicembre 2026** (ok di Stefano, dopo l'unione delle PR #267-#270), con il connettore.
+  Prima controllato che `importa_mappa` e `salva_mese_passato` sul database fossero uguali a quelle dei file e che la tabella
+  non ci fosse. Dopo: le sette funzioni identiche a quelle di `installa_tutto.sql`; la tabella con RLS, nessun permesso per
+  `anon` e `authenticated`, i due trigger del blocco; `salva_fotografia`, `pulisci_fotografie` e il blocco non si chiamano dal
+  telefono, `fotografie_mie` e `fotografia_mese` sì (solo `authenticated`). Prova vera in un blocco annullato alla fine, con
+  codici inventati: 2 righe salvate (la riga staccata dal gruppo no), il blocco rifiuta la modifica, la pulizia non toglie
+  niente; dopo, nessuna riga rimasta. L'attività della notte `growup-fotografie-12-mesi` (02:45 UTC) è attiva. Avvisi di
+  sicurezza di Supabase: gli stessi tipi di prima, con la tabella nuova senza regole (voluto: si legge solo dalle funzioni) e le
+  due funzioni di lettura chiamabili da chi è collegato (voluto, con i controlli dentro).
+- La prima fotografia nasce al primo import di una mappa; il confronto si vede con almeno due mesi chiusi fotografati
+  (si possono reimportare i file di chiusura dei mesi passati).
 Test: `sh test/db.sh` (controlli 072: l'import di R salva sé e il suo gruppo, la riga staccata no; nemmeno l'admin legge,
 cambia, cancella o aggiunge righe dall'app; `salva_fotografia` e la pulizia non si chiamano dal telefono; R vede tutto, A solo
 sé e sotto senza il suo sponsor, B (downline) solo sé e sotto, C (altra linea) solo sé, un telefono non collegato niente, senza
