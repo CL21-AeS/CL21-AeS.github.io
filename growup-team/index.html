@@ -346,6 +346,16 @@ button.x:hover{background:var(--bg)}
 .strada-scheda .nome-percorso{border:0;background:none;padding:6px 2px;min-height:32px;font:inherit;font-weight:700;color:var(--accent);
   cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
 .strada-scheda .qui{font-weight:800;color:var(--ink)}
+/* 072: la fotografia dei mesi chiusi. Fascia neutra (non ambra né pesca: è un archivio, non un avviso), con gli stessi
+   colori del «modello da duplicare»; il selettore del mese accanto al titolo di «La mia struttura» */
+.fascia-foto{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 10px;margin:0 0 12px;padding:10px 12px;
+  border-radius:14px;background:var(--modello-fondo);color:var(--modello-testo);border:1.5px solid var(--modello-bordo);font-size:14px;font-weight:700}
+.fascia-foto .fascia-testo{min-width:0}
+.fascia-foto .btn{flex:none;background:var(--card);color:var(--ink);border-color:var(--modello-bordo)}
+.mese-struttura{flex:0 1 auto;min-width:0;max-width:50%;font:inherit;font-size:13px;font-weight:700;min-height:34px;padding:4px 6px;border-radius:10px;
+  border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.titolo-struttura .eyebrow{white-space:nowrap}
+.importa-struttura.spread{align-items:center;gap:8px}
 .legenda-app .pallino-app{margin-left:0}
 .piega{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:99px;
   font:inherit;font-size:12px;font-weight:700;padding:3px 9px;min-height:30px;cursor:pointer;white-space:nowrap}

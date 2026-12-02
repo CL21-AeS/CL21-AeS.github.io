@@ -91,6 +91,9 @@ function creaApi(){
     /* 033: una sola struttura, la mappa Amway: l'import aggiorna tutto il mio gruppo, vince il report più aggiornato */
     importaMappa: a => q(sb.rpc("importa_mappa", a)),
     salvaMesePassato: a => q(sb.rpc("salva_mese_passato", a)),
+    /* 072: la fotografia dei mesi chiusi: quali mesi ci sono e la fotografia di un mese (io e la parte sotto di me) */
+    fotografieMie: () => q(sb.rpc("fotografie_mie")),
+    fotografia: mese => q(sb.rpc("fotografia_mese", { p_mese:mese })),
     inAttesa:     () => q(sb.rpc("in_attesa")),
     /* 042: chi è in attesa ed è nel report che sto importando (il codice torna solo se era già nel file) */
     attesaNelReport: codici => q(sb.rpc("attesa_nel_report", { p_codici:codici })),
@@ -1028,6 +1031,7 @@ async function caricaStruttura(){
   catch(e){ st.partenze = st.partenze || []; st.partenzaTolti = st.partenzaTolti || new Map(); }
   try{ st.ordiniAttesa = new Set((await api.ordiniInAttesa() || []).map(r => r.id)); }catch(e){ st.ordiniAttesa = st.ordiniAttesa || new Set(); }
   try{ st.invitiMiei = await api.inviti() || []; }catch(e){ st.invitiMiei = []; }
+  try{ st.fotoMesi = await api.fotografieMie() || []; }catch(e){ st.fotoMesi = []; }
 }
 
 async function entraConChiave(k){
@@ -1167,6 +1171,8 @@ function etichettePiega(inRicerca){
 }
 function render(){
   const app = document.getElementById("app");
+  /* 072: lasciando il Gruppo si torna a questo mese */
+  if(st.foto && st.vista !== "gruppo" && st.vista !== "scheda") esciFoto();
   const viste = { avvio:vAvvio, config:vConfig, benvenuto:vBenvenuto, chiave_errata:vChiaveErrata,
                   ingresso:vIngresso, invito_chiuso:vInvitoChiuso, privacy_primo:vPrivacyPrimo, obiettivo_primo:vObiettivoPrimo, home:vHome, errore:vErrore,
                   contatto:vContatto, bloccato:vAccessoNegato, tolto:vAccessoNegato, fuori_mappa:vAccessoNegato };
@@ -1440,7 +1446,8 @@ function testoPrivacy(){
       <p><b>Dove stanno.</b> In un database ospitato nell'Unione Europea (Supabase).</p>
       <p><b>Per quanto.</b> Il tuo profilo resta finché sei nella mappa Amway del gruppo; se ne esci, i tuoi dati si
         cancellano da soli dopo 12 mesi. I nomi della lista e dei clienti si cancellano da soli 24 mesi dopo l'ultimo passo
-        o ordine (ogni passo nuovo fa ripartire il conteggio), o prima se li togli tu.</p>
+        o ordine (ogni passo nuovo fa ripartire il conteggio), o prima se li togli tu. Le mappe dei mesi chiusi si conservano
+        12 mesi, solo con i dati della mappa Amway (codice, nome, sponsor, VP e percentuale), poi si cancellano da sole.</p>
       <p><b>Chi ci aiuta.</b> Supabase (il database, nell'Unione Europea), GitHub (ospita l'app), Cloudflare (il
         controllo anti-robot al primo ingresso) e, se attivi le notifiche, il servizio del tuo telefono (Google, Apple):
         ognuno riceve solo quello che gli serve, mai i nomi della tua lista. Niente pubblicità e niente statistiche.</p>
@@ -1584,12 +1591,15 @@ function vHome(){
   return `
   <div class="testata">
     <div>${marchio()}<h1>${st.vista === "scheda" ? "Scheda partner" : gruppo ? "Il mio gruppo" : `Ciao ${esc(nomeSaluto(p.nome))}`}</h1>
-      ${st.vista === "gruppo" && !gruppoSemplice() ? `<p class="small" style="margin:0"><span>${persone === 1 ? "1 persona" : `${num(persone)} persone`}</span>
+      ${st.vista === "gruppo" && fotoAttiva() ? `<p class="small" style="margin:0">Fotografia di ${esc(nomeMese(st.foto.mese.slice(0, 7)))}</p>`
+        : st.vista === "gruppo" && !gruppoSemplice() ? `<p class="small" style="margin:0"><span>${persone === 1 ? "1 persona" : `${num(persone)} persone`}</span>
         · <span class="mappa-gruppo">VP: ${esc(testoMappa(meseDi(oggi())))}</span></p>` : ""}</div>
     ${omino()}
   </div>
   ${vBarraFissa()}
-  ${st.vista === "scheda" ? vScheda() : gruppo && gruppoSemplice() ? vGruppoSemplice() : gruppo ? `
+  ${st.vista === "scheda" ? (fotoAttiva() && st.fotoSchedaCod ? vSchedaFoto() : vScheda()) : gruppo && fotoAttiva() ? `
+  ${vFasciaFoto()}
+  ${vStrutturaFoto()}` : gruppo && gruppoSemplice() ? vGruppoSemplice() : gruppo ? `
   ${vNuoviInPartenza()}
   ${vPreferiti()}
   ${vStruttura()}
@@ -2950,10 +2960,12 @@ function vStruttura(){
   const contratto = frontaliConGruppo.length > 0 && !chiusoIo && frontaliConGruppo.every(id => st.chiusi.has(id));
   const btnTutto = frontaliConGruppo.length && !filtro ? `<button class="btn small ghost tutto-struttura" data-act="struttura-tutto"
       data-ids="${esc(frontaliConGruppo.join(" "))}" aria-pressed="${contratto}">${contratto ? "Espandi tutto" : "Contrai tutto"}</button>` : "";
+  /* 072: con le fotografie dei mesi chiusi, accanto al titolo il mese e «Contrai tutto» scende accanto a «Importa da Amway» */
+  const sceltaMese = vSceltaMese();
   return `<div class="card">
     <div class="spread titolo-struttura"><span class="con-aiuto"><span class="eyebrow">La mia struttura</span>${tutte.length ? aiutoBtn("struttura") : ""}</span>
-      ${btnTutto}</div>
-    <div class="importa-struttura">${btnAmway("Importa da Amway", "small")}</div>
+      ${sceltaMese || btnTutto}</div>
+    <div class="importa-struttura${sceltaMese ? " spread" : ""}">${btnAmway("Importa da Amway", "small")}${sceltaMese ? btnTutto : ""}</div>
     ${tutte.length ? aiutoTesto("struttura", `Il tuo gruppo come nel report Amway. Il numero a sinistra è il livello: 1 sei tu, 2 chi hai sponsorizzato tu,
       3 chi hanno sponsorizzato loro, e così via. Ogni livello ha il suo colore:
       <span class="legenda-livelli"><span><span class="livello l0">1</span>tu</span>${COLORI_LIVELLI.map((c, i) =>
@@ -3498,6 +3510,128 @@ function vConfronto(p){
     </table>
   </div>`;
 }
+/* ---- 072: la fotografia dei mesi chiusi (2 dicembre 2026, richiesta di Stefano) ----
+   In Gruppo → La mia struttura, accanto al titolo, un selettore: «Questo mese» e i mesi chiusi che hanno la fotografia
+   (fotografie_mie). In un mese chiuso la struttura com'era nella mappa Amway (fotografia_mese: io e la parte sotto di me, mai
+   l'upline né altre linee), con la fascia neutra in cima. Tutto in sola lettura: niente Invita, Importa, numeri a mano o
+   azioni; le schede si aprono con i dati della fotografia. Contrai/Espandi tutto, la ricerca e i colori della profondità come
+   nella vista di sempre; i gruppi chiusi della fotografia non toccano quelli di questo mese. */
+function fotoAttiva(){ return !!(st.foto && st.foto.mese); }
+function meseFotoTesto(mese){ const t = nomeMese(String(mese).slice(0, 7)); return t.charAt(0).toUpperCase() + t.slice(1); }
+function vSceltaMese(){
+  const l = st.fotoMesi || [];
+  if(!l.length) return "";
+  const scelto = fotoAttiva() ? st.foto.mese : "";
+  return `<select id="mese-struttura" class="mese-struttura" aria-label="Il mese della struttura">
+      <option value=""${scelto ? "" : " selected"}>Questo mese</option>${l.map(x =>
+      `<option value="${esc(x.mese)}"${x.mese === scelto ? " selected" : ""}>${esc(meseFotoTesto(x.mese))}</option>`).join("")}</select>`;
+}
+function vFasciaFoto(){
+  const f = st.foto;
+  return `<div class="fascia-foto" role="status"><span class="fascia-testo"><span aria-hidden="true">🕘</span> ${esc(meseFotoTesto(f.mese))}${f.dati_al
+      ? ` · mappa ${esc(delGiorno(f.dati_al))}` : ""} · non modificabile</span>
+    <button class="btn small" data-act="foto-esci">Torna a questo mese</button></div>`;
+}
+/* i numeri di una riga della fotografia, come numeriRiga; le linee attive sono le frontali con i VP della soglia */
+function figliFoto(cod){ return ((st.foto && st.foto.righe) || []).filter(x => x.sponsor === cod); }
+function lineeAttiveFoto(r){ return figliFoto(r.codice).filter(x => Number(x.vpg) >= soglia()).length; }
+function numeriFoto(r){
+  if(r.vpp == null && r.vpg == null) return "senza numeri nella mappa";
+  return numeriRiga({ vp_personali:Number(r.vpp) || 0, vp_gruppo:Number(r.vpg) || 0, linee_attive:lineeAttiveFoto(r) });
+}
+function vStrutturaFoto(){
+  const f = st.foto, righe = f.righe || [], io = righe.find(r => r.livello === 1);
+  const testa = `<div class="spread titolo-struttura"><span class="eyebrow">La mia struttura</span>${vSceltaMese()}</div>`;
+  if(f.caricamento) return `<div class="card">${testa}<p class="muted" style="margin:8px 0 0">Carico la fotografia…</p></div>`;
+  if(!io) return `<div class="card">${testa}<p class="muted" style="margin:8px 0 0">${f.errore ? esc(f.errore) : "In questa fotografia non ci sei."}</p></div>`;
+  /* l'albero in ordine, come alberoSotto: path = chi sta sopra (io compreso) */
+  const tutte = [];
+  const giro = (cod, path) => { for(const r of figliFoto(cod)){ tutte.push({ r, path }); giro(r.codice, path.concat([r.codice])); } };
+  giro(io.codice, [io.codice]);
+  const chiusoIo = st.chiusi.has(io.codice);
+  const frontaliConGruppo = tutte.filter(x => x.path.length === 1 && tutte.some(y => y.path.includes(x.r.codice))).map(x => x.r.codice);
+  const contratto = frontaliConGruppo.length > 0 && !chiusoIo && frontaliConGruppo.every(c => st.chiusi.has(c));
+  const btnTutto = frontaliConGruppo.length ? `<button class="btn small ghost tutto-struttura" data-act="struttura-tutto"
+      data-ids="${esc(frontaliConGruppo.join(" "))}" aria-pressed="${contratto}">${contratto ? "Espandi tutto" : "Contrai tutto"}</button>` : "";
+  return `<div class="card struttura-foto">
+    ${testa}
+    ${btnTutto ? `<div class="importa-struttura">${btnTutto}</div>` : ""}
+    ${tutte.length > 1 ? `<input type="search" id="cerca-struttura" class="cerca" placeholder="Cerca un nome in questa fotografia…"
+        autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Cerca un nome in questa fotografia" value="${esc(st.cerca || "")}">
+      <p class="small" id="cerca-esito" aria-live="polite" style="margin:6px 0 0"></p>` : ""}
+    <ul class="albero struttura">
+      <li class="liv io" style="--rientro:0px" data-id="${esc(io.codice)}" data-path="" data-nome="${esc(senzaAccenti(io.nome))}">
+        <span class="livello l0" title="Livello 1">1</span>
+        <div class="nome"><span>${esc(io.nome)}</span><span class="small">${numeriFoto(io)}</span></div>
+        ${tutte.length ? `<button class="piega" data-act="piega" data-id="${esc(io.codice)}" data-quanti="${tutte.length}" aria-expanded="${!chiusoIo}"
+          aria-label="${chiusoIo ? "Mostra" : "Nascondi"} il tuo gruppo">${chiusoIo ? "▸" : "▾"} ${tutte.length}</button>` : ""}</li>
+      ${tutte.map(({ r, path }) => {
+        const quanti = tutte.filter(x => x.path.includes(r.codice)).length, chiuso = st.chiusi.has(r.codice), piegato = path.some(c => st.chiusi.has(c));
+        return `<li class="liv${piegato ? " piegato" : ""}" style="--rientro:${Math.min(path.length, 4) * 10}px"
+          data-id="${esc(r.codice)}" data-path="${esc(path.join(" "))}" data-nome="${esc(senzaAccenti(r.nome))}">
+        <span class="livello l${(r.livello - 2) % 5 + 1}" title="Livello ${r.livello}">${r.livello}</span>
+        <div class="nome"><button class="nome-apri" data-act="apri-scheda-foto" data-id="${esc(r.codice)}">
+          <span>${esc(r.nome)}</span><span class="small">${numeriFoto(r)}</span></button></div>
+        ${quanti ? `<button class="piega" data-act="piega" data-id="${esc(r.codice)}" data-quanti="${quanti}" aria-expanded="${!chiuso}"
+          aria-label="${chiuso ? "Mostra" : "Nascondi"} il gruppo di ${esc(r.nome)}">${chiuso ? "▸" : "▾"} ${quanti}</button>` : ""}</li>`; }).join("")}
+    </ul>
+    ${tutte.length ? "" : `<p class="muted" style="margin:8px 0 0">In questa fotografia nessuno sotto di te.</p>`}
+  </div>`;
+}
+/* la scheda di una persona nel mese chiuso: solo i dati della fotografia, in sola lettura */
+function vSchedaFoto(){
+  const righe = st.foto.righe || [], perCod = new Map(righe.map(x => [x.codice, x])), r = perCod.get(st.fotoSchedaCod);
+  const nav = st.schedaPila.length ? `<div class="spread"><button class="btn link" data-act="scheda-indietro" style="padding:0">‹ Indietro</button>
+    <button class="btn link" data-act="vista-gruppo" style="padding:0">Il mio gruppo</button></div>`
+    : `<button class="btn link" data-act="vista-gruppo" style="padding:0">‹ Il mio gruppo</button>`;
+  if(!r) return `${nav}${vFasciaFoto()}<p class="muted">Non è in questa fotografia.</p>`;
+  const catena = [];
+  for(let x = r, n = 0; x && x.livello > 1 && n < 200; x = perCod.get(x.sponsor), n++) catena.unshift({ id:x.codice, nome:x.nome });
+  const figli = figliFoto(r.codice);
+  return `${nav}
+  ${vFasciaFoto()}
+  <div class="card scheda-foto">
+    <h2>${esc(r.nome)}</h2>
+    ${vPosizione(r.codice, catena.length ? catena : null, "apri-scheda-foto")}
+    <p class="small" style="margin:6px 0 0">Codice Amway <b>${esc(r.codice)}</b></p>
+    <div class="dati-scheda">
+      <div><span class="small">VP personali</span><b class="num">${r.vpp == null ? "—" : num(r.vpp)}</b></div>
+      <div><span class="small">VP di gruppo</span><b class="num">${r.vpg == null ? "—" : num(r.vpg)}</b></div>
+      <div><span class="small">Linee attive</span><b class="num">${lineeAttiveFoto(r)}</b></div>
+      <div><span class="small">Percentuale</span><b class="num">${r.percentuale ? r.percentuale + "%" : "–"}</b></div>
+    </div>
+    <p class="nota mappa-scheda" style="margin:6px 0 0">VP: mappa ${esc(delGiorno(r.dati_al))}${r.linee_nascoste
+      ? ". Linee non visibili nella mappa (il suo gruppo Amway non lo mostra)" : ""}.</p>
+    ${figli.length ? `<p class="small" style="margin:12px 0 0"><b>Le sue linee frontali</b> · VP di gruppo di ogni linea, dalla mappa Amway</p>
+    <ul class="linee">${figli.map(x => `<li><button class="grow nome-linea" data-act="apri-scheda-foto" data-id="${esc(x.codice)}">${esc(x.nome)} ›</button>
+      <span class="num ${Number(x.vpg) >= soglia() ? "" : "faint"}">${num(Number(x.vpg) || 0)} VP</span></li>`).join("")}</ul>` : ""}
+  </div>`;
+}
+async function scegliMeseFoto(mese){
+  if(!mese){ esciFoto(); render(); return; }
+  const x = (st.fotoMesi || []).find(y => y.mese === mese);
+  if(!x) return;
+  /* i gruppi chiusi della fotografia stanno a parte: tornando a questo mese tornano quelli di prima */
+  if(!fotoAttiva()){ st.chiusiPrimaFoto = st.chiusi; st.espansiPrimaFoto = st.espansi; st.cercaPrimaFoto = st.cerca; }
+  st.chiusi = new Set(); st.espansi = new Set(); st.cerca = "";
+  st.foto = { mese, dati_al:x.dati_al, righe:[], caricamento:true }; st.fotoSchedaCod = null; st.schedaPila = [];
+  render();
+  try{
+    const righe = await api.fotografia(mese) || [];
+    if(!st.foto || st.foto.mese !== mese) return;
+    const io = righe.find(r => r.livello === 1);
+    Object.assign(st.foto, { righe, caricamento:false, dati_al:io ? io.dati_al : st.foto.dati_al });
+  }catch(e){ if(st.foto && st.foto.mese === mese) Object.assign(st.foto, { caricamento:false, errore:messaggio(e) }); }
+  render();
+}
+function esciFoto(){
+  if(!st.foto) return;
+  st.chiusi = st.chiusiPrimaFoto || new Set(); st.espansi = st.espansiPrimaFoto || new Set(); st.cerca = st.cercaPrimaFoto || "";
+  st.chiusiPrimaFoto = st.espansiPrimaFoto = st.cercaPrimaFoto = null;
+  st.foto = null; st.fotoSchedaCod = null;
+}
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { fotoAttiva });
+
 /* La scheda del partner: in che linea è (2 dicembre 2026, richiesta di Stefano). Tutto dalla struttura già caricata
    (st.struttura, la stessa di «La mia struttura»): nessuna lettura nuova dal database. Si parte sempre da chi guarda:
    la catena si ferma a me, quindi l'upline non compare mai. */
@@ -3515,14 +3649,17 @@ function catenaDaMe(p){
 }
 /* più di 3 nomi dopo «Tu»: Tu › frontale › … › ultimi due (sta su una riga a 360 px) */
 const PERCORSO_MAX = 3;
-function vPosizioneScheda(p){
-  const c = catenaDaMe(p);
+function vPosizioneScheda(p){ return vPosizione(p.id, catenaDaMe(p), "apri-scheda"); }
+/* la riga della posizione e la strada da «Tu»: c = [frontale, …, la persona] ({ id, nome }); act = l'azione dei nomi
+   (apri-scheda, o apri-scheda-foto nei mesi chiusi) */
+function vPosizione(pid, c, act){
   if(!c) return `<p class="posizione-scheda small">In attesa della mappa · ancora senza posto</p>`;
+  const p = { id:pid };
   const livello = c.length + 1;   // 1 sei tu, 2 i tuoi frontali: come in «La mia struttura»
   const cerchio = `<span class="livello l${(livello - 2) % 5 + 1}" title="Livello ${livello}" aria-hidden="true">${livello}</span>`;
   const testo = c.length === 1 ? "Prima linea" : `Linea di ${esc(c[0].nome)} · ${livello}° livello`;
   const nome = x => x.id === p.id ? `<b class="qui" aria-current="page">${esc(x.nome)}</b>`
-    : `<button class="nome-percorso" data-act="apri-scheda" data-id="${esc(x.id)}">${esc(x.nome)}</button>`;
+    : `<button class="nome-percorso" data-act="${act}" data-id="${esc(x.id)}">${esc(x.nome)}</button>`;
   const sep = `<span class="sep" aria-hidden="true">›</span>`;
   const corto = c.length > PERCORSO_MAX;
   const pezzi = [`<span class="tu">Tu</span>`].concat(corto
@@ -4125,10 +4262,11 @@ function numeriDelReport(perCodice){
 }
 function argomentiPassato(a){
   const numeri = numeriDelReport(a.perCodice);
-  const altri = [...a.perCodice.values()].filter(r => r.codice !== a.prima.codice && r.vpg != null)
-    .map(r => Object.assign({ codice:r.codice, vpp:r.vpp }, numeri(r)));
+  /* 072: anche nome e sponsor di ognuno, per la fotografia del mese (chi stava sotto chi); i numeri come prima */
+  const altri = [...a.perCodice.values()].filter(r => r.codice !== a.prima.codice)
+    .map(r => Object.assign({ codice:r.codice, nome:r.nome, sponsor:r.sponsor || null, vpp:r.vpp }, numeri(r)));
   return { p_mese:a.mese + "-01", p_dati_al:a.datiAl || new Date().toISOString(),
-    p_io:Object.assign({ codice:a.prima.codice, vpp:a.prima.vpp }, numeri(a.prima)), p_altri:altri };
+    p_io:Object.assign({ codice:a.prima.codice, nome:a.prima.nome, sponsor:a.prima.sponsor || null, vpp:a.prima.vpp }, numeri(a.prima)), p_altri:altri };
 }
 /* la mappa del mese più recente: posizione e numeri di tutto il mio gruppo, chi usa l'app e chi no (033) */
 async function importaMappa(a){
@@ -4139,7 +4277,7 @@ async function importaMappa(a){
     .sort((x, y) => profondita(x) - profondita(y))
     .map(r => Object.assign({ codice:r.codice, nome:r.nome, vpp:r.vpp, sponsor:r.sponsor || null, ingresso:r.ingresso }, numeri(r)));
   a.risultato = await api.importaMappa({ p_mese:a.mese + "-01", p_dati_al:a.datiAl || new Date().toISOString(),
-    p_io:Object.assign({ codice:a.prima.codice, sponsor:a.prima.sponsor || null, vpp:a.prima.vpp, ingresso:a.prima.ingresso }, numeri(a.prima)), p_persone:persone,
+    p_io:Object.assign({ codice:a.prima.codice, nome:a.prima.nome, sponsor:a.prima.sponsor || null, vpp:a.prima.vpp, ingresso:a.prima.ingresso }, numeri(a.prima)), p_persone:persone,
     p_nascondi:[], p_fuori:a.mancanti.map(p => p.id) }) || {};
   st.profilo = Object.assign({}, st.profilo, { mappa_mese:a.mese + "-01" });
   /* 052: chi era in attesa nel gruppo di un Platino ora è confermato dalla sua mappa (e forse sotto il suo sponsor vero) */
@@ -4421,7 +4559,7 @@ const AZIONI = {
     }catch(e){ if(st.meseGruppo && st.meseGruppo.mese === mese){ st.meseGruppo.errore = messaggio(e); render(); } }
   },
   "vista-io"(){ st.vista = "io"; st.target = null; render(); window.scrollTo(0, 0); },
-  "vista-gruppo"(){ st.vista = "gruppo"; st.target = null; st.schedaId = null; st.schedaPila = []; render(); window.scrollTo(0, 0); },
+  "vista-gruppo"(){ st.vista = "gruppo"; st.target = null; st.schedaId = null; st.fotoSchedaCod = null; st.schedaPila = []; render(); window.scrollTo(0, 0); },
   /* «Da seguire oggi»: la scheda come dal tocco su una notifica; chi non ha ancora la scheda (in attesa della mappa): il Gruppo
      su «I tuoi nuovi in partenza» */
   "ds-apri"(el){
@@ -4442,6 +4580,7 @@ const AZIONI = {
     const id = st.schedaPila.pop();
     if(!id){ AZIONI["vista-gruppo"](); return; }
     st.versoNav = -1;
+    if(fotoAttiva() && st.fotoSchedaCod){ AZIONI["apri-scheda-foto"]({ dataset:{ id, indietro:"1" } }); return; }
     AZIONI["apri-scheda"]({ dataset:{ id, indietro:"1" } });
   },
   "vista-obiettivo"(){ st.vista = "obiettivo"; st.sotto = null; st.target = null; render(); window.scrollTo(0, 0); },
@@ -4494,6 +4633,7 @@ const AZIONI = {
   async "apri-scheda"(el){
     const p = st.struttura.find(x => x.id === el.dataset.id);
     if(!p) return;
+    if(fotoAttiva()){ esciFoto(); st.schedaPila = []; }   // una scheda di oggi (per esempio da un avviso): si torna a questo mese
     /* da una scheda a un'altra (le linee frontali): si ricorda la strada per tornare indietro */
     if(el.dataset.indietro){}
     else if(st.vista === "scheda" && st.schedaId && st.schedaId !== p.id) st.schedaPila.push(st.schedaId);
@@ -5566,6 +5706,20 @@ Object.assign(MODULI, {
       st.agendaTitolo = null; st.agendaPer = null;
       await dopoPersone(`In agenda: ${riassuntoAgenda(a.prossima_data, a.prossima_ora, a.prossima_come)}`);
     }catch(e){ mostraErroreForm(f, messaggio(e)); }
+  }
+});
+
+/* 072: il mese della struttura e le schede della fotografia (le viste stanno accanto alla scheda partner) */
+document.addEventListener("change", e => { if(e.target && e.target.id === "mese-struttura") scegliMeseFoto(e.target.value); });
+Object.assign(AZIONI, {
+  "foto-esci"(){ esciFoto(); st.vista = "gruppo"; st.schedaPila = []; render(); window.scrollTo(0, 0); },
+  "apri-scheda-foto"(el){
+    const cod = el.dataset.id;
+    if(!fotoAttiva() || !(st.foto.righe || []).some(x => x.codice === cod)) return;
+    if(el.dataset.indietro){}
+    else if(st.vista === "scheda" && st.fotoSchedaCod && st.fotoSchedaCod !== cod) st.schedaPila.push(st.fotoSchedaCod);
+    else st.schedaPila = [];
+    st.fotoSchedaCod = cod; st.schedaId = null; st.vista = "scheda"; render(); window.scrollTo(0, 0);
   }
 });
 
@@ -8707,7 +8861,7 @@ document.addEventListener("click", e => {
    «Oggi per te», una scheda partner) trascinando verso destra torna da dove era partito, allo stesso punto della pagina.
    Le schede principali e i pulsanti di sezione (Il mio giorno · Verifica, Lista · Clienti · Target) azzerano la strada. */
 const AZIONI_MENU = new Set(["vista-obiettivo", "vista-io", "vista-persone", "vista-gruppo", "sez-io", "sez-persone"]);
-const CAMPI_PAGINA = ["vista", "sezIo", "sezPersone", "personaId", "invitoId", "schedaId", "target", "sotto"];
+const CAMPI_PAGINA = ["vista", "sezIo", "sezPersone", "personaId", "invitoId", "schedaId", "fotoSchedaCod", "target", "sotto"];
 function statoPagina(){ const f = { y:window.scrollY, schedaPila:(st.schedaPila || []).slice() }; for(const k of CAMPI_PAGINA) f[k] = st[k]; return f; }
 function ricordaRitorno(act, prima){
   st.ritorni = st.ritorni || [];

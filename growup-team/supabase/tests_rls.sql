@@ -2600,6 +2600,124 @@ begin
     delete from public.persone where id in (p71, q71);
   end;
 
+  -- ---- 072: la fotografia dei mesi chiusi ----
+  declare
+    m72 date := (date_trunc('month', (now() at time zone 'Europe/Rome')::date) - interval '2 months')::date;
+    m71 date := (date_trunc('month', (now() at time zone 'Europe/Rome')::date) - interval '1 month')::date;
+    v72 date := (date_trunc('month', (now() at time zone 'Europe/Rome')::date) - interval '13 months')::date;
+    k72 text;
+    n72 int;
+  begin
+    execute 'reset role';
+    perform growup_test.ok((select codice_amway from public.partners where id = r) = '1000000' and (select codice_amway from public.partners where id = a) = '2000001'
+                           and (select codice_amway from public.partners where id = b) = '2000002' and (select codice_amway from public.partners where id = c) = '2000003',
+                           '072: i codici di prova di R, A, B e C');
+    -- R importa la mappa di due mesi fa (mese passato): la fotografia ha R e il suo gruppo, la riga staccata no
+    perform growup_test.come(u1);
+    perform growup_test.ok(public.my_partner_id() = r, '072: u1 è R');
+    perform public.salva_mese_passato(m72, now() - interval '3 days',
+      '{"codice":"1000000","nome":"Radice Mappa","vpp":120,"vpg":900,"percentuale":6}',
+      '[{"codice":"2000001","nome":"Anna Mappa","sponsor":"1000000","vpp":60,"vpg":500},
+        {"codice":"2000002","nome":"Bruno Mappa","sponsor":"2000001","vpp":40,"vpg":200},
+        {"codice":"7700001","nome":"Gino Senza App","sponsor":"2000002","vpp":10,"vpg":10},
+        {"codice":"2000003","nome":"Carla Mappa","sponsor":"1000000","vpp":30,"vpg":100},
+        {"codice":"7700009","nome":"Riga Staccata","sponsor":"9999999","vpp":1,"vpg":1}]');
+    execute 'reset role';
+    perform growup_test.ok((select count(*) from public.fotografie_mesi where mese = m72) = 5
+                           and not exists (select 1 from public.fotografie_mesi where codice = '7700009'),
+                           '072: R importa: nella fotografia R e il suo gruppo (la riga staccata dal gruppo no)');
+    perform growup_test.ok((select sponsor = '2000002' and vpp = 10 and nome = 'Gino Senza App' from public.fotografie_mesi where mese = m72 and codice = '7700001'),
+                           '072: anche chi non usa l''app, con il suo sponsor e i suoi VP della mappa');
+    -- dal telefono la tabella non si legge né si scrive, nemmeno l'admin
+    perform growup_test.come(u1);
+    perform growup_test.deve_fallire('select * from public.fotografie_mesi', '072: nemmeno l''admin legge la tabella direttamente');
+    perform growup_test.deve_fallire(format('update public.fotografie_mesi set vpp = 1 where mese = %L', m72), '072: nemmeno l''admin la cambia dall''app');
+    perform growup_test.deve_fallire(format('delete from public.fotografie_mesi where mese = %L', m72), '072: nemmeno l''admin la cancella dall''app');
+    perform growup_test.deve_fallire(format('insert into public.fotografie_mesi (mese, codice, nome, dati_al) values (%L, %L, %L, now())', m72, '7700002', 'Finto'),
+                                     '072: nessuno aggiunge righe dall''app');
+    perform growup_test.deve_fallire(format('select public.salva_fotografia(%L, %L, now(), %L, %L)', '1000000', m72, '{}', '[]'),
+                                     '072: la copia la scrive solo l''import, non si chiama dal telefono');
+    perform growup_test.deve_fallire('select public.pulisci_fotografie()', '072: la pulizia non si chiama dal telefono');
+    -- R vede tutto il suo gruppo, senza il proprio sponsor
+    perform growup_test.ok((select count(*) from public.fotografia_mese(m72)) = 5, '072: R vede tutta la sua fotografia');
+    perform growup_test.ok((select sponsor is null and livello = 1 from public.fotografia_mese(m72) where codice = '1000000'), '072: la prima riga è chi guarda');
+    perform growup_test.ok(exists (select 1 from public.fotografie_mie() where mese = m72), '072: il mese è tra le fotografie di R');
+    -- A: lui e la parte sotto di lui, mai R (il suo sponsor non viene restituito)
+    perform growup_test.come(u5);
+    perform growup_test.ok(public.my_partner_id() = a, '072: u5 è A');
+    perform growup_test.ok((select string_agg(codice, ',' order by codice) from public.fotografia_mese(m72)) = '2000001,2000002,7700001',
+                           '072: A vede solo sé e chi stava sotto di lui (B e Gino)');
+    perform growup_test.ok((select sponsor from public.fotografia_mese(m72) where codice = '2000001') is null, '072: A non vede il codice del suo sponsor (l''upline)');
+    -- B (sotto A): solo B e Gino; C (altra linea): solo C
+    perform growup_test.come(u1);   -- B era stato scollegato più su: l'admin gli dà una chiave nuova
+    k72 := public.nuova_chiave_per(b);
+    perform growup_test.come(u3);
+    perform public.entra_con_chiave(k72);
+    perform growup_test.ok(public.my_partner_id() = b and (select string_agg(codice, ',' order by codice) from public.fotografia_mese(m72)) = '2000002,7700001',
+                           '072: il downline B vede solo sé e chi stava sotto di lui, mai A né R');
+    perform growup_test.come(u4);
+    perform growup_test.ok(public.my_partner_id() = c and (select string_agg(codice, ',' order by codice) from public.fotografia_mese(m72)) = '2000003',
+                           '072: C, un''altra linea, vede solo sé');
+    -- un telefono non collegato non vede niente; senza accesso si rifiuta
+    perform growup_test.come(u7);
+    perform growup_test.ok(public.my_partner_id() is distinct from r and (select count(*) from public.fotografia_mese(m72)) <= 1,
+                           '072: un telefono di un''altra persona non vede la fotografia degli altri');
+    perform growup_test.come(null);
+    perform growup_test.deve_fallire(format('select * from public.fotografia_mese(%L)', m72), '072: senza accesso la fotografia non si legge');
+    perform growup_test.deve_fallire('select * from public.fotografie_mie()', '072: senza accesso l''elenco dei mesi non si legge');
+    -- il mese in corso non è una fotografia (si vede dal vivo)
+    perform growup_test.come(u1);
+    perform growup_test.ok((select count(*) from public.fotografia_mese(current_date)) = 0
+                           and not exists (select 1 from public.fotografie_mie() where mese >= date_trunc('month', (now() at time zone 'Europe/Rome')::date)::date),
+                           '072: il mese in corso non si vede come fotografia');
+    -- vale la mappa più recente: A importa lo stesso mese scaricato dopo; la sua parte si aggiorna (Gino non c'è più), il resto no
+    perform growup_test.come(u5);
+    perform public.salva_mese_passato(m72, now() - interval '1 day', '{"codice":"2000001","nome":"Anna Mappa","sponsor":"1000000","vpp":61,"vpg":501}',
+      '[{"codice":"2000002","nome":"Bruno Mappa","sponsor":"2000001","vpp":41,"vpg":201}]');
+    execute 'reset role';
+    perform growup_test.ok((select vpp from public.fotografie_mesi where mese = m72 and codice = '2000001') = 61
+                           and (select vpp from public.fotografie_mesi where mese = m72 and codice = '2000002') = 41
+                           and not exists (select 1 from public.fotografie_mesi where mese = m72 and codice = '7700001')
+                           and (select vpp from public.fotografie_mesi where mese = m72 and codice = '1000000') = 120
+                           and (select vpp from public.fotografie_mesi where mese = m72 and codice = '2000003') = 30,
+                           '072: la mappa più recente di A aggiorna la sua parte, e solo quella');
+    -- una mappa scaricata prima non cambia niente
+    perform growup_test.come(u1);
+    perform public.salva_mese_passato(m72, now() - interval '10 days', '{"codice":"1000000","nome":"Radice Mappa","vpp":1,"vpg":1}',
+      '[{"codice":"2000001","nome":"Anna Vecchia","sponsor":"1000000","vpp":1,"vpg":1},{"codice":"7700001","nome":"Gino Senza App","sponsor":"2000001","vpp":1,"vpg":1}]');
+    execute 'reset role';
+    perform growup_test.ok((select vpp from public.fotografie_mesi where mese = m72 and codice = '1000000') = 120
+                           and (select vpp from public.fotografie_mesi where mese = m72 and codice = '2000001') = 61
+                           and not exists (select 1 from public.fotografie_mesi where mese = m72 and codice = '7700001'),
+                           '072: una mappa scaricata prima di quella salvata non cambia la fotografia');
+    -- il blocco vale anche fuori dall'app: niente modifiche se non dall'import
+    perform growup_test.deve_fallire(format('update public.fotografie_mesi set vpp = 1 where mese = %L', m72), '072: il blocco rifiuta ogni modifica fuori dall''import');
+    perform growup_test.deve_fallire(format('delete from public.fotografie_mesi where mese = %L', m72), '072: il blocco rifiuta ogni cancellazione fuori dalla pulizia');
+    -- dopo 12 mesi si cancella da sola (una riga di 13 mesi fa, scritta come farebbe l'import)
+    perform set_config('growup.fotografia', 'si', true);
+    insert into public.fotografie_mesi (mese, codice, nome, dati_al) values (v72, '1000000', 'Vecchia', now() - interval '13 months');
+    perform set_config('growup.fotografia', '', true);
+    n72 := public.pulisci_fotografie();   -- prima la pulizia, poi i controlli (in un «and» l'ordine non è garantito)
+    perform growup_test.ok(n72 >= 1 and not exists (select 1 from public.fotografie_mesi where mese = v72)
+                           and exists (select 1 from public.fotografie_mesi where mese = m72),
+                           '072: dopo 12 mesi la fotografia si cancella da sola, le altre restano');
+    -- le app di prima della 072 mandano i mesi passati senza sponsor: niente fotografia, i numeri si salvano come prima
+    execute 'reset role';
+    k72 := (select coalesce(max(dati_al)::text, '-') || count(*) from public.fotografie_mesi where mese = m71);
+    perform growup_test.come(u1);
+    perform growup_test.ok(public.salva_mese_passato(m71, now(), '{"codice":"1000000","vpp":5,"vpg":5}', '[{"codice":"2000001","vpp":5,"vpg":5}]') >= 1,
+                           '072: i numeri del mese passato si salvano come prima');
+    execute 'reset role';
+    perform growup_test.ok((select coalesce(max(dati_al)::text, '-') || count(*) from public.fotografie_mesi where mese = m71) = k72,
+                           '072: senza sponsor nel file la fotografia non cambia (il file non dice chi sta sotto chi)');
+    -- l'import del mese in corso salva anche la sua fotografia (si vedrà a mese chiuso)
+    perform growup_test.ok(exists (select 1 from public.fotografie_mesi where mese = date_trunc('month', current_date)::date),
+                           '072: anche l''import del mese in corso salva la sua fotografia');
+    perform growup_test.ok((select prosrc from pg_proc where oid = 'public.importa_mappa(date, timestamptz, jsonb, jsonb, text[], uuid[], text[])'::regprocedure) ~ 'salva_fotografia'
+                           and (select prosrc from pg_proc where oid = 'public.salva_mese_passato(date, timestamptz, jsonb, jsonb)'::regprocedure) ~ 'salva_fotografia',
+                           '072: tutti e due gli import salvano la fotografia');
+  end;
+
   -- ---- Nessuna tabella senza RLS ----
   execute 'reset role';
   perform growup_test.ok(not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity),

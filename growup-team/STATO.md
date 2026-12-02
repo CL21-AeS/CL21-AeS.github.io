@@ -3,6 +3,50 @@
 Ultimo aggiornamento: 2 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+## La fotografia dei mesi chiusi (2 dicembre 2026, richiesta di Stefano, app v147, migrazione 072 DA APPLICARE)
+
+- **Prima** il database conservava dei mesi chiusi solo i numeri per codice (`numeri_mese`: VP, percentuale, linee dell'ultimo
+  file del mese), non chi stava sotto chi: lo sponsor di ognuno è uno solo e ogni mappa più recente lo sovrascrive (046).
+- **Database (072, `072_fotografia_mese.sql`)**: tabella `fotografie_mesi`, una riga per mese e codice, solo i dati della mappa
+  Amway (codice, nome, codice dello sponsor, VP personali e di gruppo, percentuale, gruppo nascosto, data e ora del file).
+  La scrive solo l'import (`importa_mappa` e `salva_mese_passato` chiamano `salva_fotografia`), con le scelte di Stefano:
+  vale sempre la mappa **più recente** per data e ora di scaricamento, anche di un partner (la parte sotto di lui si aggiorna
+  con la sua mappa più recente; una mappa più vecchia non cambia niente); nessun termine (dopo la chiusura Amway non cambia
+  le mappe); si parte dal **prossimo import**, niente ricostruzione dei mesi già passati. Nessuno la modifica dall'app, nemmeno
+  l'admin: niente permessi sulla tabella e un blocco nel database. Si cancella da sola dopo **12 mesi** (`pulisci_fotografie`,
+  a ogni import e ogni notte con `072b_fotografie_cron.sql`). Si legge con `fotografia_mese` (sé e la parte sotto di sé com'era,
+  mai l'upline né altre linee, solo i mesi chiusi) e `fotografie_mie` (quali mesi). Per toglierla: `072_fotografia_mese_togli.sql`
+  (cancella anche le fotografie salvate). Anche in `installa_tutto.sql`.
+- **L'import di un mese passato** ora manda anche nome e sponsor di ognuno (prima solo codice e numeri), altrimenti la
+  fotografia di novembre importata a dicembre non direbbe chi stava sotto chi. Le versioni vecchie dell'app sui telefoni
+  (senza sponsor) non salvano la fotografia e non rompono niente.
+- **App**: in Gruppo → La mia struttura, accanto al titolo, il selettore «Questo mese» e i mesi chiusi con la fotografia (solo
+  se ce n'è almeno una; allora «Contrai tutto» scende accanto a «Importa da Amway»). In un mese chiuso: in cima la **fascia
+  neutra** (i colori grigio caldo del «modello da duplicare», non ambra né pesca) «🕘 Novembre 2026 · mappa del 2 dicembre ·
+  non modificabile» con «Torna a questo mese»; la struttura come nella vista di sempre (livelli e colori, ▾, ricerca,
+  Contrai/Espandi tutto) ma con i dati della fotografia; niente Invita, Importa, Nascondi, filtri, preferiti, nuovi in
+  partenza né pallino «usa l'app» (non è un dato Amway). Le **schede** si aprono con i dati della fotografia e la stessa
+  fascia: posizione e strada da «Tu» com'erano (punto 1), VP, linee attive (frontali dalla soglia), percentuale, linee
+  frontali; niente Azioni. I gruppi chiusi della fotografia non toccano quelli di questo mese; lasciando il Gruppo si torna a
+  questo mese. Funzioni nuove `vSceltaMese`, `vFasciaFoto`, `vStrutturaFoto`, `vSchedaFoto`, `scegliMeseFoto`, `esciFoto`;
+  `vPosizione` (la riga del punto 1, riusata). La versione di prova fa lo stesso del database (`prova/api-prova.js`).
+- **Privacy**: nell'informativa (sezione «Per quanto») «Le mappe dei mesi chiusi si conservano 12 mesi, solo con i dati della
+  mappa Amway (codice, nome, sponsor, VP e percentuale), poi si cancellano da sole.»; riga nuova in `PRIVACY.md`. (Il file
+  `privacy.html` non esiste: l'informativa sta dentro l'app.) Riga 072 in `SICUREZZA.md`.
+- **Da fare**: applicare 072 e 072b al database vero dopo l'unione della PR, con l'ok di Stefano. Prossimo passo chiesto da
+  Stefano: **confrontare fino a tre mesi chiusi** (da progettare prima con una tavola di prova).
+Test: `sh test/db.sh` (controlli 072: l'import di R salva sé e il suo gruppo, la riga staccata no; nemmeno l'admin legge,
+cambia, cancella o aggiunge righe dall'app; `salva_fotografia` e la pulizia non si chiamano dal telefono; R vede tutto, A solo
+sé e sotto senza il suo sponsor, B (downline) solo sé e sotto, C (altra linea) solo sé, un telefono non collegato niente, senza
+accesso rifiutato; il mese in corso non è una fotografia; la mappa più recente di A aggiorna solo la sua parte; una mappa più
+vecchia non cambia niente; il blocco anche fuori dall'app; dopo 12 mesi si cancella; senza sponsor nessuna fotografia; tutti e
+due gli import la salvano); interfaccia sezione 124 (l'import di novembre salva la fotografia, solo dati Amway, nome e
+sponsor mandati; il selettore accanto al titolo; fascia e testo, colore neutro; Giada sotto Marco com'era, stesso colore del
+3° livello, VP della fotografia; mai l'upline; niente Invita, Importa, Nascondi, filtri, pallino; 360 px; Contrai/Espandi;
+la scheda con fascia, posizione, strada, dati e niente azioni, la strada e «‹ Indietro»; «Torna a questo mese» con i gruppi
+chiusi di prima; lasciando il Gruppo; l'informativa; Marco vede solo sé e sotto; anteprime
+`design/anteprime/124-fotografia-light/dark.png`).
+
 ## Appuntamento in Io: «Fatto» e «Togli» lo tolgono davvero (2 dicembre 2026, difetto segnalato da Stefano, app v146, database non toccato)
 
 - **Il difetto** (riprodotto prima con il test 123: 9 controlli rossi): «Togli X da Io» (la × delle righe di Io e «Togli da Io»

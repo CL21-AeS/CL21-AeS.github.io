@@ -153,6 +153,9 @@ Nel progetto: **SQL Editor → New query**. Incolla e lancia, **in quest'ordine*
 41s. `supabase/070_chiusura_partner.sql` — chiudendo come Partner il database segna da solo i passi che mancano tra
      contatto, invito e piano (colonna `passi.segnato_con`, trigger `passi_chiusura_partner`); solo cose nuove e
      `passi_prima` aggiornata. Per toglierla: `supabase/070_chiusura_partner_togli.sql`
+41t. `supabase/072_fotografia_mese.sql` — la fotografia dei mesi chiusi (tabella `fotografie_mesi`, solo dati della mappa
+     Amway, scritta solo dall'import, bloccata, letta con `fotografia_mese`: sé e la parte sotto di sé). Per toglierla:
+     `supabase/072_fotografia_mese_togli.sql`; poi `supabase/072b_fotografie_cron.sql` (la cancellazione dopo 12 mesi, ogni notte)
 41n. `supabase/055b_contatti_cron.sql` — l'attività pianificata della cancellazione, ogni notte (solo su Supabase, come la 050b)
 42. `supabase/010_etichette.sql` — le soglie delle etichette del gruppo (Non aggiorna, Contatti / Piani / VP sotto soglia)
 20. `supabase/006b_chiusura_pianificata.sql` — l'attività pianificata che il giorno 5 chiude il mese precedente

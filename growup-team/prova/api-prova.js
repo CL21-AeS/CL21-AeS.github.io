@@ -48,7 +48,43 @@
     pe.fase = ["lista", "contattato", "invitato", "piano", "followup"][max];
     const c = ps.filter(x => x.tipo === "chiusura" || x.tipo === "riapri").sort((x, y) => x.data < y.data ? 1 : x.data > y.data ? -1 : x.creato_il < y.creato_il ? 1 : -1)[0];
     pe.esito = c && c.tipo === "chiusura" ? c.esito : null; };
+  /* 072: la fotografia della mappa del mese, come salva_fotografia nel database: il gruppo di chi importa dentro il file;
+     una riga si sostituisce solo con una mappa scaricata dopo; sotto una persona con una mappa più recente non si scende */
+  const meseRoma = () => new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Rome" }).format(new Date()).slice(0, 7);
+  const salvaFoto = (io, m, al, pio, righe) => {
+    if(!io || !io.codice_amway || !Array.isArray(righe) || (righe.length && !righe.some(r => "sponsor" in r))) return;
+    const mese = m + "-01", radice = io.codice_amway; db.foto = db.foto || [];
+    const riga = c => db.foto.find(f => f.mese === mese && f.codice === c), piuNuova = c => { const f = riga(c); return !!f && f.dati_al > al; };
+    const perCod = new Map(); for(const r of righe) if(r.codice && r.codice !== radice && !perCod.has(r.codice)) perCod.set(r.codice, r);
+    const nuovi = new Set(), coda = [radice];
+    while(coda.length){ const c = coda.shift(); if(piuNuova(c)) continue;
+      for(const r of perCod.values()) if(r.sponsor === c && !nuovi.has(r.codice)){ nuovi.add(r.codice); coda.push(r.codice); } }
+    const metti = (c, r, sponsor, nome) => { const x = riga(c); if(x && x.dati_al > al) return;
+      const n = { mese, codice:c, nome:String(r.nome || "").trim().slice(0, 80) || nome || "Senza nome", sponsor, vpp:r.vpp == null ? null : r.vpp,
+        vpg:r.vpg == null ? null : r.vpg, percentuale:r.percentuale == null ? null : r.percentuale, linee_nascoste:!!r.nascoste, dati_al:al };
+      if(x) Object.assign(x, n); else db.foto.push(n); };
+    const ra = riga(radice);
+    metti(radice, pio || {}, (pio && pio.sponsor) || (ra && ra.sponsor) || null, (ra && ra.nome) || (io.stato !== "gestito" ? io.nome : ""));
+    const sotto = new Set(), q = [radice];
+    while(q.length){ const c = q.shift(); for(const f of db.foto) if(f.mese === mese && f.sponsor === c && !sotto.has(f.codice)){ sotto.add(f.codice); q.push(f.codice); } }
+    db.foto = db.foto.filter(f => !(f.mese === mese && sotto.has(f.codice) && !nuovi.has(f.codice) && f.dati_al <= al));
+    for(const c of nuovi){ const r = perCod.get(c); metti(c, r, r.sponsor || null); }
+    /* dopo 12 mesi si cancella da sola */
+    const [y, mm] = meseRoma().split("-").map(Number), t = y * 12 + mm - 1 - 12, limite = `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, "0")}-01`;
+    db.foto = db.foto.filter(f => f.mese >= limite);
+  };
   window.GROWUP_API = {
+    /* 072: i mesi chiusi con la fotografia (con me dentro) e la fotografia di un mese chiuso: io e la parte sotto di me */
+    fotografieMie: async () => { const io = mio(); if(!io || !io.codice_amway) return [];
+      return (db.foto || []).filter(f => f.codice === io.codice_amway && f.mese.slice(0, 7) < meseRoma())
+        .sort((a, b) => a.mese < b.mese ? 1 : -1).map(f => ({ mese:f.mese, dati_al:f.dati_al })); },
+    fotografia: async mese => { const io = mio(); if(!io || !io.codice_amway || mese.slice(0, 7) >= meseRoma()) return [];
+      const righe = (db.foto || []).filter(f => f.mese === mese), out = [], radice = righe.find(f => f.codice === io.codice_amway);
+      if(!radice) return [];
+      const giro = (f, livello) => { out.push(Object.assign({}, f, { livello, sponsor:livello === 1 ? null : f.sponsor }));
+        if(livello < 200) for(const x of righe.filter(y => y.sponsor === f.codice)) giro(x, livello + 1); };
+      giro(radice, 1);
+      return out.sort((a, b) => a.livello - b.livello || a.nome.localeCompare(b.nome)); },
     session: async () => session,
     signInAnon: async token => { if(db.anonDisattivo) throw new Error("Anonymous sign-ins are disabled");
       if(!token) throw new Error("captcha protection: request disallowed (no captcha response)");
@@ -355,6 +391,7 @@
       if(a.p_io.codice !== io.codice_amway) throw new Error("import_di_altri");
       let n = salvaNumero(io, io.id, m, a.p_io, al) ? 1 : 0;
       for(const r of a.p_altri){ const x = sotto(io.id).find(p => p.codice_amway === r.codice); if(x && salvaNumero(io, x.id, m, r, al)) n++; }
+      salvaFoto(io, m, al, a.p_io, a.p_altri);
       salva(); return n; },
     /* come importa_mappa (033): tutto il mio gruppo, vince il report più aggiornato */
     importaMappa: async a => { const io = mio(); if(!io) throw new Error("non_autenticato");
@@ -415,6 +452,7 @@
         if(!x.fuori_report_dal && (!x.mappa_mese || x.mappa_mese <= mm)){ x.fuori_report_dal = a.p_mese; x.fuori_mappa_il = new Date().toISOString();
           x.posizione_al = al; x.mappa_mese = mm; fuori++;
           if(x.stato !== "gestito"){ if(!x.bloccato_il){ x.blocco_mappa = true; x.bloccato_il = new Date().toISOString(); } bloccati++; } } }
+      salvaFoto(io, m, al, a.p_io, a.p_persone);
       salva();
       return { ignorate, bloccati, aggiunte, spostate, fuori, aggiornati:numeri, piu_vecchi:vecchi }; },
     prossime: async () => { const io = mio(); if(!io) return [];
