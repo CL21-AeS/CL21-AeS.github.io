@@ -9821,6 +9821,94 @@ const controllaModello = async (pg, chi, vp) => {
   DB.foto = (DB.foto || []).filter(f => !String(f.codice).startsWith("79240"));
 }
 
+// 125. Confronta fino a 3 mesi chiusi (2 dicembre 2026, scelta di Stefano: proposta A). Dal selettore del mese di «La mia
+//      struttura», «Confronta mesi…»: si scelgono fino a 3 mesi con la fotografia (all'inizio gli ultimi 3). Una tabella:
+//      una riga per persona (io in cima, poi l'ordine della struttura), una colonna per mese con VP di gruppo (▲▼ rispetto al
+//      mese prima scelto), VP personali e percentuale; «—» se non c'era; sotto il nome «nuovo a …», «a … sotto …», «non c'è
+//      a …». Solo le fotografie (io e la parte sotto di me): mai l'upline, sola lettura. A 360 px sta tutto.
+{
+  const id = n => "a1250000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const giorno = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), quando = n => new Date(Date.now() + n * 864e5).toISOString();
+  const ora = new Date().toISOString(), chiave = "b7".repeat(16);
+  const spMese = (m, k) => { const [y, mm] = m.split("-").map(Number), t = y * 12 + mm - 1 + k; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, "0")}`; };
+  const MESI_T = ["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
+  const nomeMeseT = m => { const t = `${MESI_T[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`; return t.charAt(0).toUpperCase() + t.slice(1); };
+  const breveT = m => MESI_T[Number(m.slice(5, 7)) - 1].slice(0, 3).replace(/^./, x => x.toUpperCase()) + " " + m.slice(2, 4);
+  const [m4, m3, m2, m1] = [-4, -3, -2, -1].map(k => spMese(meseOra(), k));
+  DB.partners.push({ id:id(10), nome:"Cleo Confronto", sponsor_id:"R", stato:"attivo", codice_invito:"CC10XX", codice_amway:"7925010", chiave,
+    privacy_accettata_il:quando(-300), confermato_il:ora, partenza_confermata_il:ora, creato_il:quando(-300), ultimo_aggiornamento:ora, data_iscrizione:giorno(-700) });
+  DB.partners.push({ id:id(11), nome:"Marco Conf", sponsor_id:id(10), stato:"gestito", gestore_id:id(10), codice_invito:"CC11XX", codice_amway:"7925011",
+    partenza_confermata_il:ora, creato_il:quando(-300), data_iscrizione:giorno(-500) });
+  const f = (m, codice, nome, sponsor, vpp, vpg, percentuale) => ({ mese:m + "-01", codice, nome, sponsor, vpp, vpg, percentuale, linee_nascoste:false, dati_al:m + "-28T10:00:00.000Z" });
+  const mese = (m, extra) => [f(m, "7925010", "Cleo Confronto", "1111111", 120, 900, 3), f(m, "7925011", "Marco Conf", "7925010", 100, 600, 3)].concat(extra);
+  DB.foto = (DB.foto || []).filter(x => !String(x.codice).startsWith("79250")).concat(
+    mese(m4, [f(m4, "7925012", "Pia Conf", "7925010", 50, 50, 0)]),
+    mese(m3, [f(m3, "7925012", "Pia Conf", "7925010", 120, 520, 3), f(m3, "7925013", "Giada Conf", "7925012", 300, 400, 3)]),
+    mese(m2, [f(m2, "7925012", "Pia Conf", "7925010", 90, 90, 0), f(m2, "7925013", "Giada Conf", "7925011", 300, 700, 6), f(m2, "7925014", "Luca Conf", "7925013", 300, 300, 3)]),
+    mese(m1, [f(m1, "7925013", "Giada Conf", "7925011", 300, 1100, 6), f(m1, "7925014", "Luca Conf", "7925013", 800, 800, 6)]).map(x => x.codice === "7925010" ? Object.assign(x, { vpg:1900, percentuale:9 }) : x));
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + chiave));
+  await page.locator(".testata h1").waitFor(); await page.waitForTimeout(300);
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  await page.click("button[data-act=vista-gruppo]"); await page.locator("#mese-struttura").waitFor();
+  const opzioni = await page.locator("#mese-struttura option").allInnerTexts();
+  check(opzioni[opzioni.length - 1] === "Confronta mesi…" && opzioni.length === 6, "125: nel selettore «Confronta mesi…» (" + opzioni.join(" | ") + ")");
+  /* le letture: solo le fotografie scelte */
+  await page.evaluate(() => { window.__letture = []; const api = window.GROWUP_API, f = api.fotografia; api.fotografia = m => { window.__letture.push(m); return f(m); }; });
+  await page.selectOption("#mese-struttura", "confronta");
+  await page.locator(".tabella-confronto").waitFor();
+  check((await page.locator(".fascia-foto .fascia-testo").innerText()).includes("Confronto · mappe dei mesi chiusi · non modificabili")
+    && await page.locator(".fascia-foto button[data-act=foto-esci]").count() === 1, "125: la fascia neutra del confronto, con «Torna a questo mese»");
+  const chip = m => page.locator(`.confronto-mesi button[data-mese="${m}-01"]`);
+  check(await chip(m1).getAttribute("aria-pressed") === "true" && await chip(m2).getAttribute("aria-pressed") === "true" && await chip(m3).getAttribute("aria-pressed") === "true"
+    && await chip(m4).getAttribute("aria-pressed") === "false" && await chip(m4).isDisabled(), "125: all'inizio gli ultimi 3 mesi; il quarto non si sceglie finché ce ne sono 3");
+  const testa = await page.locator(".testa-confronto span").allInnerTexts();
+  check(JSON.stringify(testa) === JSON.stringify([breveT(m3), breveT(m2), breveT(m1)]), "125: le colonne in ordine di tempo (" + testa.join(" | ") + ")");
+  check(JSON.stringify((await page.evaluate(() => window.__letture)).sort()) === JSON.stringify([m3, m2, m1].map(m => m + "-01")), "125: si leggono solo le tre fotografie scelte");
+  const riga = n => page.locator(".riga-confronto").filter({ has:page.locator(".chi-nome b", { hasText:new RegExp("^" + n + "$") }) });
+  const celle = async n => (await riga(n).locator(".cella").allInnerTexts()).map(t => t.replace(/\s+/g, " ").trim());
+  const nomi = await page.locator(".riga-confronto .chi-nome b").allInnerTexts();
+  check(JSON.stringify(nomi) === JSON.stringify(["Tu", "Marco Conf", "Giada Conf", "Luca Conf", "Pia Conf"]), "125: le righe: io in cima, poi la struttura del mese più recente, chi non c'è più in fondo (" + nomi.join(" | ") + ")");
+  check(JSON.stringify(await celle("Tu")) === JSON.stringify(["900 pers. 120 3%", "900 pers. 120 3%", "1.900 ▲ pers. 120 9%"]), "125: i miei 3 mesi: VP di gruppo con ▲, personali e percentuale (" + (await celle("Tu")).join(" | ") + ")");
+  check(JSON.stringify(await celle("Giada Conf")) === JSON.stringify(["400 pers. 300 3%", "700 ▲ pers. 300 6%", "1.100 ▲ pers. 300 6%"]), "125: Giada mese per mese");
+  check(JSON.stringify(await celle("Luca Conf")) === JSON.stringify(["—", "300 pers. 300 3%", "800 ▲ pers. 800 6%"]), "125: Luca: «—» quando non c'era");
+  check((await celle("Pia Conf"))[1].startsWith("90 ▼") && (await celle("Pia Conf"))[2] === "—", "125: Pia scende (▼) e poi non c'è più");
+  const nota = async n => (await riga(n).locator(".chi-nome .small").innerText().catch(() => "")).trim();
+  check(await nota("Luca Conf") === `nuovo a ${MESI_T[Number(m2.slice(5, 7)) - 1]}`, "125: Luca «nuovo a …» (" + await nota("Luca Conf") + ")");
+  check(await nota("Giada Conf") === `a ${MESI_T[Number(m3.slice(5, 7)) - 1]} sotto Pia Conf`, "125: Giada «a … sotto Pia» (" + await nota("Giada Conf") + ")");
+  check(await nota("Pia Conf") === `non c'è a ${MESI_T[Number(m1.slice(5, 7)) - 1]}`, "125: Pia «non c'è a …» (" + await nota("Pia Conf") + ")");
+  check(!(await page.locator("#app").getByText("Stefano e Alessia").count()) && !(await page.locator("#app").getByText("1111111").count()), "125: mai l'upline");
+  check(!(await page.locator(".card.invita, input.file-amway, button[data-act=apri-scheda]").count()), "125: sola lettura: niente Invita, Importa o schede da aprire");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360) && !(await aCapoIn(page.locator(".tabella-confronto"), ".cella b, .cella .small, .testa-confronto span, .chi-nome b")).length,
+    "125: a 360 px niente scorrimento di lato e i numeri su una riga");
+  const ritagli = { light:[], dark:[] };
+  const foto = async titolo => { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(80);
+    for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(80);
+      ritagli[tema].push({ titolo, png:await page.screenshot({ clip:{ x:0, y:0, width:360, height:780 } }) }); } await page.emulateMedia({ colorScheme:"light" }); };
+  await foto("Confronto: gli ultimi 3 mesi");
+  // al massimo 3: tolgo il più recente e scelgo il più vecchio; almeno 1
+  await chip(m1).click(); await chip(m4).click(); await page.locator(".testa-confronto").waitFor();
+  check(JSON.stringify(await page.locator(".testa-confronto span").allInnerTexts()) === JSON.stringify([breveT(m4), breveT(m3), breveT(m2)]), "125: cambiando i mesi le colonne seguono");
+  await chip(m4).click(); await chip(m3).click();
+  check(await page.locator(".testa-confronto span").count() === 1, "125: con un mese solo una colonna");
+  await chip(m2).click();
+  check(await chip(m2).getAttribute("aria-pressed") === "true" && await page.locator(".testa-confronto span").count() === 1, "125: almeno un mese resta scelto");
+  await foto("Confronto: un mese solo");
+  // si esce: «Torna a questo mese» e lasciando il Gruppo
+  await page.click(".fascia-foto button[data-act=foto-esci]"); await page.locator(".card.invita").waitFor();
+  check(!(await page.locator(".tabella-confronto").count()) && await page.locator("#mese-struttura").inputValue() === "", "125: «Torna a questo mese»");
+  await page.selectOption("#mese-struttura", "confronta"); await page.locator(".tabella-confronto").waitFor();
+  await page.selectOption("#mese-struttura", m2 + "-01"); await page.locator(".struttura-foto").waitFor();
+  check(!(await page.locator(".tabella-confronto").count()), "125: dal confronto a un mese solo con il selettore");
+  await page.selectOption("#mese-struttura", "confronta"); await page.locator(".tabella-confronto").waitFor();
+  await page.click("button[data-act=vista-io]"); await page.click("button[data-act=vista-gruppo]"); await page.locator(".albero.struttura").waitFor();
+  check(!(await page.locator(".tabella-confronto").count()), "125: lasciando il Gruppo si torna a questo mese");
+  await ctx.close();
+  await tavola(S + "/e2e/125-confronto-light.png", ritagli.light); await tavola(S + "/e2e/125-confronto-dark.png", ritagli.dark, true);
+  check(!errori.length, "125: nessun errore nella pagina");
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1250000"));
+  DB.foto = DB.foto.filter(x => !String(x.codice).startsWith("79250"));
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }

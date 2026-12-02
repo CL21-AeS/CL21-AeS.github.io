@@ -356,6 +356,27 @@ button.x:hover{background:var(--bg)}
   border:1px solid var(--line);background:var(--card);color:var(--ink)}
 .titolo-struttura .eyebrow{white-space:nowrap}
 .importa-struttura.spread{align-items:center;gap:8px}
+/* il confronto dei mesi chiusi: una riga per persona, una colonna per mese (fino a 3), sta tutto a 360 px */
+.confronto-mesi{margin-top:10px;flex-wrap:wrap}
+.confronto-mesi .btn[disabled]{opacity:.45}
+.tabella-confronto{margin-top:12px}
+.testa-confronto,.riga-confronto .celle{display:grid;grid-template-columns:repeat(var(--mesi),minmax(0,1fr));gap:6px}
+.testa-confronto{padding:0 0 8px;border-bottom:1px solid var(--line);font-size:12px;font-weight:800;color:var(--ink3)}
+.testa-confronto span{text-align:right}
+.confronto-l{list-style:none;margin:0;padding:0}
+.riga-confronto{display:flex;flex-direction:column;gap:4px;padding:9px 0;border-bottom:1px solid var(--line)}
+.riga-confronto .chi{display:flex;align-items:center;gap:6px;min-width:0;padding-left:var(--rientro)}
+.riga-confronto .livello{width:20px;height:20px;font-size:10px}
+.riga-confronto .chi-nome{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 6px;min-width:0}
+.riga-confronto .chi-nome b{font-size:14px}
+.riga-confronto .chi-nome .small{font-size:11px;line-height:1.3}
+.riga-confronto .cella{display:flex;flex-direction:column;align-items:flex-end;text-align:right;min-width:0}
+.riga-confronto .cella b{font-family:var(--f-numeri);font-size:14px;white-space:nowrap}
+.riga-confronto .cella .small{font-size:11px;white-space:nowrap}
+.riga-confronto .cella.vuota{color:var(--ink3);font-weight:700}
+.riga-confronto i{font-style:normal;font-size:10px}
+.riga-confronto i.su{color:var(--progresso)}
+.riga-confronto i.giu{color:var(--stab-att-ink)}
 .legenda-app .pallino-app{margin-left:0}
 .piega{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:99px;
   font:inherit;font-size:12px;font-weight:700;padding:3px 9px;min-height:30px;cursor:pointer;white-space:nowrap}

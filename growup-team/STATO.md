@@ -3,6 +3,24 @@
 Ultimo aggiornamento: 2 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+## Confronta fino a 3 mesi chiusi (2 dicembre 2026, scelta di Stefano: proposta A della tavola, app v148, database non toccato)
+
+- Dal selettore del mese di «La mia struttura» (Gruppo), l'ultima voce **«Confronta mesi…»** (c'è con almeno 2 fotografie).
+  In cima la fascia neutra «🕘 Confronto · mappe dei mesi chiusi · non modificabili» con «Torna a questo mese».
+- Si scelgono **fino a 3 mesi** chiusi con la fotografia (all'inizio gli ultimi 3; con 3 scelti gli altri sono spenti, almeno
+  uno resta sempre). Una **tabella**: una riga per persona (io «Tu» in cima, poi l'ordine della struttura del mese più recente;
+  chi non c'è più in fondo), una colonna per mese in ordine di tempo con **VP di gruppo** (▲▼ rispetto al mese prima scelto),
+  **VP personali** e **percentuale**; «—» se non era in quella mappa. Sotto il nome «nuovo a ottobre», «a settembre sotto Pia»
+  (se lo sponsor era un altro) o «non c'è a novembre». Il nome sta su una riga intera e i numeri sotto: a 360 px sta tutto.
+- Solo i dati delle fotografie (072, `fotografia_mese`: io e la parte sotto di me), lette solo per i mesi scelti: mai l'upline,
+  sola lettura, niente schede da aprire. Lasciando il Gruppo, o scegliendo un mese dal selettore, il confronto si chiude.
+- Funzioni nuove `apriConfronto`, `caricaConfronto`, `vConfronto` (`CONFRONTO_MAX` = 3). Tavola di prova con le tre proposte:
+  https://claude.ai/artifact/7Hu6Uk6FRqWAjh9NmEeCjf (scelta la A, con VP personali, VP di gruppo e percentuale).
+Test: interfaccia sezione 125 (la voce nel selettore; fascia; gli ultimi 3 mesi e il quarto spento; colonne in ordine; solo
+le tre fotografie lette; l'ordine delle righe; i numeri di ognuno con ▲▼ e «—»; le note nuovo / sotto / non c'è; mai l'upline;
+sola lettura; 360 px; cambiare i mesi, uno solo, almeno uno; uscire in tre modi; anteprime
+`design/anteprime/125-confronto-light/dark.png`).
+
 ## La fotografia dei mesi chiusi (2 dicembre 2026, richiesta di Stefano, app v147, migrazione 072 DA APPLICARE)
 
 - **Prima** il database conservava dei mesi chiusi solo i numeri per codice (`numeri_mese`: VP, percentuale, linee dell'ultimo
@@ -33,8 +51,8 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 - **Privacy**: nell'informativa (sezione «Per quanto») «Le mappe dei mesi chiusi si conservano 12 mesi, solo con i dati della
   mappa Amway (codice, nome, sponsor, VP e percentuale), poi si cancellano da sole.»; riga nuova in `PRIVACY.md`. (Il file
   `privacy.html` non esiste: l'informativa sta dentro l'app.) Riga 072 in `SICUREZZA.md`.
-- **Da fare**: applicare 072 e 072b al database vero dopo l'unione della PR, con l'ok di Stefano. Prossimo passo chiesto da
-  Stefano: **confrontare fino a tre mesi chiusi** (da progettare prima con una tavola di prova).
+- **Da fare**: applicare 072 e 072b al database vero dopo l'unione della PR, con l'ok di Stefano. Il confronto fino a tre mesi
+  è la consegna qui sopra.
 Test: `sh test/db.sh` (controlli 072: l'import di R salva sé e il suo gruppo, la riga staccata no; nemmeno l'admin legge,
 cambia, cancella o aggiunge righe dall'app; `salva_fotografia` e la pulizia non si chiamano dal telefono; R vede tutto, A solo
 sé e sotto senza il suo sponsor, B (downline) solo sé e sotto, C (altra linea) solo sé, un telefono non collegato niente, senza
