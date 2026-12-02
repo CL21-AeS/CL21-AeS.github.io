@@ -3,6 +3,35 @@
 Ultimo aggiornamento: 2 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+## Appuntamento in Io: «Fatto» e «Togli» lo tolgono davvero (2 dicembre 2026, difetto segnalato da Stefano, app v146, database non toccato)
+
+- **Il difetto** (riprodotto prima con il test 123: 9 controlli rossi): «Togli X da Io» (la × delle righe di Io e «Togli da Io»
+  in fondo alla scheda) nascondeva la persona ma **lasciava l'appuntamento in agenda** (icona accesa, «In agenda» nella
+  scheda, avviso sul telefono); con il **Seguimi** acceso l'appuntamento tolto **restava in «Da fare oggi»**, anche
+  ricaricando l'app (le azioni del giorno sono salvate); nessuna conferma e nessun Annulla.
+- **Adesso** ogni «Togli» di un appuntamento passa da una funzione sola, `togliAppuntamento`: «Togli dall'agenda» in fondo
+  al foglio «In agenda» (Più tardi / Cambia), la × del riquadro «In agenda» di Lista e Clienti, la × delle righe di Io e
+  «Togli da Io» quando la persona ha un appuntamento. **Chiede conferma** («Togliere l'appuntamento con Anna? Anna resta
+  nella Lista con i suoi passi: si toglie solo l'appuntamento.»), svuota tutta l'agenda **nel database** e toglie la persona
+  dalle azioni di oggi del Seguimi (salvate nel database, le proposte scendono di uno), poi **Annulla** per 5 secondi, che
+  rimette tutto com'era (giorno, ora, per cosa, come, avviso, Seguimi). La × di Io e «Togli da Io» tolgono anche da Io, come
+  prima. Passi, fase e persona non si toccano. Senza appuntamento la × di Io fa come prima (toglie solo da Io).
+  **Cambia un comportamento di prima**: la × di una persona con un appuntamento nei prossimi giorni toglieva solo da Io e
+  lasciava la data; ora toglie anche l'appuntamento (con conferma e Annulla). Aggiornato il controllo vecchio di Luigi.
+- **«Fatto»** apre «Com'è andata?»; la risposta segna il passo e chiude l'appuntamento (era già così): non ricompare né
+  ricaricando né il giorno dopo (provato nel test).
+- **«Non ora» sul riordino** (scelta di Stefano): vale come «Rimanda» di 7 giorni (`GIORNI_NON_ORA_RIORDINO`). Il cliente va in
+  agenda tra 7 giorni per il riordino (icona accesa) e intanto non torna in Io tra quelli da sentire. Prima l'agenda si svuotava
+  e, con il riordino ancora atteso, il cliente ricompariva subito in Io. Lo stesso vale con il Seguimi: i clienti da sentire di
+  Io passano tutti da `clientiDaSentireOggi` (senza chi ha un appuntamento più avanti), anche «Da fare oggi» e il riepilogo
+  del mattino, che prima non lo guardavano; dopo «Non ora» l'azione del cliente in «Da fare oggi» risulta fatta.
+- Io (la prossima cosa, i binari, la lista di oggi), «Da fare oggi», la Lista con l'icona del calendario e la scheda leggono
+  tutti lo stesso dato ricaricato dopo ogni «Togli». I complimenti di «Da seguire oggi» non cambiano.
+Test: interfaccia sezione 123 (conferma e Annulla di «Togli dall'agenda», «Togli da Io» in fondo alla scheda, la × di una riga
+di Io, «Fatto» → «Piano mostrato»; nel database tutti i campi dell'agenda vuoti, passi e persona restano; icona spenta e
+«Nessun giorno»; ricaricando e il giorno dopo niente in Io; con il Seguimi «Da fare oggi» e le azioni salvate senza Anna;
+il complimento resta; anteprime `design/anteprime/123-togli-light/dark.png`).
+
 ## La scheda del partner dice in che linea è (2 dicembre 2026, richiesta di Stefano, app v145, database non toccato)
 
 - Sotto il nome, una riga con la **posizione rispetto a chi guarda**, con il cerchietto di profondità dello stesso colore e

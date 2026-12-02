@@ -1792,7 +1792,7 @@ let ultimePreviste = "", previsteT = null;
 function calcolaPreviste(){
   /* chi è ancora «In lista» entra solo se l'ho messo in agenda (057) */
   const l = st.persone.filter(p => !p.nascosta_io && (p.fase !== "lista" || p.prossima_data) && (!p.esito || (p.esito === "non_ora" && p.prossima_data)));
-  const clientiOggi = clientiDaSentire().length, m = meseDi(oggi());
+  const clientiOggi = clientiDaSentireOggi().length, m = meseDi(oggi());
   /* 063: «mancano X VP» lo calcola il database dalla mappa del mese; qui solo lo stesso numero, senza mappa 0 */
   const v = vpMese(m), manca = v == null ? 0 : Math.max(0, Math.round(((Number(st.goalMese.obiettivo_vp) || 0) - v) * 100) / 100);
   return Array.from({ length:14 }, (_, i) => { const g = piuGiorni(oggi(), i);
@@ -2587,7 +2587,7 @@ function vociOggi(){
     .sort((a, b) => a.prossima_data < b.prossima_data ? -1 : 1).map(p => ({ k:"cliente", p, motivo:testoProssima(p) }));
   const gia = new Set(cliAgenda.map(x => x.p.id));
   return { oggi:d.ritardo.concat(d.oggi).map(p => ({ k:"lista", p })).concat(cliAgenda)
-      .concat(clientiDaSentire().filter(x => !gia.has(x.p.id) && !(x.p.prossima_data > oggi() && inAgenda(x.p))).map(x => ({ k:"cliente", p:x.p, motivo:x.motivo }))),
+      .concat(clientiDaSentireOggi().filter(x => !gia.has(x.p.id)).map(x => ({ k:"cliente", p:x.p, motivo:x.motivo }))),
     presto:d.presto, corso:d.corso };
 }
 function motivoVoce(x){
@@ -4883,7 +4883,7 @@ const RISPOSTE_AGENDA = {
   piano:[["piano_mostrato", "Piano mostrato"], ["di_nuovo", "Rimandato"]],
   followup:[["followup", "Fatto"], ["di_nuovo", "Non risponde"]],
   consegna:[["fatto", "Consegnato"], ["di_nuovo", "Rimando"]],
-  riordino:[["riordinato", "Ha riordinato"], ["fatto", "Non ora"], ["di_nuovo", "Non risponde"]],
+  riordino:[["riordinato", "Ha riordinato"], ["non_ora_riordino", "Non ora"], ["di_nuovo", "Non risponde"]],
   come_trovato:[["come_trovato", "Fatto"], ["di_nuovo", "Non risponde"]],
   far_provare:[["fatto", "Fatto"], ["di_nuovo", "Rimando"]],
   auguri:[["auguri", "Fatti"]],
@@ -4891,6 +4891,9 @@ const RISPOSTE_AGENDA = {
 const MSG_AGENDA = { contattato:"Contatto segnato", piano_fissato:"Piano fissato: un invito in più", non_ora_piano:"Segnato: per ora no",
   piano_mostrato:"Piano mostrato: un piano in più", followup:"Follow-up segnato", come_trovato:"Fatto: gli hai chiesto come si è trovato",
   auguri:"Auguri fatti", riordinato:"Ha riordinato: segna l'ordine", fatto:"Fatto" };
+/* «Non ora» sul riordino (2 dicembre 2026, scelta di Stefano): vale come «Rimanda» di 7 giorni. Senza, il cliente tornava subito
+   in Io tra quelli da sentire, perché il riordino era ancora atteso */
+const GIORNI_NON_ORA_RIORDINO = 7;
 const COME_PASSO = { telefono:"Telefono", whatsapp:"Messaggio", persona:"Di persona" };
 function nomePer(k){ const x = AGENDA_PER.lista.concat(AGENDA_PER.cliente).find(y => y[0] === k); return x ? x[1] : ""; }
 function nomeCome(k){ const x = AGENDA_COME.find(y => y[0] === k); return x ? x[1] : ""; }
@@ -5483,12 +5486,43 @@ Object.assign(AZIONI, {
   }
 });
 const AGENDA_VUOTA = { prossima_data:null, prossima_ora:null, prossima_nota:null, prossima_per:null, prossima_come:null, prossima_avviso:null, prossima_giorno_prima:false };
+/* «Togli» di un appuntamento (2 dicembre 2026, difetto segnalato da Stefano): una funzione sola per tutte le strade (in fondo al
+   foglio «In agenda», la × del riquadro «In agenda» di Lista e Clienti, la × delle righe di Io e «Togli da Io» in fondo alla
+   scheda). Chiede conferma, svuota l'agenda nel database e toglie la persona dalle azioni di oggi del Seguimi (salvate anche
+   loro nel database), poi Annulla per qualche secondo. La persona resta nella Lista (o tra i Clienti) con i suoi passi: si
+   toglie solo l'appuntamento. Con daIo (la × di Io e «Togli da Io») la persona esce anche da Io, come prima. */
+async function togliAppuntamento(p, daIo){
+  if(!p || !p.prossima_data) return;
+  const nome = nomeSaluto(p.nome), cliente = p.esito === "cliente";
+  if(!confirm(`Togliere l'appuntamento con ${nome}?\n\n${cliente ? `${nome} resta tra i tuoi clienti con i suoi ordini` : `${nome} resta nella Lista con i suoi passi`}: si toglie solo l'appuntamento.`)) return;
+  const prima = {};
+  for(const k of Object.keys(AGENDA_VUOTA)) prima[k] = p[k] == null ? AGENDA_VUOTA[k] : p[k];
+  prima.nascosta_io = !!p.nascosta_io;
+  const g = st.seguimi && st.seguimi.attivo ? oggiSeguimi() : null;
+  const azioniPrima = g ? (g.azioni || []).slice() : null;
+  try{
+    await api.modificaPersona(p.id, Object.assign({}, AGENDA_VUOTA, daIo ? { nascosta_io:true } : {}));
+    if(g) await salvaAzioniOggi(g, (g.azioni || []).filter(a => !(a.tipo === "followup" && a.id === p.id)));
+    await dopoPersone();
+    toast(daIo ? `Appuntamento con ${nome} tolto da Io` : "Tolto dall'agenda", async () => {
+      try{
+        await api.modificaPersona(p.id, prima);
+        if(g && azioniPrima) await salvaAzioniOggi(g, azioniPrima);
+        await dopoPersone(`Appuntamento con ${nome} rimesso`);
+      }catch(e){ toast(messaggio(e)); }
+    });
+  }catch(e){ st.errore = messaggio(e); render(); toast(messaggio(e)); }
+}
+/* le azioni di oggi del Seguimi, cambiate e salvate (le proposte seguono: «fatte su proposte» resta giusto) */
+async function salvaAzioniOggi(g, azioni){
+  const r = { giorno:g.giorno, azioni, proposte:Math.max(0, (Number(g.proposte) || 0) + azioni.length - (g.azioni || []).length), fatte:g.fatte || 0, per_tipo:g.per_tipo || {} };
+  await api.salvaSeguimiGiorno(r);
+  Object.assign(g, r);
+}
 Object.assign(AZIONI, {
   "agenda"(el){ st.agendaId = el.dataset.id || st.personaId; st.agendaPer = null; st.agendaTitolo = null; st.errore = ""; st.sheet = "agenda"; render(); },
   "agenda-fatto"(el){ st.agendaId = el.dataset.id || st.personaId; st.errore = ""; st.sheet = "agenda-fatto"; render(); },
-  async "agenda-togli"(el){
-    try{ await api.modificaPersona(el.dataset.id || st.agendaId, AGENDA_VUOTA); await dopoPersone("Tolto dall'agenda"); }catch(e){ toast(messaggio(e)); }
-  },
+  "agenda-togli"(el){ return togliAppuntamento(st.persone.find(x => x.id === (el.dataset.id || st.agendaId))); },
   /* la risposta a «com'è andata»: segna il passo che è davvero successo, libera l'agenda e, se serve, chiede il seguito */
   async "agenda-risposta"(el){
     const p = st.persone.find(x => x.id === st.agendaId), r = el.dataset.r;
@@ -5505,6 +5539,12 @@ Object.assign(AZIONI, {
       if(r === "followup") await passo("followup", { come:COME_PASSO[p.prossima_come] || null });
       if(r === "come_trovato"){ const v = verificaDi(p); if(v) await api.aggiornaOrdine(v.o.id, { verificato:oggi() }); }
       if(r === "auguri"){ const c = compleannoDi(p); await api.modificaPersona(p.id, { auguri_anno:c ? c.anno : Number(oggi().slice(0, 4)) }); }
+      if(r === "non_ora_riordino"){
+        const quando = piuGiorni(oggi(), GIORNI_NON_ORA_RIORDINO);
+        await salvaAgenda(p, Object.assign({}, AGENDA_VUOTA, { prossima_data:quando, prossima_per:"riordino", nascosta_io:false }));
+        await dopoPersone(`Rimandato al ${dataIt(quando)}: quel giorno lo trovi in agenda`);
+        return;
+      }
       await api.modificaPersona(p.id, Object.assign({}, AGENDA_VUOTA, { nascosta_io:false }));
       await dopoPersone(MSG_AGENDA[r] || "Fatto");
       /* il seguito: fissato il piano, quando è il piano; mostrato il piano, quando lo risenti; riordinato, l'ordine */
@@ -6002,6 +6042,9 @@ Object.assign(AZIONI, {
   passo(){ st.passoTipo = null; st.errore = ""; st.sheet = "passo"; render(); },
   "tipo-passo"(el){ st.passoTipo = el.dataset.tipo; render(); },
   async "togli-da-io"(el){
+    /* con un appuntamento in agenda: si toglie davvero (agenda e Io), con conferma e Annulla */
+    const p = st.persone.find(x => x.id === el.dataset.id);
+    if(p && p.prossima_data) return togliAppuntamento(p, true);
     try{ await api.modificaPersona(el.dataset.id, { nascosta_io:true }); await dopoPersone(`${nomeSaluto((st.persone.find(x => x.id === el.dataset.id) || {}).nome || "")} tolto da Io`); }
     catch(e){ toast(messaggio(e)); }
   },
@@ -6026,10 +6069,7 @@ Object.assign(AZIONI, {
     }
     catch(e){ toast(messaggio(e)); }
   },
-  async "togli-prossima"(){
-    try{ await api.modificaPersona(st.personaId, AGENDA_VUOTA); await dopoPersone("Tolto dall'agenda"); }
-    catch(e){ toast(messaggio(e)); }
-  },
+  "togli-prossima"(){ return togliAppuntamento(st.persone.find(x => x.id === st.personaId)); },
   "persona-calendario"(){
     const p = st.persone.find(x => x.id === st.personaId);
     if(!p || !p.prossima_data) return;
@@ -6807,6 +6847,9 @@ function compleannoDi(p){
   return { quando, tra:giorniTra(oggi(), quando), anno:festa, testo:`${gg} ${MESI_LUNGHI[mm - 1]}`, fatto:Number(p.auguri_anno) === festa };
 }
 /* su Io: i clienti da sentire, con il perché */
+/* i clienti da sentire oggi in Io (lista di oggi, binari, «Da fare oggi», riepilogo del mattino): senza chi ha già un
+   appuntamento in un giorno che deve ancora venire, per esempio un rinvio o «Non ora» sul riordino (2 dicembre 2026) */
+function clientiDaSentireOggi(){ return clientiDaSentire().filter(x => !(x.p.prossima_data > oggi() && inAgenda(x.p))); }
 function clientiDaSentire(){
   const out = [];
   for(const p of clientiTutti()){
@@ -8007,7 +8050,7 @@ function azioniDelGiorno(){
     .forEach(p => out.push({ tipo:"contatto", id:p.id }));
   const d = daFare();
   d.ritardo.concat(d.oggi).slice(0, 3).forEach(p => out.push({ tipo:"followup", id:p.id }));
-  clientiDaSentire().slice(0, 3).forEach(x => out.push({ tipo:"cliente", id:x.p.id }));
+  clientiDaSentireOggi().slice(0, 3).forEach(x => out.push({ tipo:"cliente", id:x.p.id }));
   /* 063: solo con la mappa del mese (senza, i VP non si sanno) */
   const vpOra = vpMese(meseDi(oggi())), vpManca = vpOra == null ? 0 : (Number(st.goalMese.obiettivo_vp) || 0) - vpOra;
   if(vpManca > 0) out.push({ tipo:"vp", manca:Math.round(vpManca * 100) / 100, mappa:(reportMio(meseDi(oggi())) || {}).dati_al || null });
@@ -8026,7 +8069,7 @@ function passoOggi(id){ return (st.passi || []).some(x => x.persona_id === id &&
 function azioneFatta(a){
   if(a.tipo === "contatto" || a.tipo === "followup") return passoOggi(a.id);
   if(a.tipo === "cliente") return passoOggi(a.id) || (st.ordini || []).some(o => o.persona_id === a.id && o.data === oggi())
-    || !clientiDaSentire().some(x => x.p.id === a.id);
+    || !clientiDaSentireOggi().some(x => x.p.id === a.id);
   /* fatta: la mappa mostra l'obiettivo raggiunto, oppure oggi ho confermato un ordine */
   if(a.tipo === "vp") return (vpMese(meseDi(oggi())) || 0) >= (Number(st.goalMese.obiettivo_vp) || 0)
     || (st.mieiOrdini || []).some(o => o.stato === "confermato" && o.confermato_il && fmtGiorno.format(new Date(o.confermato_il)) === oggi());
@@ -8100,7 +8143,7 @@ function vOggiPerTe(){
   const gia = new Set((g.azioni || []).filter(a => a.id).map(a => a.id)), d = daFare();
   const anche = d.ritardo.concat(d.oggi).filter(p => !gia.has(p.id)).map(p => ({ p, tipo:"followup", cliente:false,
       etichetta:p.prossima_data < oggi() ? "Follow-up · in ritardo" : "Follow-up · oggi", motivo:testoProssima(p) }))
-    .concat(clientiDaSentire().filter(x => !gia.has(x.p.id)).map(x => ({ p:x.p, cliente:true, etichetta:"Cliente", motivo:x.motivo })));
+    .concat(clientiDaSentireOggi().filter(x => !gia.has(x.p.id)).map(x => ({ p:x.p, cliente:true, etichetta:"Cliente", motivo:x.motivo })));
   const altri = d.presto.length + d.corso.length;
   return `<div class="card oggi-per-te da-fare-oggi">
     <div class="spread"><span class="eyebrow">Da fare oggi · ${esc(GIORNI_SETT[new Date(oggi() + "T12:00:00Z").getUTCDay()])} ${esc(dataIt(oggi()))}</span>
