@@ -1173,6 +1173,7 @@ function render(){
   const app = document.getElementById("app");
   /* 072: lasciando il Gruppo si torna a questo mese */
   if(st.foto && st.vista !== "gruppo" && st.vista !== "scheda") esciFoto();
+  if(st.confronto && st.vista !== "gruppo") st.confronto = null;
   const viste = { avvio:vAvvio, config:vConfig, benvenuto:vBenvenuto, chiave_errata:vChiaveErrata,
                   ingresso:vIngresso, invito_chiuso:vInvitoChiuso, privacy_primo:vPrivacyPrimo, obiettivo_primo:vObiettivoPrimo, home:vHome, errore:vErrore,
                   contatto:vContatto, bloccato:vAccessoNegato, tolto:vAccessoNegato, fuori_mappa:vAccessoNegato };
@@ -1591,13 +1592,14 @@ function vHome(){
   return `
   <div class="testata">
     <div>${marchio()}<h1>${st.vista === "scheda" ? "Scheda partner" : gruppo ? "Il mio gruppo" : `Ciao ${esc(nomeSaluto(p.nome))}`}</h1>
-      ${st.vista === "gruppo" && fotoAttiva() ? `<p class="small" style="margin:0">Fotografia di ${esc(nomeMese(st.foto.mese.slice(0, 7)))}</p>`
+      ${st.vista === "gruppo" && st.confronto ? `<p class="small" style="margin:0">Confronto di ${st.confronto.scelti.length === 1 ? "1 mese chiuso" : `${st.confronto.scelti.length} mesi chiusi`}</p>`
+        : st.vista === "gruppo" && fotoAttiva() ? `<p class="small" style="margin:0">Fotografia di ${esc(nomeMese(st.foto.mese.slice(0, 7)))}</p>`
         : st.vista === "gruppo" && !gruppoSemplice() ? `<p class="small" style="margin:0"><span>${persone === 1 ? "1 persona" : `${num(persone)} persone`}</span>
         · <span class="mappa-gruppo">VP: ${esc(testoMappa(meseDi(oggi())))}</span></p>` : ""}</div>
     ${omino()}
   </div>
   ${vBarraFissa()}
-  ${st.vista === "scheda" ? (fotoAttiva() && st.fotoSchedaCod ? vSchedaFoto() : vScheda()) : gruppo && fotoAttiva() ? `
+  ${st.vista === "scheda" ? (fotoAttiva() && st.fotoSchedaCod ? vSchedaFoto() : vScheda()) : gruppo && st.confronto ? vConfrontoMesi() : gruppo && fotoAttiva() ? `
   ${vFasciaFoto()}
   ${vStrutturaFoto()}` : gruppo && gruppoSemplice() ? vGruppoSemplice() : gruppo ? `
   ${vNuoviInPartenza()}
@@ -3521,10 +3523,11 @@ function meseFotoTesto(mese){ const t = nomeMese(String(mese).slice(0, 7)); retu
 function vSceltaMese(){
   const l = st.fotoMesi || [];
   if(!l.length) return "";
-  const scelto = fotoAttiva() ? st.foto.mese : "";
+  const scelto = st.confronto ? "confronta" : fotoAttiva() ? st.foto.mese : "";
   return `<select id="mese-struttura" class="mese-struttura" aria-label="Il mese della struttura">
       <option value=""${scelto ? "" : " selected"}>Questo mese</option>${l.map(x =>
-      `<option value="${esc(x.mese)}"${x.mese === scelto ? " selected" : ""}>${esc(meseFotoTesto(x.mese))}</option>`).join("")}</select>`;
+      `<option value="${esc(x.mese)}"${x.mese === scelto ? " selected" : ""}>${esc(meseFotoTesto(x.mese))}</option>`).join("")}${l.length > 1
+      ? `<option value="confronta"${scelto === "confronta" ? " selected" : ""}>Confronta mesi…</option>` : ""}</select>`;
 }
 function vFasciaFoto(){
   const f = st.foto;
@@ -3607,6 +3610,82 @@ function vSchedaFoto(){
       <span class="num ${Number(x.vpg) >= soglia() ? "" : "faint"}">${num(Number(x.vpg) || 0)} VP</span></li>`).join("")}</ul>` : ""}
   </div>`;
 }
+/* ---- Il confronto dei mesi chiusi (2 dicembre 2026, scelta di Stefano: proposta A) ----
+   Dal selettore del mese, «Confronta mesi…»: si scelgono fino a 3 mesi chiusi con la fotografia (all'inizio gli ultimi 3).
+   Una tabella: ogni persona una riga (io in cima, poi nell'ordine della struttura del mese più recente), ogni mese una colonna
+   con VP di gruppo (▲▼ rispetto al mese prima scelto), VP personali e percentuale. «—» = non era in quella mappa. Sotto il nome
+   «nuovo a …», «a … sotto …» (se lo sponsor era un altro) o «non c'è a …». Solo dati delle fotografie (fotografia_mese: io e la
+   parte sotto di me): mai l'upline, sola lettura, nessuna lettura in più oltre alle fotografie scelte. */
+const CONFRONTO_MAX = 3;
+async function apriConfronto(){
+  const l = (st.fotoMesi || []).map(x => x.mese).sort();
+  if(l.length < 2) return;
+  esciFoto();
+  st.confronto = { scelti:l.slice(-CONFRONTO_MAX), cache:{}, errore:"" };
+  render(); await caricaConfronto();
+}
+async function caricaConfronto(){
+  const c = st.confronto;
+  if(!c) return;
+  for(const m of c.scelti) if(!c.cache[m]){
+    try{ c.cache[m] = await api.fotografia(m) || []; }
+    catch(e){ c.errore = messaggio(e); }
+    if(st.confronto !== c) return;
+  }
+  render();
+}
+function vConfrontoMesi(){
+  const c = st.confronto, l = (st.fotoMesi || []).map(x => x.mese).sort(), scelti = c.scelti;
+  const breve = m => MESI[Number(m.slice(5, 7)) - 1].slice(0, 3).replace(/^./, x => x.toUpperCase());
+  const lungo = m => MESI[Number(m.slice(5, 7)) - 1];
+  const fascia = `<div class="fascia-foto" role="status"><span class="fascia-testo"><span aria-hidden="true">🕘</span> Confronto · mappe dei mesi chiusi · non modificabili</span>
+    <button class="btn small" data-act="foto-esci">Torna a questo mese</button></div>`;
+  const chips = `<div class="row filtri scelte-rapide confronto-mesi" style="gap:6px">${l.map(m => { const on = scelti.includes(m), pieno = !on && scelti.length >= CONFRONTO_MAX;
+      return `<button class="btn small${on ? " on" : ""}" data-act="confronto-mese" data-mese="${esc(m)}" aria-pressed="${on}"${pieno ? " disabled" : ""}>${esc(meseFotoTesto(m))}</button>`; }).join("")}</div>`;
+  const testa = `<div class="card confronto">
+    <div class="spread titolo-struttura"><span class="eyebrow">La mia struttura</span>${vSceltaMese()}</div>
+    ${chips}
+    <p class="small" style="margin:6px 0 0">Scegli fino a 3 mesi chiusi.${scelti.length >= CONFRONTO_MAX ? " Per sceglierne un altro, togline uno." : ""}
+      In ogni colonna: VP di gruppo, VP personali e percentuale.</p>`;
+  if(scelti.some(m => !c.cache[m])) return `${fascia}${testa}<p class="muted" style="margin:10px 0 0">${c.errore ? esc(c.errore) : "Carico le fotografie…"}</p></div>`;
+  /* le persone: l'ordine dell'albero di ogni mese, dal più recente; chi c'era solo prima va in fondo */
+  const ordine = [], visti = new Set(), dati = new Map();
+  for(const m of scelti){ const per = new Map(); for(const x of c.cache[m]) per.set(x.codice, x); dati.set(m, per); }
+  for(const m of scelti.slice().reverse()){
+    const righe = c.cache[m], io = righe.find(x => x.livello === 1);
+    const giro = (cod, n) => { if(n > 200) return; for(const x of righe.filter(y => y.sponsor === cod)){ if(!visti.has(x.codice)){ visti.add(x.codice); ordine.push(x.codice); } giro(x.codice, n + 1); } };
+    if(io && !visti.has(io.codice)){ visti.add(io.codice); ordine.unshift(io.codice); }
+    if(io) giro(io.codice, 0);
+  }
+  const nomeDiCod = cod => { for(const m of scelti.slice().reverse()){ const x = dati.get(m).get(cod); if(x) return x.nome; } return ""; };
+  const ultimo = scelti[scelti.length - 1];
+  const righe = ordine.map(cod => {
+    const per = scelti.map(m => dati.get(m).get(cod) || null), ultima = per.slice().reverse().find(Boolean);
+    const note = [];
+    const primo = per.findIndex(Boolean);
+    if(primo > 0) note.push(`nuovo a ${lungo(scelti[primo])}`);
+    if(!per[per.length - 1]) note.push(`non c'è a ${lungo(ultimo)}`);
+    const spUltimo = ultima.sponsor;
+    per.forEach((x, i) => { if(x && x.livello > 1 && ultima.livello > 1 && x.sponsor !== spUltimo && note.length < 2)
+      note.push(`a ${lungo(scelti[i])} sotto ${nomeDiCod(x.sponsor) || "un altro"}`); });
+    const celle = per.map((x, i) => {
+      if(!x) return `<span class="cella vuota" aria-label="non era nella mappa">—</span>`;
+      const prima = per[i - 1], d = prima && x.vpg != null && prima.vpg != null ? Number(x.vpg) - Number(prima.vpg) : 0;
+      return `<span class="cella"><b class="num">${x.vpg == null ? "—" : num(x.vpg)}${d ? ` <i class="${d > 0 ? "su" : "giu"}" aria-label="${d > 0 ? "salito" : "sceso"} di ${num(Math.abs(d))}">${d > 0 ? "▲" : "▼"}</i>` : ""}</b>
+        <span class="small">pers. ${x.vpp == null ? "—" : num(x.vpp)}</span><span class="small">${x.percentuale ? x.percentuale + "%" : "0%"}</span></span>`; });
+    return `<li class="riga-confronto" style="--rientro:${Math.min(ultima.livello - 1, 3) * 8}px">
+      <span class="chi"><span class="livello ${ultima.livello === 1 ? "l0" : "l" + ((ultima.livello - 2) % 5 + 1)}" title="Livello ${ultima.livello}">${ultima.livello}</span>
+        <span class="chi-nome"><b>${ultima.livello === 1 ? "Tu" : esc(ultima.nome)}</b>${note.length ? `<span class="small">${esc(note.join(" · "))}</span>` : ""}</span></span>
+      <span class="celle">${celle.join("")}</span></li>`; });
+  return `${fascia}${testa}
+    <div class="tabella-confronto" style="--mesi:${scelti.length}">
+      <div class="testa-confronto">${scelti.map(m => `<span>${esc(breve(m))} ${esc(m.slice(2, 4))}</span>`).join("")}</div>
+      <ul class="confronto-l">${righe.join("")}</ul>
+    </div>
+    <p class="nota" style="margin:8px 0 0">In ogni mese: VP di gruppo (▲▼ rispetto al mese prima scelto), VP personali e percentuale. «—» = non era nella mappa di quel mese.</p>
+  </div>`;
+}
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { CONFRONTO_MAX });
 async function scegliMeseFoto(mese){
   if(!mese){ esciFoto(); render(); return; }
   const x = (st.fotoMesi || []).find(y => y.mese === mese);
@@ -5710,9 +5789,18 @@ Object.assign(MODULI, {
 });
 
 /* 072: il mese della struttura e le schede della fotografia (le viste stanno accanto alla scheda partner) */
-document.addEventListener("change", e => { if(e.target && e.target.id === "mese-struttura") scegliMeseFoto(e.target.value); });
+document.addEventListener("change", e => { if(!e.target || e.target.id !== "mese-struttura") return;
+  if(e.target.value === "confronta") apriConfronto(); else { st.confronto = null; scegliMeseFoto(e.target.value); } });
 Object.assign(AZIONI, {
-  "foto-esci"(){ esciFoto(); st.vista = "gruppo"; st.schedaPila = []; render(); window.scrollTo(0, 0); },
+  "foto-esci"(){ esciFoto(); st.confronto = null; st.vista = "gruppo"; st.schedaPila = []; render(); window.scrollTo(0, 0); },
+  /* il confronto: un mese in più o in meno (almeno 1, al massimo 3) */
+  "confronto-mese"(el){
+    const c = st.confronto, m = el.dataset.mese;
+    if(!c) return;
+    if(c.scelti.includes(m)){ if(c.scelti.length > 1) c.scelti = c.scelti.filter(x => x !== m); }
+    else if(c.scelti.length < CONFRONTO_MAX) c.scelti = c.scelti.concat([m]).sort();
+    render(); caricaConfronto();
+  },
   "apri-scheda-foto"(el){
     const cod = el.dataset.id;
     if(!fotoAttiva() || !(st.foto.righe || []).some(x => x.codice === cod)) return;
