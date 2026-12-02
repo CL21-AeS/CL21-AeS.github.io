@@ -9388,6 +9388,111 @@ const controllaModello = async (pg, chi, vp) => {
   DB.obiettivi = (DB.obiettivi || []).filter(o => o.partner_id !== "mo121");
 }
 
+// 122. La scheda del partner: in che linea è (2 dicembre 2026, richiesta di Stefano). Sotto il nome una riga con la posizione
+//      rispetto a chi guarda, con il cerchietto di profondità dello stesso colore di «La mia struttura»: «Prima linea» per un
+//      frontale, «Linea di Marco · 3° livello» più sotto. Sotto ancora la strada: «Tu › Marco › Giada»; ogni nome (tranne il suo)
+//      apre la sua scheda. Si parte sempre da «Tu», mai l'upline. Lunga: «Tu › frontale › … › ultimi due», su una riga a 360 px.
+//      Vale da qualsiasi punto si apra la scheda (Gruppo, «Da seguire oggi», le linee frontali di un'altra scheda).
+//      Solo la struttura già caricata: nessuna lettura nuova dal database. Senza posto: «In attesa della mappa · ancora senza posto».
+{
+  const id = n => "a1220000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const giorno = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), quando = n => new Date(Date.now() + n * 864e5).toISOString();
+  const ora = new Date().toISOString(), chiave = "e6".repeat(16);
+  DB.partners.push({ id:id(10), nome:"Ugo Guarda", sponsor_id:"R", stato:"attivo", codice_invito:"PS10XX", codice_amway:"7922010", chiave,
+    privacy_accettata_il:quando(-300), confermato_il:ora, partenza_confermata_il:ora, creato_il:quando(-300), ultimo_aggiornamento:ora, data_iscrizione:giorno(-700) });
+  const sotto = (n, nome, sp, extra) => DB.partners.push(Object.assign({ id:id(n), nome, sponsor_id:id(sp), stato:"gestito", gestore_id:id(10),
+    codice_invito:"PS" + n + "XX", codice_amway:"79220" + n, partenza_confermata_il:ora, creato_il:quando(-300), data_iscrizione:giorno(-500) }, extra));
+  sotto(11, "Marco Primo", 10); sotto(12, "Giada Seconda", 11); sotto(13, "Luca Terzo", 12);
+  sotto(14, "Massimiliana Bartolomei Castellani", 13); sotto(15, "Teodoro Valentini De Rossi", 14);
+  /* Dora usa l'app ed è ferma da 20 giorni: compare in «Da seguire oggi» */
+  DB.partners.push({ id:id(16), nome:"Dora Ferma", sponsor_id:id(10), stato:"attivo", codice_invito:"PS16XX", codice_amway:"7922016", privacy_accettata_il:quando(-200),
+    creato_il:quando(-200), confermato_il:ora, partenza_confermata_il:ora, ultimo_aggiornamento:quando(-20), data_iscrizione:giorno(-210) });
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + chiave));
+  await page.locator(".testata h1").waitFor(); await page.waitForTimeout(300);
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  /* le letture dal database fatte aprendo le schede: la riga nuova non ne aggiunge */
+  await page.evaluate(() => { window.__chiamate = []; const api = window.GROWUP_API;
+    for(const k of Object.keys(api)) if(typeof api[k] === "function"){ const f = api[k]; api[k] = (...a) => { window.__chiamate.push(k); return f(...a); }; } });
+  const riga = () => page.locator("#app .posizione-scheda > span:not(.livello)").innerText().then(t => t.replace(/\s+/g, " ").trim());
+  const strada = () => page.locator("#app .percorso-scheda").innerText().then(t => t.replace(/\s+/g, " ").trim());
+  const apriDalGruppo = async nome => { await page.click("button[data-act=vista-gruppo]"); await page.locator(".albero.struttura").waitFor();
+    await page.locator(".albero.struttura .nome-apri", { hasText:nome }).click(); await page.locator("#app h2", { hasText:nome }).waitFor(); };
+  const coloreAlbero = async nome => { await page.click("button[data-act=vista-gruppo]"); await page.locator(".albero.struttura").waitFor();
+    const li = page.locator(".albero.struttura li", { hasText:nome }).first();
+    return { n:await li.locator(".livello").innerText(), c:await li.locator(".livello").evaluate(e => getComputedStyle(e).backgroundColor) }; };
+  const cerchio = async () => ({ n:await page.locator("#app .posizione-scheda .livello").innerText(),
+    c:await page.locator("#app .posizione-scheda .livello").evaluate(e => getComputedStyle(e).backgroundColor) });
+  const ritagli = { light:[], dark:[] };
+  const foto = async titolo => { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(80);
+    for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(80);
+      ritagli[tema].push({ titolo, png:await page.screenshot({ clip:{ x:0, y:0, width:360, height:470 } }) }); } await page.emulateMedia({ colorScheme:"light" }); };
+  const unaRiga = async () => { const r = await page.locator("#app .percorso-scheda").evaluate(e => ({ h:e.getBoundingClientRect().height, sw:e.scrollWidth, cw:e.clientWidth,
+      dentro:e.getBoundingClientRect().right <= e.closest(".card").getBoundingClientRect().right + 0.5,
+      figli:[...e.children].filter(x => !x.classList.contains("visually-hidden")).map(x => { const b = x.getBoundingClientRect(); return Math.round(b.top + b.height / 2); }) }));
+    return r.dentro && new Set(r.figli).size === 1 && !(await aCapoIn(page.locator("#app"), ".posizione-scheda span, .percorso-scheda > *")).length; };
+
+  // Marco, frontale: «Prima linea», cerchio 2 come nell'albero, «Tu › Marco Primo»
+  const cMarco = await coloreAlbero("Marco Primo");
+  await apriDalGruppo("Marco Primo");
+  check(await riga() === "Prima linea", "122: Marco, frontale: «Prima linea» (" + await riga() + ")");
+  check(JSON.stringify(await cerchio()) === JSON.stringify(cMarco) && cMarco.n === "2", "122: il cerchietto di Marco è quello dell'albero (2, stesso colore) " + JSON.stringify([await cerchio(), cMarco]));
+  check(await strada() === "Tu › Marco Primo", "122: la strada di Marco: «Tu › Marco Primo» (" + await strada() + ")");
+  check(!(await page.locator("#app .percorso-scheda button").count()), "122: nella strada di Marco nessun nome da toccare (Tu e lui stesso)");
+  await foto("Frontale · Prima linea");
+
+  // Giada, sotto Marco: «Linea di Marco Primo · 3° livello», «Tu › Marco Primo › Giada Seconda»; toccando Marco si apre la sua scheda
+  const cGiada = await coloreAlbero("Giada Seconda");
+  await apriDalGruppo("Giada Seconda");
+  check(await riga() === "Linea di Marco Primo · 3° livello", "122: Giada: «Linea di Marco Primo · 3° livello» (" + await riga() + ")");
+  check(JSON.stringify(await cerchio()) === JSON.stringify(cGiada) && cGiada.n === "3" && cGiada.c !== cMarco.c, "122: il cerchietto di Giada è quello dell'albero (3, colore del 3° livello)");
+  check(await strada() === "Tu › Marco Primo › Giada Seconda", "122: la strada di Giada (" + await strada() + ")");
+  check(await page.locator("#app .percorso-scheda [aria-current]").innerText() === "Giada Seconda", "122: il suo nome è l'ultimo, non si tocca");
+  await foto("Terzo livello · Linea di Marco");
+  await page.click("#app .percorso-scheda button[data-act=apri-scheda]:has-text('Marco Primo')");
+  await page.locator("#app h2", { hasText:"Marco Primo" }).waitFor();
+  check(await riga() === "Prima linea", "122: toccando Marco nella strada si apre la scheda di Marco");
+  await page.click("button[data-act=scheda-indietro]"); await page.locator("#app h2", { hasText:"Giada Seconda" }).waitFor();
+  check(true, "122: «‹ Indietro» torna alla scheda di Giada");
+
+  // Teodoro, 6° livello e nomi lunghi: «Tu › Marco Primo › … › Massimiliana… › Teodoro…» su una riga a 360 px
+  const cTeo = await coloreAlbero("Teodoro Valentini De Rossi");
+  await apriDalGruppo("Teodoro Valentini De Rossi");
+  check(await riga() === "Linea di Marco Primo · 6° livello", "122: Teodoro: «Linea di Marco Primo · 6° livello» (" + await riga() + ")");
+  check(JSON.stringify(await cerchio()) === JSON.stringify(cTeo) && cTeo.n === "6", "122: il cerchietto di Teodoro è quello dell'albero (6, nocciola)");
+  const pezzi = await page.locator("#app .percorso-scheda > :not(.sep):not(.visually-hidden)").allInnerTexts();
+  check(JSON.stringify(pezzi) === JSON.stringify(["Tu", "Marco Primo", "…", "Massimiliana Bartolomei Castellani", "Teodoro Valentini De Rossi"]),
+    "122: strada lunga = Tu › frontale › … › ultimi due (" + pezzi.join(" | ") + ")");
+  check(await unaRiga(), "122: la strada lunga non va a capo e resta nella card a 360 px");
+  check(/Giada Seconda, Luca Terzo/.test(await page.locator("#app .percorso-scheda .visually-hidden").textContent()), "122: i nomi dei «…» si leggono con il lettore di schermo");
+  await foto("Strada lunga · nomi lunghi");
+  await page.click("#app .percorso-scheda button:has-text('Massimiliana')"); await page.locator("#app h2", { hasText:"Massimiliana" }).waitFor();
+  check(await riga() === "Linea di Marco Primo · 5° livello" && await unaRiga(), "122: toccando il penultimo si apre la sua scheda (5° livello, una riga)");
+  await page.click("#app .percorso-scheda button:has-text('Marco Primo')"); await page.locator("#app h2", { hasText:"Marco Primo" }).waitFor();
+  check(true, "122: anche il frontale nella strada lunga apre la sua scheda");
+
+  // mai l'upline: lo sponsor di Ugo (Stefano e Alessia) non compare né nella riga né nella strada
+  for(const nome of ["Marco Primo", "Teodoro Valentini De Rossi"]){ await apriDalGruppo(nome);
+    check(!/Stefano|Alessia/.test(await riga() + await strada()) && (await strada()).startsWith("Tu ›"), "122: " + nome + ": si parte da «Tu», mai l'upline"); }
+
+  // da «Da seguire oggi» (Io): la stessa riga
+  await page.click("button[data-act=vista-io]"); await page.locator(`button[data-act=ds-apri][data-id="${id(16)}"]`).first().click();
+  await page.locator("#app h2", { hasText:"Dora Ferma" }).waitFor();
+  check(await riga() === "Prima linea" && await strada() === "Tu › Dora Ferma", "122: aperta da «Da seguire oggi»: «Prima linea», «Tu › Dora Ferma»");
+  // senza posto (non raggiungibile da chi guarda): «In attesa della mappa · ancora senza posto», senza cerchio né strada
+  const senza = await page.evaluate(() => { const d = document.createElement("div");
+    d.innerHTML = GROWUP_TEST.vPosizioneScheda({ id:"x-attesa", nome:"Nuova In Attesa", sponsor_id:"chi-non-so" }); return { t:d.textContent.replace(/\s+/g, " ").trim(),
+      c:d.querySelectorAll(".livello").length, s:d.querySelectorAll(".percorso-scheda").length }; });
+  check(senza.t === "In attesa della mappa · ancora senza posto" && !senza.c && !senza.s, "122: senza posto: «In attesa della mappa · ancora senza posto» (" + senza.t + ")");
+  /* nessuna lettura nuova: aprendo le schede solo le letture di sempre della scheda */
+  const chiamate = [...new Set(await page.evaluate(() => window.__chiamate))].sort();
+  const diSempre = ["activities", "mesiReport", "numeriPersone", "ordiniInAttesa", "partenze", "seguimiDi"];
+  check(chiamate.every(k => diSempre.includes(k)), "122: aprendo le schede nessuna lettura nuova dal database (" + chiamate.join(", ") + ")");
+  await ctx.close();
+  await tavola(S + "/e2e/122-posizione-light.png", ritagli.light); await tavola(S + "/e2e/122-posizione-dark.png", ritagli.dark, true);
+  check(!errori.length, "122: nessun errore nella pagina");
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1220000"));
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }

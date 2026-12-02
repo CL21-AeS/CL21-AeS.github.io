@@ -3498,6 +3498,41 @@ function vConfronto(p){
     </table>
   </div>`;
 }
+/* La scheda del partner: in che linea è (2 dicembre 2026, richiesta di Stefano). Tutto dalla struttura già caricata
+   (st.struttura, la stessa di «La mia struttura»): nessuna lettura nuova dal database. Si parte sempre da chi guarda:
+   la catena si ferma a me, quindi l'upline non compare mai. */
+/* [frontale, …, p]: la strada da me a p; null se p non ha un posto sotto di me */
+function catenaDaMe(p){
+  const perId = new Map(st.struttura.map(x => [x.id, x])), c = [p];
+  if(!p || p.id === st.profilo.id) return null;
+  for(let s = p.sponsor_id, n = 0; s && n < 200; n++){
+    if(s === st.profilo.id) return c.reverse();
+    const x = perId.get(s);
+    if(!x) return null;
+    c.push(x); s = x.sponsor_id;
+  }
+  return null;
+}
+/* più di 3 nomi dopo «Tu»: Tu › frontale › … › ultimi due (sta su una riga a 360 px) */
+const PERCORSO_MAX = 3;
+function vPosizioneScheda(p){
+  const c = catenaDaMe(p);
+  if(!c) return `<p class="posizione-scheda small">In attesa della mappa · ancora senza posto</p>`;
+  const livello = c.length + 1;   // 1 sei tu, 2 i tuoi frontali: come in «La mia struttura»
+  const cerchio = `<span class="livello l${(livello - 2) % 5 + 1}" title="Livello ${livello}" aria-hidden="true">${livello}</span>`;
+  const testo = c.length === 1 ? "Prima linea" : `Linea di ${esc(c[0].nome)} · ${livello}° livello`;
+  const nome = x => x.id === p.id ? `<b class="qui" aria-current="page">${esc(x.nome)}</b>`
+    : `<button class="nome-percorso" data-act="apri-scheda" data-id="${esc(x.id)}">${esc(x.nome)}</button>`;
+  const sep = `<span class="sep" aria-hidden="true">›</span>`;
+  const corto = c.length > PERCORSO_MAX;
+  const pezzi = [`<span class="tu">Tu</span>`].concat(corto
+    ? [nome(c[0]), `<span class="puntini-percorso" aria-hidden="true">…</span><span class="visually-hidden">${c.slice(1, -2).map(x => esc(x.nome)).join(", ")}</span>`,
+       nome(c[c.length - 2]), nome(c[c.length - 1])]
+    : c.map(nome));
+  return `<p class="posizione-scheda small">${cerchio}<span>${testo}</span></p>
+    <nav class="percorso-scheda small" aria-label="La sua strada nella tua struttura">${pezzi.join(sep)}</nav>`;
+}
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { catenaDaMe, vPosizioneScheda });
 function vScheda(){
   const p = st.struttura.find(x => x.id === st.schedaId);
   if(!p) return `<p class="muted">Partner non trovato.</p>`;
@@ -3516,6 +3551,7 @@ function vScheda(){
       <button class="stella${st.preferiti.has(p.id) ? " on" : ""}" data-act="preferito" data-id="${esc(p.id)}" aria-pressed="${st.preferiti.has(p.id)}"
         aria-label="${st.preferiti.has(p.id) ? "Togli dai preferiti" : "Aggiungi ai preferiti"}" title="Preferiti">${st.preferiti.has(p.id) ? "★" : "☆"}</button>
       ${etichetteAccesso(p)}<span class="pill ${sp.cl}">${sp.txt}</span></span></div>
+    ${vPosizioneScheda(p)}
     <p class="small" style="margin:2px 0 0">${gestito ? "importata da te dal report Amway: la vedi solo tu; i suoi VP arrivano dalla mappa"
       : sp.g === 0 ? "ha aggiornato oggi" : `ultimo aggiornamento ${plur(sp.g, "giorno", "giorni")} fa`}</p>
     <div class="schede-scheda" role="tablist" aria-label="Scheda">

@@ -1,7 +1,24 @@
 # Growup Team — a che punto siamo
 
-Ultimo aggiornamento: 29 novembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
+Ultimo aggiornamento: 2 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
+
+## La scheda del partner dice in che linea è (2 dicembre 2026, richiesta di Stefano, app v145, database non toccato)
+
+- Sotto il nome, una riga con la **posizione rispetto a chi guarda**, con il cerchietto di profondità dello stesso colore e
+  numero di «La mia struttura»: «**Prima linea**» per un frontale, «**Linea di Marco · 3° livello**» più sotto.
+- Sotto ancora la **strada**: «Tu › Marco › Giada». Ogni nome tranne il suo apre la sua scheda («‹ Indietro» torna a quella
+  di prima). Si parte sempre da «**Tu**»: la catena si ferma a chi guarda, quindi l'upline non compare mai.
+- Strada lunga (più di 3 nomi dopo «Tu»): «Tu › frontale › … › ultimi due». Sempre **una riga a 360 px**: i nomi si dividono
+  lo spazio e, se non ci stanno, finiscono con i puntini. I nomi dietro «…» li legge il lettore di schermo.
+- Vale da qualsiasi punto si apra la scheda (Gruppo, Io, complimenti e «Da seguire oggi», strategia, notifiche, linee
+  frontali): passano tutti da `vScheda`. Senza posto sotto chi guarda: «In attesa della mappa · ancora senza posto», senza
+  cerchio né strada (oggi la scheda di chi è in attesa non si apre: dal Gruppo se ne vede solo il nome).
+- Solo dalla struttura già caricata (`st.struttura`): **nessuna lettura nuova dal database**. Funzioni nuove `catenaDaMe` e
+  `vPosizioneScheda`.
+Test: interfaccia sezione 122 (frontale, 3° livello e 6° livello con nomi lunghi; cerchietto uguale a quello dell'albero; la
+strada e i tocchi sui nomi con «‹ Indietro»; mai l'upline; aperta da «Da seguire oggi»; senza posto; una riga a 360 px;
+nessuna lettura nuova; anteprime `design/anteprime/122-posizione-light/dark.png`).
 
 ## «Il modello da duplicare» anche per chi inizia (29 novembre 2026, scelta di Stefano, app v144, database non toccato)
 
