@@ -9493,6 +9493,155 @@ const controllaModello = async (pg, chi, vp) => {
   DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1220000"));
 }
 
+// 123. Appuntamento in Io: «Fatto» e «Togli» lo tolgono davvero (2 dicembre 2026, difetto segnalato da Stefano).
+//      Il difetto: «Togli» toglieva l'appuntamento solo a metà. «Togli X da Io» (la × nelle righe di Io e «Togli da Io» in fondo
+//      alla scheda) nascondeva la persona ma lasciava l'appuntamento in agenda (icona accesa, «In agenda» nella scheda, avviso);
+//      con il Seguimi acceso l'appuntamento tolto restava in «Da fare oggi» anche ricaricando l'app; nessuna conferma e
+//      nessun Annulla. Adesso ogni «Togli» di un appuntamento chiede conferma, svuota l'agenda nel database (e il giorno del
+//      Seguimi), con Annulla subito dopo; la persona resta nella Lista con i suoi passi. «Fatto» → «Com'è andata?» → chiuso:
+//      non ricompare né ricaricando né il giorno dopo. Io, «Da fare oggi», binari, Lista, scheda e icona leggono lo stesso dato.
+//      I complimenti di «Da seguire oggi» non cambiano.
+{
+  const id = n => "a1230000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const giorno = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), quando = n => new Date(Date.now() + n * 864e5).toISOString();
+  const ora = new Date().toISOString(), chiave = "f7".repeat(16);
+  const oggiIt = new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Rome" }).format(new Date());
+  const domaniIt = new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Rome" }).format(new Date(Date.now() + 864e5));
+  const spMese = (m, k) => { const [y, mm] = m.split("-").map(Number), t = y * 12 + mm - 1 + k; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, "0")}`; };
+  DB.partners.push({ id:id(10), nome:"Ada Agenda", sponsor_id:"R", stato:"attivo", codice_invito:"AG10XX", codice_amway:"7923010", chiave,
+    privacy_accettata_il:quando(-300), confermato_il:ora, partenza_confermata_il:ora, creato_il:quando(-300), ultimo_aggiornamento:ora, data_iscrizione:giorno(-700) });
+  /* Gemma, sotto Ada: al 6% questo mese (al 3% il mese prima) = un complimento in «Da seguire oggi» */
+  DB.partners.push({ id:id(11), nome:"Gemma Sale", sponsor_id:id(10), stato:"gestito", gestore_id:id(10), codice_invito:"AG11XX", codice_amway:"7923011",
+    partenza_confermata_il:ora, creato_il:quando(-300), data_iscrizione:giorno(-500) });
+  mappa(id(10), 120, 900, { linee:[{ codice:"7923011", vpg:700 }] }); mappa(id(11), 100, 700, { percentuale:6 });
+  mappa(id(11), 100, 300, { percentuale:3, mese:spMese(meseOra(), -1) });
+  const persone = () => [
+    { id:"g123a", proprietario:id(10), nome:"Anna Fissare", fase:"contattato", esito:null, prossima_data:oggiIt, prossima_ora:"18:00", prossima_per:"fissare_piano",
+      prossima_come:"telefono", prossima_avviso:30, creato_il:quando(-20) },
+    { id:"g123b", proprietario:id(10), nome:"Bea Contatto", fase:"lista", esito:null, prossima_data:oggiIt, prossima_per:"contatto", creato_il:quando(-10) },
+    { id:"g123c", proprietario:id(10), nome:"Carla Piano", fase:"invitato", esito:null, prossima_data:oggiIt, prossima_ora:"21:00", prossima_per:"piano", creato_il:quando(-30) }];
+  const passiIniziali = () => [{ id:"g123pa", persona_id:"g123a", proprietario:id(10), tipo:"contatto", data:giorno(-5), creato_il:quando(-5) },
+    { id:"g123pc", persona_id:"g123c", proprietario:id(10), tipo:"contatto", data:giorno(-9), creato_il:quando(-9) },
+    { id:"g123pc2", persona_id:"g123c", proprietario:id(10), tipo:"invito", data:giorno(-8), creato_il:quando(-8), reazione:"Sì, appuntamento fissato" }];
+  const prepara = seg => { DB.persone = (DB.persone || []).filter(p => !String(p.id).startsWith("g123")).concat(persone());
+    DB.passi = (DB.passi || []).filter(x => !String(x.persona_id).startsWith("g123")).concat(passiIniziali());
+    DB.seguimi = (DB.seguimi || []).filter(x => x.partner_id !== id(10)).concat(seg ? [{ partner_id:id(10), attivo:true, condividi:true }] : []);
+    DB.seguimiGiorni = (DB.seguimiGiorni || []).filter(x => x.partner_id !== id(10)); };
+  const dialoghi = [];
+  const apriAda = async () => { const r = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + chiave);
+    r.page.on("dialog", d => dialoghi.push(d.message()));
+    await r.page.locator(".testata h1").waitFor(); await r.page.waitForTimeout(300);
+    if(await r.page.locator(".sheet").count()) await r.page.click(".sheet [data-act=chiudi]"); return r; };
+  const pers = nome => DB.persone.find(p => p.nome === nome);
+  const vuota = p => !p.prossima_data && !p.prossima_ora && !p.prossima_per && !p.prossima_come && !p.prossima_nota && p.prossima_avviso == null;
+  /* dove compare un appuntamento in Io: la prossima cosa e i binari, la lista di oggi, «Da fare oggi» (Seguimi) */
+  const inIo = async nome => { await page.click("button[data-act=vista-io]"); await page.waitForTimeout(150);
+    return page.locator(".prossima-cosa, .oggi-strategia .bin-l, .oggi-lista > .persone, .oggi-lista .prossima-titolo, .da-fare-oggi > ul, .da-fare-oggi .anche", { hasText:nome }).count(); };
+  const nellaLista = async nome => { await page.click("button[data-act=vista-persone]"); await page.waitForTimeout(150);
+    const li = page.locator(".persone li", { hasText:nome }); return { c:await li.count(), cal:await li.locator("button.cal.on").count() }; };
+  const scheda = async nome => { const l = await nellaLista(nome); if(!l.c) return null;
+    await page.locator(".persone li", { hasText:nome }).locator("button.persona").click(); await page.waitForTimeout(150);
+    const t = (await page.locator("#app .prossima").innerText()).replace(/\s+/g, " "); const passi = await page.locator("#app .card", { hasText:"I passi" }).locator("li").count();
+    await page.click("button[data-act=torna-lista]"); return { t, passi }; };
+  const complimento = async () => { await page.click("button[data-act=vista-io]"); await page.waitForTimeout(150);
+    return page.locator(".da-seguire-l li", { hasText:"Gemma Sale" }).locator(".ds-tag", { hasText:"Complimento" }).count(); };
+  const domani = async () => { await page.clock.install({ time:new Date(domaniIt + "T09:30:00+01:00") }); await riapri(page);
+    await page.locator(".testata h1").waitFor(); await page.waitForTimeout(400); if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]"); };
+  const ritagli = { light:[], dark:[] };
+  const foto = async (titolo, sel) => { for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(80);
+      ritagli[tema].push({ titolo, png:await page.screenshot({ clip:{ x:0, y:0, width:360, height:780 } }) }); } await page.emulateMedia({ colorScheme:"light" }); };
+
+  // ---- Seguimi spento ----
+  prepara(false);
+  ({ ctx, page } = await apriAda());
+  check(await inIo("Anna Fissare") && await inIo("Bea Contatto") && await inIo("Carla Piano"), "123: i tre appuntamenti di oggi sono in Io");
+  check(await complimento() === 1, "123: in Io c'è il complimento a Gemma");
+
+  // «Togli dall'agenda» (Più tardi → in fondo al foglio): conferma, agenda vuota nel database, Annulla
+  await page.click("button[data-act=vista-io]");
+  await page.locator(".prossima-cosa", { hasText:"Anna Fissare" }).locator("button[data-act=agenda]").click();
+  await page.locator(".sheet button[data-act=agenda-togli]").waitFor();
+  await page.locator(".sheet button[data-act=agenda-togli]").scrollIntoViewIfNeeded(); await page.waitForTimeout(100);
+  await foto("Più tardi: «Togli dall'agenda» in fondo");
+  dialoghi.length = 0;
+  await page.click(".sheet button[data-act=agenda-togli]");
+  await page.locator("#toast button[data-act=annulla]").waitFor({ timeout:3000 }).catch(() => {});
+  check(dialoghi.length === 1 && /Togliere l'appuntamento con Anna/.test(dialoghi[0]) && /resta nella Lista con i suoi passi/.test(dialoghi[0]),
+    "123: «Togli dall'agenda» chiede conferma (" + dialoghi.join(" | ") + ")");
+  check(await page.locator("#toast button[data-act=annulla]").count() === 1, "123: dopo «Togli» c'è Annulla");
+  await foto("Tolto: Annulla subito dopo");
+  await sync(page);
+  check(vuota(pers("Anna Fissare")) && !pers("Anna Fissare").nascosta_io, "123: l'appuntamento di Anna è tolto nel database (tutti i campi dell'agenda)");
+  if(await page.locator("#toast button[data-act=annulla]").count()){
+    await page.click("#toast button[data-act=annulla]"); await page.waitForTimeout(400); await sync(page);
+    const a = pers("Anna Fissare");
+    check(a.prossima_data === oggiIt && a.prossima_ora === "18:00" && a.prossima_per === "fissare_piano" && a.prossima_come === "telefono" && Number(a.prossima_avviso) === 30,
+      "123: Annulla rimette l'appuntamento com'era (giorno, ora, per cosa, come, avviso)");
+    check(await inIo("Anna Fissare"), "123: con Annulla Anna torna in Io");
+  }
+
+  // «Togli da Io» in fondo alla scheda di Anna: conferma, l'appuntamento esce dall'agenda e da Io; Anna resta nella Lista con i suoi passi
+  await page.click("button[data-act=vista-persone]"); await page.locator(".persone li", { hasText:"Anna Fissare" }).locator("button.persona").click();
+  await page.locator("#app button[data-act=togli-da-io]").waitFor();
+  await page.locator("#app button[data-act=togli-da-io]").scrollIntoViewIfNeeded();
+  dialoghi.length = 0;
+  await page.click("#app button[data-act=togli-da-io]"); await page.waitForTimeout(400); await sync(page);
+  check(dialoghi.length === 1 && /Togliere l'appuntamento con Anna/.test(dialoghi[0]), "123: «Togli da Io» in fondo alla scheda chiede conferma (" + dialoghi.join(" | ") + ")");
+  check(vuota(pers("Anna Fissare")), "123: «Togli da Io» toglie davvero l'appuntamento dal database (prima restava in agenda)");
+  check(!(await inIo("Anna Fissare")), "123: Anna non è più in Io");
+  let l = await nellaLista("Anna Fissare"), s = await scheda("Anna Fissare");
+  check(l.c === 1 && !l.cal && s && /Nessun giorno/.test(s.t) && s.passi === 1, "123: Anna resta nella Lista con il suo passo; icona del calendario spenta; «Nessun giorno» nella scheda");
+
+  // la × della riga di Bea (binario Persone): conferma, tolta dall'agenda e da Io
+  await page.click("button[data-act=vista-io]");
+  dialoghi.length = 0;
+  await page.locator('#app button[data-act=togli-da-io][aria-label*="Bea"]').first().click(); await page.waitForTimeout(400); await sync(page);
+  check(dialoghi.length === 1 && /Togliere l'appuntamento con Bea/.test(dialoghi[0]), "123: la × di una riga di Io con un appuntamento chiede conferma");
+  check(vuota(pers("Bea Contatto")) && !(await inIo("Bea Contatto")), "123: Bea: appuntamento tolto dal database e da Io");
+  l = await nellaLista("Bea Contatto");
+  check(l.c === 1 && !l.cal, "123: Bea resta nella Lista, icona spenta");
+
+  // «Fatto» → «Com'è andata?» → «Piano mostrato»: chiuso, non ricompare
+  await page.click("button[data-act=vista-io]");
+  if(await page.locator('#app button[data-act=agenda-fatto][data-id="g123c"]').count()) await page.click('#app button[data-act=agenda-fatto][data-id="g123c"]');
+  else { await page.click("button[data-act=vista-persone]"); await page.locator(".persone li", { hasText:"Carla Piano" }).locator("button.persona").click();
+    await page.click("#app .prossima button[data-act=agenda-fatto]"); }
+  await page.locator(".sheet h2", { hasText:"Com'è andata con Carla" }).waitFor();
+  await page.click(".sheet button[data-r=piano_mostrato]"); await page.waitForTimeout(400);
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  await sync(page);
+  check(vuota(pers("Carla Piano")) && DB.passi.some(x => x.persona_id === "g123c" && x.tipo === "piano"), "123: «Fatto» → «Piano mostrato»: il passo segnato e l'appuntamento chiuso");
+  check(!(await inIo("Carla Piano")), "123: dopo la risposta Carla non è più tra gli appuntamenti di Io");
+  check(await complimento() === 1, "123: il complimento a Gemma c'è ancora");
+  await riapri(page); await page.locator(".testata h1").waitFor(); await page.waitForTimeout(400);
+  check(!(await inIo("Anna Fissare")) && !(await inIo("Bea Contatto")) && !(await inIo("Carla Piano")), "123: ricaricando l'app nessuno dei tre ricompare in Io");
+  await domani();
+  check(!(await inIo("Anna Fissare")) && !(await inIo("Bea Contatto")) && !(await inIo("Carla Piano")), "123: il giorno dopo nessuno dei tre ricompare in Io");
+  await ctx.close();
+
+  // ---- Seguimi acceso: «Da fare oggi» ----
+  prepara(true);
+  ({ ctx, page } = await apriAda());
+  check(await page.locator(".da-fare-oggi", { hasText:"Anna Fissare" }).count() === 1, "123 Seguimi: Anna è in «Da fare oggi»");
+  await sync(page);
+  const g0 = DB.seguimiGiorni.find(x => x.partner_id === id(10) && x.giorno === oggiIt);
+  await page.click("button[data-act=vista-persone]"); await page.locator(".persone li", { hasText:"Anna Fissare" }).locator("button.persona").click();
+  await page.click("#app .prossima button[data-act=togli-prossima]"); await page.waitForTimeout(400); await sync(page);
+  check(vuota(pers("Anna Fissare")), "123 Seguimi: la × di «In agenda» nella scheda toglie l'appuntamento");
+  check(!(await inIo("Anna Fissare")), "123 Seguimi: Anna non è più in «Da fare oggi» (prima restava)");
+  const g1 = DB.seguimiGiorni.find(x => x.partner_id === id(10) && x.giorno === oggiIt);
+  check(g0 && g1 && !(g1.azioni || []).some(a => a.id === "g123a") && g1.proposte === g0.proposte - 1, "123 Seguimi: tolta anche dalle azioni di oggi salvate nel database");
+  await riapri(page); await page.locator(".testata h1").waitFor(); await page.waitForTimeout(400);
+  check(!(await inIo("Anna Fissare")), "123 Seguimi: ricaricando l'app Anna non ricompare in «Da fare oggi»");
+  await foto("Seguimi: «Da fare oggi» senza Anna");
+  check(await complimento() === 1, "123 Seguimi: il complimento a Gemma c'è ancora");
+  await ctx.close();
+  await tavola(S + "/e2e/123-togli-light.png", ritagli.light); await tavola(S + "/e2e/123-togli-dark.png", ritagli.dark, true);
+  check(!errori.length, "123: nessun errore nella pagina");
+  DB.persone = DB.persone.filter(p => !String(p.id).startsWith("g123")); DB.passi = DB.passi.filter(x => !String(x.persona_id).startsWith("g123"));
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1230000"));
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }

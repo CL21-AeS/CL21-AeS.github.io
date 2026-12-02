@@ -5483,12 +5483,43 @@ Object.assign(AZIONI, {
   }
 });
 const AGENDA_VUOTA = { prossima_data:null, prossima_ora:null, prossima_nota:null, prossima_per:null, prossima_come:null, prossima_avviso:null, prossima_giorno_prima:false };
+/* «Togli» di un appuntamento (2 dicembre 2026, difetto segnalato da Stefano): una funzione sola per tutte le strade (in fondo al
+   foglio «In agenda», la × del riquadro «In agenda» di Lista e Clienti, la × delle righe di Io e «Togli da Io» in fondo alla
+   scheda). Chiede conferma, svuota l'agenda nel database e toglie la persona dalle azioni di oggi del Seguimi (salvate anche
+   loro nel database), poi Annulla per qualche secondo. La persona resta nella Lista (o tra i Clienti) con i suoi passi: si
+   toglie solo l'appuntamento. Con daIo (la × di Io e «Togli da Io») la persona esce anche da Io, come prima. */
+async function togliAppuntamento(p, daIo){
+  if(!p || !p.prossima_data) return;
+  const nome = nomeSaluto(p.nome), cliente = p.esito === "cliente";
+  if(!confirm(`Togliere l'appuntamento con ${nome}?\n\n${cliente ? `${nome} resta tra i tuoi clienti con i suoi ordini` : `${nome} resta nella Lista con i suoi passi`}: si toglie solo l'appuntamento.`)) return;
+  const prima = {};
+  for(const k of Object.keys(AGENDA_VUOTA)) prima[k] = p[k] == null ? AGENDA_VUOTA[k] : p[k];
+  prima.nascosta_io = !!p.nascosta_io;
+  const g = st.seguimi && st.seguimi.attivo ? oggiSeguimi() : null;
+  const azioniPrima = g ? (g.azioni || []).slice() : null;
+  try{
+    await api.modificaPersona(p.id, Object.assign({}, AGENDA_VUOTA, daIo ? { nascosta_io:true } : {}));
+    if(g) await salvaAzioniOggi(g, (g.azioni || []).filter(a => !(a.tipo === "followup" && a.id === p.id)));
+    await dopoPersone();
+    toast(`Appuntamento con ${nome} tolto`, async () => {
+      try{
+        await api.modificaPersona(p.id, prima);
+        if(g && azioniPrima) await salvaAzioniOggi(g, azioniPrima);
+        await dopoPersone(`Appuntamento con ${nome} rimesso`);
+      }catch(e){ toast(messaggio(e)); }
+    });
+  }catch(e){ st.errore = messaggio(e); render(); toast(messaggio(e)); }
+}
+/* le azioni di oggi del Seguimi, cambiate e salvate (le proposte seguono: «fatte su proposte» resta giusto) */
+async function salvaAzioniOggi(g, azioni){
+  const r = { giorno:g.giorno, azioni, proposte:Math.max(0, (Number(g.proposte) || 0) + azioni.length - (g.azioni || []).length), fatte:g.fatte || 0, per_tipo:g.per_tipo || {} };
+  await api.salvaSeguimiGiorno(r);
+  Object.assign(g, r);
+}
 Object.assign(AZIONI, {
   "agenda"(el){ st.agendaId = el.dataset.id || st.personaId; st.agendaPer = null; st.agendaTitolo = null; st.errore = ""; st.sheet = "agenda"; render(); },
   "agenda-fatto"(el){ st.agendaId = el.dataset.id || st.personaId; st.errore = ""; st.sheet = "agenda-fatto"; render(); },
-  async "agenda-togli"(el){
-    try{ await api.modificaPersona(el.dataset.id || st.agendaId, AGENDA_VUOTA); await dopoPersone("Tolto dall'agenda"); }catch(e){ toast(messaggio(e)); }
-  },
+  "agenda-togli"(el){ return togliAppuntamento(st.persone.find(x => x.id === (el.dataset.id || st.agendaId))); },
   /* la risposta a «com'è andata»: segna il passo che è davvero successo, libera l'agenda e, se serve, chiede il seguito */
   async "agenda-risposta"(el){
     const p = st.persone.find(x => x.id === st.agendaId), r = el.dataset.r;
@@ -6002,6 +6033,9 @@ Object.assign(AZIONI, {
   passo(){ st.passoTipo = null; st.errore = ""; st.sheet = "passo"; render(); },
   "tipo-passo"(el){ st.passoTipo = el.dataset.tipo; render(); },
   async "togli-da-io"(el){
+    /* con un appuntamento in agenda: si toglie davvero (agenda e Io), con conferma e Annulla */
+    const p = st.persone.find(x => x.id === el.dataset.id);
+    if(p && p.prossima_data) return togliAppuntamento(p, true);
     try{ await api.modificaPersona(el.dataset.id, { nascosta_io:true }); await dopoPersone(`${nomeSaluto((st.persone.find(x => x.id === el.dataset.id) || {}).nome || "")} tolto da Io`); }
     catch(e){ toast(messaggio(e)); }
   },
@@ -6026,10 +6060,7 @@ Object.assign(AZIONI, {
     }
     catch(e){ toast(messaggio(e)); }
   },
-  async "togli-prossima"(){
-    try{ await api.modificaPersona(st.personaId, AGENDA_VUOTA); await dopoPersone("Tolto dall'agenda"); }
-    catch(e){ toast(messaggio(e)); }
-  },
+  "togli-prossima"(){ return togliAppuntamento(st.persone.find(x => x.id === st.personaId)); },
   "persona-calendario"(){
     const p = st.persone.find(x => x.id === st.personaId);
     if(!p || !p.prossima_data) return;
