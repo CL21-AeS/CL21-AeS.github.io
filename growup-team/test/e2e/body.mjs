@@ -1160,8 +1160,11 @@ const cardIo = page.locator(".card.oggi-lista");
 await apriDopo(page);
 check(await cardIo.getByText("Luigi Verdi").isVisible(), "Io: Luigi, contattato, compare come promemoria");
 await cardIo.locator("li", { hasText:"Luigi Verdi" }).locator("button[data-act=togli-da-io]").click();
-await page.getByText("Luigi tolto da Io").waitFor();
+/* 2 dicembre 2026 (sezione 123): Luigi ha un appuntamento, quindi la × toglie da Io anche l'appuntamento (con conferma e Annulla) */
+await page.getByText("Appuntamento con Luigi tolto").waitFor();
 check(!(await page.locator(".oggi-lista li", { hasText:"Luigi Verdi" }).count()), "tolto da Io: non compare più");
+await sync(page);
+check(!DB.persone.find(x => x.nome === "Luigi Verdi").prossima_data && DB.persone.find(x => x.nome === "Luigi Verdi").fase === "contattato", "tolto da Io con l'appuntamento: agenda vuota, la fase resta");
 await page.click("button[data-act=vista-persone]");
 await page.locator("button[data-act=apri-persona]", { hasText:"Luigi Verdi" }).click();
 check(await page.locator("button[data-act=rimetti-in-io]").isVisible(), "nella scheda: Rimetti in Io");

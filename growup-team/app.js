@@ -5501,7 +5501,7 @@ async function togliAppuntamento(p, daIo){
     await api.modificaPersona(p.id, Object.assign({}, AGENDA_VUOTA, daIo ? { nascosta_io:true } : {}));
     if(g) await salvaAzioniOggi(g, (g.azioni || []).filter(a => !(a.tipo === "followup" && a.id === p.id)));
     await dopoPersone();
-    toast(`Appuntamento con ${nome} tolto`, async () => {
+    toast(daIo ? `Appuntamento con ${nome} tolto da Io` : "Tolto dall'agenda", async () => {
       try{
         await api.modificaPersona(p.id, prima);
         if(g && azioniPrima) await salvaAzioniOggi(g, azioniPrima);

@@ -16,6 +16,8 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
   dalle azioni di oggi del Seguimi (salvate nel database, le proposte scendono di uno), poi **Annulla** per 5 secondi, che
   rimette tutto com'era (giorno, ora, per cosa, come, avviso, Seguimi). La × di Io e «Togli da Io» tolgono anche da Io, come
   prima. Passi, fase e persona non si toccano. Senza appuntamento la × di Io fa come prima (toglie solo da Io).
+  **Cambia un comportamento di prima**: la × di una persona con un appuntamento nei prossimi giorni toglieva solo da Io e
+  lasciava la data; ora toglie anche l'appuntamento (con conferma e Annulla). Aggiornato il controllo vecchio di Luigi.
 - **«Fatto»** apre «Com'è andata?»; la risposta segna il passo e chiude l'appuntamento (era già così): non ricompare né
   ricaricando né il giorno dopo (provato nel test).
 - Io (la prossima cosa, i binari, la lista di oggi), «Da fare oggi», la Lista con l'icona del calendario e la scheda leggono
