@@ -1802,7 +1802,7 @@ let ultimePreviste = "", previsteT = null;
 function calcolaPreviste(){
   /* chi è ancora «In lista» entra solo se l'ho messo in agenda (057) */
   const l = st.persone.filter(p => !p.nascosta_io && (p.fase !== "lista" || p.prossima_data) && (!p.esito || (p.esito === "non_ora" && p.prossima_data)));
-  const clientiOggi = clientiDaSentire().length, m = meseDi(oggi());
+  const clientiOggi = clientiDaSentireOggi().length, m = meseDi(oggi());
   /* 063: «mancano X VP» lo calcola il database dalla mappa del mese; qui solo lo stesso numero, senza mappa 0 */
   const v = vpMese(m), manca = v == null ? 0 : Math.max(0, Math.round(((Number(st.goalMese.obiettivo_vp) || 0) - v) * 100) / 100);
   return Array.from({ length:14 }, (_, i) => { const g = piuGiorni(oggi(), i);
@@ -2597,7 +2597,7 @@ function vociOggi(){
     .sort((a, b) => a.prossima_data < b.prossima_data ? -1 : 1).map(p => ({ k:"cliente", p, motivo:testoProssima(p) }));
   const gia = new Set(cliAgenda.map(x => x.p.id));
   return { oggi:d.ritardo.concat(d.oggi).map(p => ({ k:"lista", p })).concat(cliAgenda)
-      .concat(clientiDaSentire().filter(x => !gia.has(x.p.id) && !(x.p.prossima_data > oggi() && inAgenda(x.p))).map(x => ({ k:"cliente", p:x.p, motivo:x.motivo }))),
+      .concat(clientiDaSentireOggi().filter(x => !gia.has(x.p.id)).map(x => ({ k:"cliente", p:x.p, motivo:x.motivo }))),
     presto:d.presto, corso:d.corso };
 }
 function motivoVoce(x){
@@ -7001,6 +7001,9 @@ function compleannoDi(p){
   return { quando, tra:giorniTra(oggi(), quando), anno:festa, testo:`${gg} ${MESI_LUNGHI[mm - 1]}`, fatto:Number(p.auguri_anno) === festa };
 }
 /* su Io: i clienti da sentire, con il perché */
+/* i clienti da sentire oggi in Io (lista di oggi, binari, «Da fare oggi», riepilogo del mattino): senza chi ha già un
+   appuntamento in un giorno che deve ancora venire, per esempio un rinvio o «Non ora» sul riordino (2 dicembre 2026) */
+function clientiDaSentireOggi(){ return clientiDaSentire().filter(x => !(x.p.prossima_data > oggi() && inAgenda(x.p))); }
 function clientiDaSentire(){
   const out = [];
   for(const p of clientiTutti()){
@@ -8201,7 +8204,7 @@ function azioniDelGiorno(){
     .forEach(p => out.push({ tipo:"contatto", id:p.id }));
   const d = daFare();
   d.ritardo.concat(d.oggi).slice(0, 3).forEach(p => out.push({ tipo:"followup", id:p.id }));
-  clientiDaSentire().slice(0, 3).forEach(x => out.push({ tipo:"cliente", id:x.p.id }));
+  clientiDaSentireOggi().slice(0, 3).forEach(x => out.push({ tipo:"cliente", id:x.p.id }));
   /* 063: solo con la mappa del mese (senza, i VP non si sanno) */
   const vpOra = vpMese(meseDi(oggi())), vpManca = vpOra == null ? 0 : (Number(st.goalMese.obiettivo_vp) || 0) - vpOra;
   if(vpManca > 0) out.push({ tipo:"vp", manca:Math.round(vpManca * 100) / 100, mappa:(reportMio(meseDi(oggi())) || {}).dati_al || null });
@@ -8220,7 +8223,7 @@ function passoOggi(id){ return (st.passi || []).some(x => x.persona_id === id &&
 function azioneFatta(a){
   if(a.tipo === "contatto" || a.tipo === "followup") return passoOggi(a.id);
   if(a.tipo === "cliente") return passoOggi(a.id) || (st.ordini || []).some(o => o.persona_id === a.id && o.data === oggi())
-    || !clientiDaSentire().some(x => x.p.id === a.id);
+    || !clientiDaSentireOggi().some(x => x.p.id === a.id);
   /* fatta: la mappa mostra l'obiettivo raggiunto, oppure oggi ho confermato un ordine */
   if(a.tipo === "vp") return (vpMese(meseDi(oggi())) || 0) >= (Number(st.goalMese.obiettivo_vp) || 0)
     || (st.mieiOrdini || []).some(o => o.stato === "confermato" && o.confermato_il && fmtGiorno.format(new Date(o.confermato_il)) === oggi());
@@ -8294,7 +8297,7 @@ function vOggiPerTe(){
   const gia = new Set((g.azioni || []).filter(a => a.id).map(a => a.id)), d = daFare();
   const anche = d.ritardo.concat(d.oggi).filter(p => !gia.has(p.id)).map(p => ({ p, tipo:"followup", cliente:false,
       etichetta:p.prossima_data < oggi() ? "Follow-up · in ritardo" : "Follow-up · oggi", motivo:testoProssima(p) }))
-    .concat(clientiDaSentire().filter(x => !gia.has(x.p.id)).map(x => ({ p:x.p, cliente:true, etichetta:"Cliente", motivo:x.motivo })));
+    .concat(clientiDaSentireOggi().filter(x => !gia.has(x.p.id)).map(x => ({ p:x.p, cliente:true, etichetta:"Cliente", motivo:x.motivo })));
   const altri = d.presto.length + d.corso.length;
   return `<div class="card oggi-per-te da-fare-oggi">
     <div class="spread"><span class="eyebrow">Da fare oggi · ${esc(GIORNI_SETT[new Date(oggi() + "T12:00:00Z").getUTCDay()])} ${esc(dataIt(oggi()))}</span>

@@ -66,7 +66,9 @@ chiusi di prima; lasciando il Gruppo; l'informativa; Marco vede solo sé e sotto
   ricaricando né il giorno dopo (provato nel test).
 - **«Non ora» sul riordino** (scelta di Stefano): vale come «Rimanda» di 7 giorni (`GIORNI_NON_ORA_RIORDINO`). Il cliente va in
   agenda tra 7 giorni per il riordino (icona accesa) e intanto non torna in Io tra quelli da sentire. Prima l'agenda si svuotava
-  e, con il riordino ancora atteso, il cliente ricompariva subito in Io.
+  e, con il riordino ancora atteso, il cliente ricompariva subito in Io. Lo stesso vale con il Seguimi: i clienti da sentire di
+  Io passano tutti da `clientiDaSentireOggi` (senza chi ha un appuntamento più avanti), anche «Da fare oggi» e il riepilogo
+  del mattino, che prima non lo guardavano; dopo «Non ora» l'azione del cliente in «Da fare oggi» risulta fatta.
 - Io (la prossima cosa, i binari, la lista di oggi), «Da fare oggi», la Lista con l'icona del calendario e la scheda leggono
   tutti lo stesso dato ricaricato dopo ogni «Togli». I complimenti di «Da seguire oggi» non cambiano.
 Test: interfaccia sezione 123 (conferma e Annulla di «Togli dall'agenda», «Togli da Io» in fondo alla scheda, la × di una riga
