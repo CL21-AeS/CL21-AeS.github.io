@@ -9674,6 +9674,153 @@ const controllaModello = async (pg, chi, vp) => {
   DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1230000"));
 }
 
+// 124. La fotografia dei mesi chiusi (2 dicembre 2026, richiesta di Stefano, migrazione 072). A ogni import (anche di un mese
+//      passato) si salva la copia della mappa del mese, solo con i dati Amway. In Gruppo → La mia struttura, accanto al titolo,
+//      il selettore «Questo mese» e i mesi chiusi con la fotografia. In un mese chiuso la struttura com'era (chi stava sotto chi,
+//      VP, percentuali), con la fascia neutra «🕘 Novembre 2026 · mappa del … · non modificabile» e «Torna a questo mese»;
+//      tutto in sola lettura (niente Invita, Importa, numeri a mano o azioni); le schede con i dati della fotografia e la stessa
+//      fascia; Contrai/Espandi tutto e i colori della profondità come nella vista di sempre. Mai l'upline.
+{
+  const id = n => "a1240000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const giorno = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), quando = n => new Date(Date.now() + n * 864e5).toISOString();
+  const ora = new Date().toISOString(), chiave = "a8".repeat(16);
+  const spMese = (m, k) => { const [y, mm] = m.split("-").map(Number), t = y * 12 + mm - 1 + k; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, "0")}`; };
+  const mesePrima = spMese(meseOra(), -1), MESI_T = ["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
+  const nomeMeseT = m => { const t = `${MESI_T[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`; return t.charAt(0).toUpperCase() + t.slice(1); };
+  DB.partners.push({ id:id(10), nome:"Fede Foto", sponsor_id:"R", stato:"attivo", codice_invito:"FF10XX", codice_amway:"7924010", chiave,
+    privacy_accettata_il:quando(-300), confermato_il:ora, partenza_confermata_il:ora, creato_il:quando(-300), ultimo_aggiornamento:ora,
+    data_iscrizione:giorno(-700), mappa_mese:meseOra() + "-01" });
+  const sotto = (n, nome, sp) => DB.partners.push({ id:id(n), nome, sponsor_id:id(sp), stato:"gestito", gestore_id:id(10), codice_invito:"FF" + n + "XX",
+    codice_amway:"79240" + n, partenza_confermata_il:ora, creato_il:quando(-300), data_iscrizione:giorno(-500), mappa_mese:meseOra() + "-01" });
+  /* oggi: Giada è sotto Pia (questo mese è cambiata) */
+  sotto(11, "Marco Prova", 10); sotto(12, "Pia Prova", 10); sotto(13, "Giada Prova", 12); sotto(14, "Luca Prova", 13);
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + chiave));
+  await page.locator(".testata h1").waitFor(); await page.waitForTimeout(300);
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  await page.click("button[data-act=vista-gruppo]"); await page.locator(".albero.struttura").waitFor();
+  check(!(await page.locator("#mese-struttura").count()) && await page.locator(".titolo-struttura .tutto-struttura").count() === 1,
+    "124: senza fotografie niente selettore e «Contrai tutto» resta accanto al titolo, come prima");
+
+  // la mappa di novembre (mese chiuso, importata adesso): Giada sotto Marco; il file ha anche lo sponsor di Fede (l'upline)
+  const fileNov = "﻿" + [csvRiga(["Amway","CONFIDENZIALE"]), csvRiga(["Mese di competenza", mesePrima.replace("-", "")]), csvRiga(testa2)].concat([
+    riga2(1, "1111111", "7924010", "FOTO, FEDE", "120,00", "1.900,00", 9, 5),
+    riga2(2, "7924010", "7924011", "PROVA, MARCO", "100,00", "1.200,00", 6, 3),
+    riga2(3, "7924011", "7924013", "PROVA, GIADA", "300,00", "1.100,00", 6, 2),
+    riga2(4, "7924013", "7924014", "PROVA, LUCA", "800,00", "800,00", 3, 1),
+    riga2(2, "7924010", "7924012", "PROVA, PIA", "80,00", "80,00", 0, 1)].map(csvRiga)).join("\n");
+  await scegliFile(page, "novembre.csv", fileNov);
+  await page.locator(".sheet h2").first().waitFor(); await page.waitForTimeout(300);
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  await sync(page);
+  const fotoNov = (DB.foto || []).filter(f => f.mese === mesePrima + "-01" && String(f.codice).startsWith("79240"));   // (altre sezioni salvano altre fotografie dello stesso mese)
+  check(fotoNov.length === 5 && fotoNov.find(f => f.codice === "7924013").sponsor === "7924011" && fotoNov.find(f => f.codice === "7924010").sponsor === "1111111",
+    "124: l'import di novembre salva la fotografia (5 righe, Giada sotto Marco)");
+  check(fotoNov.every(f => Object.keys(f).every(k => ["mese","codice","nome","sponsor","vpp","vpg","percentuale","linee_nascoste","dati_al"].includes(k))),
+    "124: nella fotografia solo i dati della mappa Amway");
+  /* il mese passato manda al database anche nome e sponsor (per la fotografia) */
+  check(DB.ultimoImport && DB.ultimoImport.p_altri.every(r => r.nome && "sponsor" in r) && DB.ultimoImport.p_io.sponsor === "1111111",
+    "124: l'import del mese passato manda anche nome e sponsor di ognuno");
+  await riapri(page); await page.locator(".testata h1").waitFor(); await page.waitForTimeout(300);
+  await page.click("button[data-act=vista-gruppo]"); await page.locator(".albero.struttura").waitFor();
+  /* un gruppo chiuso di oggi: deve restare chiuso dopo la fotografia */
+  await page.locator('.albero.struttura button.piega[aria-label="Nascondi il gruppo di Pia Prova"]').click();
+  const opzioni = await page.locator("#mese-struttura option").allInnerTexts();
+  check(JSON.stringify(opzioni) === JSON.stringify(["Questo mese", nomeMeseT(mesePrima)]), "124: il selettore: «Questo mese» e " + nomeMeseT(mesePrima) + " (" + opzioni.join(" | ") + ")");
+  check(await page.locator(".titolo-struttura #mese-struttura").count() === 1 && await page.locator(".importa-struttura .tutto-struttura").count() === 1
+    && !(await aCapoIn(page.locator(".titolo-struttura"), ".eyebrow")).length, "124: il selettore accanto al titolo; «Contrai tutto» accanto a «Importa da Amway»");
+  const coloreOggi = await page.locator(".albero.struttura li", { hasText:"Giada Prova" }).locator(".livello").evaluate(e => [e.textContent, getComputedStyle(e).backgroundColor]);
+  const ritagli = { light:[], dark:[] };
+  const foto = async titolo => { await page.waitForTimeout(80);
+    for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(80);
+      ritagli[tema].push({ titolo, png:await page.screenshot({ clip:{ x:0, y:0, width:360, height:780 } }) }); } await page.emulateMedia({ colorScheme:"light" }); };
+  await page.locator(".titolo-struttura").scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -60));
+  await foto("Questo mese: il selettore accanto al titolo");
+
+  // il mese chiuso: la fascia, la struttura com'era, in sola lettura
+  await page.selectOption("#mese-struttura", mesePrima + "-01");
+  await page.locator(".fascia-foto").waitFor(); await page.locator(".struttura-foto .albero").waitFor();
+  const datiAl = fotoNov.find(f => f.codice === "7924010").dati_al;
+  const fascia = (await page.locator(".fascia-foto .fascia-testo").innerText()).replace(/\s+/g, " ").trim();
+  check(fascia === `🕘 ${nomeMeseT(mesePrima)} · mappa ${delGiornoIt(datiAl)} · non modificabile`, "124: la fascia: «" + fascia + "»");
+  check(await page.locator(".fascia-foto button[data-act=foto-esci]").innerText() === "Torna a questo mese", "124: nella fascia «Torna a questo mese»");
+  const fondo = await page.locator(".fascia-foto").evaluate(e => getComputedStyle(e).backgroundColor);
+  check(fondo === "rgb(236, 230, 220)", "124: la fascia è neutra (il grigio caldo del modello, non ambra né pesca): " + fondo);
+  const giada = page.locator(".struttura-foto li", { hasText:"Giada Prova" });
+  check((await giada.getAttribute("data-path")).split(" ").includes("7924011") && !(await giada.getAttribute("data-path")).includes("7924012"),
+    "124: nella fotografia Giada è sotto Marco (oggi è sotto Pia)");
+  const coloreFoto = await giada.locator(".livello").evaluate(e => [e.textContent, getComputedStyle(e).backgroundColor]);
+  check(coloreFoto[0] === "3" && coloreFoto[1] === coloreOggi[1] && coloreOggi[0] === "3", "124: il cerchietto di Giada: 3° livello, stesso colore della vista di sempre");
+  check((await giada.innerText()).includes("300 VP") && (await giada.innerText()).includes("gruppo 1.100"), "124: i VP di Giada sono quelli della fotografia");
+  check(!(await page.locator("#app").getByText("Stefano e Alessia").count()) && !(await page.locator("#app").getByText("1111111").count()), "124: mai l'upline nella fotografia");
+  check(!(await page.locator(".card.invita").count()) && !(await page.locator("input.file-amway, button[data-act=importa-amway]").count())
+    && !(await page.locator("button[data-act=nascondi-qui], button[data-act=nascoste], button[data-act=filtro-gruppo], button[data-act=con-nascoste]").count())
+    && !(await page.locator(".nuovi-partenza, .in-attesa, .card.preferiti").count()), "124: in un mese chiuso niente Invita, Importa, Nascondi, filtri o altre card");
+  check(await page.locator(".struttura-foto li:not(.io) .pallino-app").count() === 0, "124: niente pallino «usa l'app» (non è un dato Amway)");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360) && !(await aCapoIn(page.locator(".fascia-foto"), "button")).length,
+    "124: a 360 px niente scorrimento di lato; il pulsante della fascia su una riga");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await foto(nomeMeseT(mesePrima) + ": la struttura com'era");
+  // Contrai / Espandi tutto
+  await page.click(".struttura-foto button[data-act=struttura-tutto]");
+  check(!(await giada.isVisible()) && await page.locator(".struttura-foto li", { hasText:"Marco Prova" }).isVisible()
+    && await page.locator(".struttura-foto button[data-act=struttura-tutto]").innerText() === "Espandi tutto", "124: «Contrai tutto» lascia le linee frontali");
+  await page.click(".struttura-foto button[data-act=struttura-tutto]");
+  check(await giada.isVisible(), "124: «Espandi tutto» riapre tutto");
+
+  // la scheda nella fotografia: stessi dati, stessa fascia, la strada da «Tu», niente azioni
+  await giada.locator("button[data-act=apri-scheda-foto]").click();
+  await page.locator("#app h2", { hasText:"Giada Prova" }).waitFor();
+  check(await page.locator("#app .fascia-foto").count() === 1, "124: la scheda della fotografia ha la stessa fascia");
+  check((await page.locator("#app .posizione-scheda > span:not(.livello)").innerText()).trim() === "Linea di Marco Prova · 3° livello"
+    && (await page.locator("#app .strada-scheda").innerText()).replace(/\s+/g, " ").trim() === "Tu › Marco Prova › Giada Prova", "124: posizione e strada com'erano in quella mappa");
+  check(await page.locator(".dati-scheda").innerText().then(t => t.includes("300") && t.includes("1.100") && t.includes("6%")), "124: VP personali, di gruppo e percentuale dalla fotografia");
+  check(!(await page.locator("button[data-act=scheda-tab], button[data-act=chiamata], button[data-act=preferito], button[data-act=nascondi], button[data-act=apri-analisi]").count()),
+    "124: nella scheda della fotografia niente Azioni, chiamata, preferiti, Nascondi o Analisi");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await foto(nomeMeseT(mesePrima) + ": la scheda di Giada");
+  await page.click("#app .strada-scheda button:has-text('Marco Prova')"); await page.locator("#app h2", { hasText:"Marco Prova" }).waitFor();
+  check((await page.locator("#app .posizione-scheda > span:not(.livello)").innerText()).trim() === "Prima linea"
+    && await page.locator("#app ul.linee li", { hasText:"Giada Prova" }).count() === 1, "124: dalla strada la scheda di Marco, con le sue linee di allora");
+  await page.click("button[data-act=scheda-indietro]"); await page.locator("#app h2", { hasText:"Giada Prova" }).waitFor();
+  check(true, "124: «‹ Indietro» torna alla scheda di Giada della fotografia");
+  await page.click("button[data-act=vista-gruppo]"); await page.locator(".fascia-foto").waitFor();
+  check(await page.locator(".struttura-foto").count() === 1, "124: «Il mio gruppo» torna alla struttura della fotografia");
+
+  // «Torna a questo mese»: la vista di sempre, con il gruppo chiuso di prima
+  await page.click(".fascia-foto button[data-act=foto-esci]");
+  await page.locator(".card.invita").waitFor();
+  const giadaOggi = page.locator(".albero.struttura li", { hasText:"Giada Prova" });
+  check(!(await page.locator(".fascia-foto").count()) && (await giadaOggi.getAttribute("data-path")).includes(id(12))
+    && await page.locator('.albero.struttura button.piega[aria-label="Mostra il gruppo di Pia Prova"]').count() === 1,
+    "124: «Torna a questo mese»: la struttura di oggi, con i gruppi chiusi di prima");
+  // lasciando il Gruppo si torna a questo mese
+  await page.selectOption("#mese-struttura", mesePrima + "-01"); await page.locator(".fascia-foto").waitFor();
+  await page.click("button[data-act=vista-io]"); await page.click("button[data-act=vista-gruppo]"); await page.locator(".albero.struttura").waitFor();
+  check(!(await page.locator(".fascia-foto").count()) && await page.locator("#mese-struttura").inputValue() === "", "124: lasciando il Gruppo si torna a questo mese");
+  // l'informativa dice per quanto si tengono le mappe dei mesi chiusi
+  await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "privacy"; document.body.appendChild(b); b.click(); b.remove(); });
+  check(await page.locator(".sheet").innerText().then(t => t.includes("Le mappe dei mesi chiusi si conservano") && t.includes("12 mesi")), "124: l'informativa: le mappe dei mesi chiusi 12 mesi, solo dati Amway");
+  await page.click(".sheet [data-act=chiudi]");
+  await ctx.close();
+
+  // Marco usa l'app (stessa fotografia): vede solo sé e la parte sotto di sé com'era, mai Fede
+  const marco = DB.partners.find(p => p.id === id(11));
+  Object.assign(marco, { stato:"attivo", chiave:"a9".repeat(16), privacy_accettata_il:quando(-100), confermato_il:ora, ultimo_aggiornamento:ora });
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + "a9".repeat(16)));
+  await page.locator(".testata h1").waitFor(); await page.waitForTimeout(300);
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  await page.click("button[data-act=vista-gruppo]"); await page.waitForTimeout(300);
+  if(await page.locator("#mese-struttura").count()){ await page.selectOption("#mese-struttura", mesePrima + "-01"); await page.locator(".fascia-foto").waitFor(); }
+  const nomi = await page.locator(".struttura-foto li .nome").allInnerTexts();
+  check(nomi.length === 3 && nomi.some(t => t.includes("Marco Prova")) && nomi.some(t => t.includes("Giada Prova")) && !nomi.some(t => /Fede|Pia/.test(t)),
+    "124: Marco vede solo sé, Giada e Luca com'erano; mai Fede (upline) né Pia (altra linea) (" + nomi.map(t => t.split("\n")[0]).join(" | ") + ")");
+  await ctx.close();
+  await tavola(S + "/e2e/124-fotografia-light.png", ritagli.light); await tavola(S + "/e2e/124-fotografia-dark.png", ritagli.dark, true);
+  check(!errori.length, "124: nessun errore nella pagina");
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1240000"));
+  DB.foto = (DB.foto || []).filter(f => !String(f.codice).startsWith("79240"));
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }
