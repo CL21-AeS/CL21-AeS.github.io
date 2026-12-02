@@ -9657,6 +9657,14 @@ const controllaModello = async (pg, chi, vp) => {
   await riapri(page); await page.locator(".testata h1").waitFor(); await page.waitForTimeout(400);
   check(!(await inIo("Anna Fissare")), "123 Seguimi: ricaricando l'app Anna non ricompare in «Da fare oggi»");
   await foto("Seguimi: «Da fare oggi» senza Anna");
+  // con il Seguimi, «Non ora» sul riordino di Dino: la sua azione di oggi è fatta e non resta tra quelli da sentire
+  check(await page.locator(".da-fare-oggi > ul li", { hasText:"Dino Riordino" }).count() === 1, "123 Seguimi: Dino è tra le azioni di oggi");
+  await page.click("button[data-act=vista-persone]"); await page.click("button[data-sez=clienti]");
+  await page.locator("button[data-act=apri-cliente]", { hasText:"Dino Riordino" }).click();
+  await page.click("#app .prossima button[data-act=agenda-fatto]"); await page.click(".sheet button:has-text('Non ora')"); await page.waitForTimeout(400);
+  await page.click("button[data-act=vista-io]"); await page.waitForTimeout(200);
+  check(await page.locator(".da-fare-oggi > ul li.fatta", { hasText:"Dino Riordino" }).count() === 1
+    && !(await page.locator(".da-fare-oggi .anche", { hasText:"Dino Riordino" }).count()), "123 Seguimi: dopo «Non ora» l'azione di Dino è fatta e non è tra «Anche da sentire»");
   check(await complimento() === 1, "123 Seguimi: il complimento a Gemma c'è ancora");
   await ctx.close();
   await tavola(S + "/e2e/123-togli-light.png", ritagli.light); await tavola(S + "/e2e/123-togli-dark.png", ritagli.dark, true);
