@@ -14,7 +14,7 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
   (se lo sponsor era un altro) o «non c'è a novembre». Il nome sta su una riga intera e i numeri sotto: a 360 px sta tutto.
 - Solo i dati delle fotografie (072, `fotografia_mese`: io e la parte sotto di me), lette solo per i mesi scelti: mai l'upline,
   sola lettura, niente schede da aprire. Lasciando il Gruppo, o scegliendo un mese dal selettore, il confronto si chiude.
-- Funzioni nuove `apriConfronto`, `caricaConfronto`, `vConfronto` (`CONFRONTO_MAX` = 3). Tavola di prova con le tre proposte:
+- Funzioni nuove `apriConfronto`, `caricaConfronto`, `vConfrontoMesi` (`CONFRONTO_MAX` = 3; `vConfronto` è il riquadro della scheda partner, un'altra cosa). Tavola di prova con le tre proposte:
   https://claude.ai/artifact/7Hu6Uk6FRqWAjh9NmEeCjf (scelta la A, con VP personali, VP di gruppo e percentuale).
 Test: interfaccia sezione 125 (la voce nel selettore; fascia; gli ultimi 3 mesi e il quarto spento; colonne in ordine; solo
 le tre fotografie lette; l'ordine delle righe; i numeri di ognuno con ▲▼ e «—»; le note nuovo / sotto / non c'è; mai l'upline;

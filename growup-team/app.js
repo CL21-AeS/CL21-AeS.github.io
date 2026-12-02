@@ -1599,7 +1599,7 @@ function vHome(){
     ${omino()}
   </div>
   ${vBarraFissa()}
-  ${st.vista === "scheda" ? (fotoAttiva() && st.fotoSchedaCod ? vSchedaFoto() : vScheda()) : gruppo && st.confronto ? vConfronto() : gruppo && fotoAttiva() ? `
+  ${st.vista === "scheda" ? (fotoAttiva() && st.fotoSchedaCod ? vSchedaFoto() : vScheda()) : gruppo && st.confronto ? vConfrontoMesi() : gruppo && fotoAttiva() ? `
   ${vFasciaFoto()}
   ${vStrutturaFoto()}` : gruppo && gruppoSemplice() ? vGruppoSemplice() : gruppo ? `
   ${vNuoviInPartenza()}
@@ -3634,7 +3634,7 @@ async function caricaConfronto(){
   }
   render();
 }
-function vConfronto(){
+function vConfrontoMesi(){
   const c = st.confronto, l = (st.fotoMesi || []).map(x => x.mese).sort(), scelti = c.scelti;
   const breve = m => MESI[Number(m.slice(5, 7)) - 1].slice(0, 3).replace(/^./, x => x.toUpperCase());
   const lungo = m => MESI[Number(m.slice(5, 7)) - 1];
