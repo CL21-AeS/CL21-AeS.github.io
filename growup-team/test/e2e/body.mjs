@@ -9559,15 +9559,19 @@ const controllaModello = async (pg, chi, vp) => {
     DB.righe = (DB.righe || []).filter(r => r.id !== "g123r").concat([{ id:"g123r", proprietario:id(10), ordine_id:"g123o", codice:"RR123", nome:"Prodotto Dino", quantita:1, prezzo:20 }]);
     DB.durate = (DB.durate || []).filter(d => d.proprietario !== id(10)).concat([{ proprietario:id(10), codice:"RR123", giorni:20 }]); };
   const dialoghi = [];
-  const apriAda = async () => { const r = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + chiave);
+  /* 136: il telefono parte alle 17:45 di oggi: Anna (alle 18) è in cima, Carla (alle 21) nella riga grigia, qualunque sia l'ora
+     in cui gira il test */
+  const apriAda = async () => { const r = await apri({ viewport:{ width:360, height:780 }, orologio:new Date(`${oggiIt}T17:45:00+01:00`) }, "#chiave=" + chiave);
     r.page.on("dialog", d => dialoghi.push(d.message()));
     await r.page.locator(".testata h1").waitFor(); await r.page.waitForTimeout(300);
     if(await r.page.locator(".sheet").count()) await r.page.click(".sheet [data-act=chiudi]"); return r; };
   const pers = nome => DB.persone.find(p => p.nome === nome);
   const vuota = p => !p.prossima_data && !p.prossima_ora && !p.prossima_per && !p.prossima_come && !p.prossima_nota && p.prossima_avviso == null;
-  /* dove compare un appuntamento in Io: la prossima cosa e i binari, la lista di oggi, «Da fare oggi» (Seguimi) */
+  /* dove compare un appuntamento in Io: la prossima cosa e i binari, la lista di oggi, «Da fare oggi» (Seguimi); dalla 136 anche in
+     cima o nella riga grigia, con il nome («Alle 18 chiama Anna») */
   const inIo = async nome => { await page.click("button[data-act=vista-io]"); await page.waitForTimeout(150);
-    return page.locator(".prossima-cosa, .oggi-strategia .bin-l, .oggi-lista > .persone, .oggi-lista .prossima-titolo, .da-fare-oggi > ul, .da-fare-oggi .anche", { hasText:nome }).count(); };
+    return (await page.locator(".prossima-cosa, .oggi-strategia .bin-l, .oggi-lista > .persone, .oggi-lista .prossima-titolo, .da-fare-oggi > ul, .da-fare-oggi .anche", { hasText:nome }).count())
+      + (await page.locator(".appuntamento-cima, .riga-appuntamento", { hasText:new RegExp(`(chiama|senti|vedi|scrivi ad?) ${nome.split(" ")[0]}\\b`, "i") }).count()); };
   const nellaLista = async nome => { await page.click("button[data-act=vista-persone]"); await page.waitForTimeout(150);
     const li = page.locator(".persone li", { hasText:nome }); return { c:await li.count(), cal:await li.locator("button.cal.on").count() }; };
   const scheda = async nome => { const l = await nellaLista(nome); if(!l.c) return null;
@@ -9590,7 +9594,7 @@ const controllaModello = async (pg, chi, vp) => {
 
   // «Togli dall'agenda» (Più tardi → in fondo al foglio): conferma, agenda vuota nel database, Annulla
   await page.click("button[data-act=vista-io]");
-  await page.locator(".prossima-cosa", { hasText:"Anna Fissare" }).locator("button[data-act=agenda]").click();
+  await page.locator(".appuntamento-cima", { hasText:"chiama Anna" }).locator("button[data-act=agenda]").click();
   await page.locator(".sheet button[data-act=agenda-togli]").waitFor();
   await page.locator(".sheet button[data-act=agenda-togli]").scrollIntoViewIfNeeded(); await page.waitForTimeout(100);
   await foto("Più tardi: «Togli dall'agenda» in fondo");
@@ -9668,7 +9672,8 @@ const controllaModello = async (pg, chi, vp) => {
   // ---- Seguimi acceso: «Da fare oggi» ----
   prepara(true);
   ({ ctx, page } = await apriAda());
-  check(await page.locator(".da-fare-oggi", { hasText:"Anna Fissare" }).count() === 1, "123 Seguimi: Anna è in «Da fare oggi»");
+  check(await page.locator(".da-fare-oggi .appuntamento-cima", { hasText:"chiama Anna" }).count() === 1 && !(await page.locator(".da-fare-oggi > ul li", { hasText:"Anna Fissare" }).count()),
+    "123 Seguimi: Anna è in «Da fare oggi», in cima (alle 17:45, appuntamento alle 18) e non anche nella sua riga");
   await sync(page);
   const g0 = DB.seguimiGiorni.find(x => x.partner_id === id(10) && x.giorno === oggiIt);
   await page.click("button[data-act=vista-persone]"); await page.locator(".persone li", { hasText:"Anna Fissare" }).locator("button.persona").click();
