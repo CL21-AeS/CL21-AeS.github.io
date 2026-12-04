@@ -21,6 +21,11 @@ Nell'app ognuno di questi pulsanti ha sotto la scritta piccola **Solo Admin**.
 | Scheda di chi usa l'app nel gruppo di un Platino senza app → Azioni → **Inserisci lo sponsor sopra** | invito che mette la persona tra lui e il suo sponsor (052); solo nel gruppo di un Platino così | per lo sponsor che sta in mezzo e vuole usare l'app |
 | Profilo → Admin → **Scarica la copia dei dati** | file `growup-copia-AAAA-MM-GG.json` con tutte le tabelle, senza il «perché» dell'obiettivo, le email e l'impronta delle chiavi (042) | copia di sicurezza mensile (procedura in `LEGGIMI.md`) |
 
+**Il promemoria della mappa di chiusura** (dal 4 dicembre 2026, punto 4 di Stefano) lo vede solo l'admin, in Io → «Il mio
+giorno»: se per il mese appena chiuso manca la mappa di chiusura (una mappa di quel mese scaricata dal 1° del mese dopo), in ambra
+«! Manca la mappa di chiusura di novembre: importala quando puoi», con «Importa da Amway». Nessuna data né scadenza; sparisce
+appena la mappa c'è, perché il suo import vale per tutto il gruppo. Gli altri partner non vedono nessun promemoria di import.
+
 Gli admin **non vedono le liste, gli inviti Target né i clienti** (pagina Persone) di nessuno, neanche nella copia di sicurezza: di ogni partner
 vedono solo i numeri della lista nella sua scheda, come ogni upline.
 

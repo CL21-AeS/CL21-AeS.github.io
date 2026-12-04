@@ -2690,7 +2690,8 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   DB.partners = DB.partners.filter(p => !["a44", "a44l"].includes(p.id));
 }
 
-// 45. Ottimizzazione 1: «Il mio giorno» in tre blocchi, «Anche da sentire» senza doppioni, promemoria dell'import
+// 45. Ottimizzazione 1: «Il mio giorno» in tre blocchi, «Anche da sentire» senza doppioni, promemoria della mappa di chiusura
+//     (punto 4 di Stefano, 4 dicembre 2026: solo admin, al posto del vecchio «L'ultimo report è del …»)
 {
   const ora = new Date(), oggiG = ora.toISOString().slice(0, 10), giorniFa = n => new Date(Date.now() - n * 86400000).toISOString();
   const dataTra = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
@@ -2701,8 +2702,12 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
     ...["Ritardo Uno", "Ritardo Due", "Ritardo Tre", "Ritardo Quattro", "Ritardo Cinque"].map((n, i) => persona45(10 + i, n, "piano", dataTra(-(i + 1)))),
     persona45(20, "Presto Uno", "invitato", dataTra(2)), persona45(21, "Presto Due", "invitato", dataTra(3)), persona45(22, "In Corso", "contattato", null),
     Object.assign(persona45(30, "Cliente Quarantacinque", "followup", null), { esito:"cliente" })]);
-  DB.numeri = DB.numeri.filter(x => !(x.partner_id === "R" && x.mese === oggiG.slice(0, 7)))
-    .concat([{ visto_da:"R", partner_id:"R", mese:oggiG.slice(0, 7), vpp:120, vpg:900, percentuale:3, linee:[], dati_al:giorniFa(8) }]);
+  const mesePrima45 = new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Rome" }).format(new Date(new Date().setDate(0))).slice(0, 7);
+  const nomeMesePrima45 = ["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"][Number(mesePrima45.slice(5)) - 1];
+  DB.numeri = DB.numeri.filter(x => !(x.partner_id === "R" && (x.mese === oggiG.slice(0, 7) || x.mese === mesePrima45)))
+    .concat([{ visto_da:"R", partner_id:"R", mese:oggiG.slice(0, 7), vpp:120, vpg:900, percentuale:3, linee:[], dati_al:giorniFa(8) },
+      /* del mese appena chiuso solo una mappa di metà mese: la mappa di chiusura manca */
+      { visto_da:"R", partner_id:"R", mese:mesePrima45, vpp:50, vpg:500, percentuale:3, linee:[], dati_al:mesePrima45 + "-15T10:00:00.000Z" }]);
   ({ ctx, page } = await apri({}, "#chiave=" + "a".repeat(32)));
   await page.getByText("Ciao Stefano e Alessia").waitFor();
   const dfo = page.locator(".da-fare-oggi");
@@ -2716,9 +2721,22 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   check(await dfo.locator(".anche li", { hasText:"Follow-up · in ritardo" }).count() === 2, "«Anche da sentire»: con l'etichetta");
   check(await dfo.locator("button.riga-apri", { hasText:"Altri 3 in corso nella Lista" }).isVisible(), "riga «Altri 3 in corso nella Lista»");
   const ordineBlocchi = await page.evaluate(() => [...document.querySelectorAll("#app .card")].map(c => c.classList.contains("da-fare-oggi") ? "fare"
-    : c.classList.contains("miei-numeri") ? "numeri" : c.classList.contains("diario") ? "diario" : c.classList.contains("promemoria-import") ? "import" : "").filter(Boolean).join(","));
+    : c.classList.contains("miei-numeri") ? "numeri" : c.classList.contains("diario") ? "diario" : c.classList.contains("promemoria-chiusura") ? "import" : "").filter(Boolean).join(","));
   check(ordineBlocchi === "fare,numeri,import,diario", "Il mio giorno (28 novembre 2026): Da fare oggi in cima con i binari, poi cruscotto, promemoria, Diario (" + ordineBlocchi + ")");
-  check((await page.locator(".promemoria-import").innerText()).includes("8 giorni fa"), "promemoria: l'ultimo report ha 8 giorni");
+  const prom45 = (await page.locator(".promemoria-chiusura span").first().innerText()).replace(/\s+/g, " ").trim();
+  check(prom45 === `! Manca la mappa di chiusura di ${nomeMesePrima45}: importala quando puoi`,
+    "admin: in ambra «! Manca la mappa di chiusura di …: importala quando puoi», senza date (" + prom45 + ")");
+  check(await page.locator(".promemoria-chiusura .segno").evaluate(e => getComputedStyle(e).color) === await page.evaluate(() => { const x = document.createElement("i");
+    x.style.color = "var(--giallo)"; document.body.appendChild(x); const c = getComputedStyle(x).color; x.remove(); return c; }), "il «!» del promemoria è ambra");
+  check(!/\b\d{1,2} (gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\b|giorni fa|entro/.test(prom45), "promemoria senza data né scadenza");
+  /* anteprima a 360 px, in chiaro e in scuro */
+  await page.setViewportSize({ width:360, height:844 }); await page.waitForTimeout(150);
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "promemoria a 360 px: niente scorrimento di lato");
+  const rit45 = { light:[], dark:[] }, card45 = page.locator(".promemoria-chiusura").first(); await card45.scrollIntoViewIfNeeded();
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(80);
+    rit45[tema].push({ titolo:"Solo admin · Il mio giorno", png:await card45.screenshot() }); }
+  await page.emulateMedia({ colorScheme:"light" }); await page.setViewportSize({ width:390, height:844 });
+  await tavola(S + "/e2e/133-promemoria-chiusura-light.png", rit45.light); await tavola(S + "/e2e/133-promemoria-chiusura-dark.png", rit45.dark, true);
   check(!(await page.locator(".tappa-aperta").count()) && !(await page.locator("ul.oggi").count()), "tappa e diario chiusi di base");
   await page.click("button[data-act=apri-tappa]");
   check(await page.locator(".tappa-aperta .req li").count() > 0, "toccando la tappa si vedono i requisiti");
@@ -2743,14 +2761,14 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   check((await page.locator(".sheet h2").innerText()).trim() === "Ordini", "dopo un cliente aperto, «+ Ordine» apre il foglio Ordini");
   await page.click(".sheet [data-act=chiudi]");
   await ctx.close();
-  // senza Seguimi: i due riquadri di prima; report di 3 giorni fa: niente promemoria
+  // senza Seguimi: i due riquadri di prima; con la mappa di chiusura del mese appena chiuso (scaricata dal 1°): niente promemoria
   DB.seguimi.find(x => x.partner_id === "R").attivo = false;
-  DB.numeri.find(x => x.partner_id === "R" && x.mese === oggiG.slice(0, 7)).dati_al = giorniFa(3);
+  DB.numeri.find(x => x.partner_id === "R" && x.mese === mesePrima45).dati_al = oggiG.slice(0, 7) + "-01T06:00:00.000Z";
   ({ ctx, page } = await apri({}, "#chiave=" + "a".repeat(32)));
   await page.getByText("Ciao Stefano e Alessia").waitFor();
   check(!(await page.locator(".da-fare-oggi").count()) && await page.locator(".card.oggi-lista").isVisible(),
     "senza Seguimi: niente «Da fare oggi», resta la lista di oggi");
-  check(!(await page.locator(".promemoria-import").count()), "report di 3 giorni fa: niente promemoria");
+  check(!(await page.locator(".promemoria-chiusura").count()), "con la mappa di chiusura il promemoria sparisce");
   await ctx.close();
   DB.persone = DB.persone.filter(x => !String(x.id).startsWith("p45"));
 }
@@ -5504,7 +5522,7 @@ for(const tema of ["light", "dark"]){
     check(await page.locator(".card.percorso-partenza").isVisible(), chi + ": il riquadro del percorso di partenza");
     check(await page.locator(".card .eyebrow", { hasText:"La prossima cosa" }).count() === 1, chi + ": «La prossima cosa»");
     check(await page.locator(".card.serie").isVisible(), chi + ": la serie");
-    check(!(await page.locator(".promemoria-import").count()), chi + ": niente promemoria dell'import");
+    check(!(await page.locator(".promemoria-chiusura, .promemoria-import").count()), chi + ": niente promemoria dell'import");
     await apriMese(page);
     check(await page.locator(".mio-mese .blocco-numeri").isVisible() && !(await page.locator("button[data-act=storico]").count()), chi + ": «Il mio mese» senza Storico");
   };
@@ -9150,7 +9168,7 @@ async function tavola(path, ritagli, scuro){
   /* le card di Io, dall'alto in basso (solo quelle di primo livello), col nome della sezione */
   const ordine = pg => pg.evaluate(() => {
     const k = ["domanda-condividi", "domanda-notifiche", "da-fare-oggi", "oggi-strategia", "strategia", "festa", "primi-passi", "per-iniziare", "percorso-partenza",
-      "miei-numeri", "oggi-lista", "da-seguire", "serie", "mio-mese", "promemoria-import", "diario"];
+      "miei-numeri", "oggi-lista", "da-seguire", "serie", "mio-mese", "promemoria-chiusura", "diario"];
     return [...document.querySelectorAll("#app .card")].filter(c => !c.parentElement.closest(".card"))
       .map(c => k.find(x => c.classList.contains(x)) || "?" + c.className.replace(/\s+/g, ".")); });
   const unaVolta = o => o.every((x, i) => o.indexOf(x) === i);
