@@ -3949,8 +3949,8 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.getByText("Ciao Stefano e Alessia").waitFor();
   if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
   await page.click("button[data-act=vista-gruppo]");
-  check((await page.locator(".albero.struttura").first().locator("li", { hasText:"Sara Nuova" }).locator(".pill.nuovo").innerText()).trim() === "Nuovo · ordine ✓",
-    "063: struttura: il primo ordine dalla mappa (anche sotto i 50) → «Nuovo · ordine ✓»");
+  check((await page.locator(".albero.struttura").first().locator("li", { hasText:"Sara Nuova" }).locator(".pill.nuovo").innerText()).trim() === "Nuovo · sotto i 50",
+    "063: struttura: il primo ordine dalla mappa sotto i 50 → «Nuovo · sotto i 50», senza ✓ (4 dicembre 2026)");
   await page.locator(".card.nuovi-partenza button[data-act=apri-scheda][data-id=sp8n]").click();
   await page.locator(".card.partenza-scheda").waitFor();
   check((await page.locator(".percorso-scheda li", { hasText:"Il primo ordine" }).innerText()).includes("fatto · 30 VP, sotto i 50 VP della promozione")
@@ -10246,6 +10246,107 @@ const controllaModello = async (pg, chi, vp) => {
   DB.numeri = (DB.numeri || []).filter(x => !String(x.partner_id).startsWith("a1290000"));
   DB.persone = (DB.persone || []).filter(x => !String(x.proprietario).startsWith("a1290000"));
   DB.obiettivi = (DB.obiettivi || []).filter(x => !String(x.partner_id).startsWith("a1290000"));
+  delete DB.primi;
+}
+
+// 130. La tappa «Primo ordine» della pagina Obiettivo (4 dicembre 2026, scelte di Stefano), con la regola unica: resta aperta
+//      finché non c'è un primo ordine nella mappa; un primo ordine qualsiasi la chiude (anche di pochi VP, anche dopo i 30
+//      giorni) e il percorso va avanti; ✓ verde e festa «Tappa raggiunta» solo con la promozione. Chi entra nell'app già
+//      iscritto da più di 30 giorni non ha questa tappa. Nel Gruppo «Nuovo · sotto i 50» senza ✓. Il telefono è al 4 dicembre.
+{
+  const id = n => "a1300000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const ora = "2026-12-04T08:00:00.000Z", orologio = new Date("2026-12-04T10:00:00+01:00");
+  DB.traguardiAperti = true;
+  const partner = (n, nome, isc, ingresso) => DB.partners.push({ id:id(n), nome, sponsor_id:"R", invitato_da:"R", stato:"attivo", chiave:("9d" + (n - 10)).repeat(16).slice(0, 32),
+    codice_invito:"TO" + n + "XX", codice_amway:"79300" + String(n).padStart(2, "0"), data_iscrizione:isc, privacy_accettata_il:ingresso + "T10:00:00.000Z",
+    confermato_il:ora, partenza_confermata_il:ora, creato_il:ingresso + "T10:00:00.000Z", ultimo_aggiornamento:ora });
+  partner(11, "Ada Promo", "2026-11-20", "2026-11-20");
+  partner(12, "Bea Sotto", "2026-11-20", "2026-11-20");
+  partner(13, "Cleo Scaduta", "2026-11-03", "2026-11-04");
+  partner(14, "Vera Veterana", "2020-03-01", "2026-12-01");
+  const tr = () => page.locator(".festa.traguardo");
+  const testoFesta = async () => (await tr().innerText()).replace(/\s+/g, " ").trim();
+  const chiudi = async () => { await tr().locator("button[data-act=traguardo-chiudi]").click(); await tr().waitFor({ state:"detached" }); };
+  const entra = async (n, nome) => {
+    ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio }, "#chiave=" + ("9d" + (n - 10)).repeat(16).slice(0, 32)));
+    await page.getByText("Ciao " + nome).waitFor(); await page.waitForTimeout(400);
+    while(await tr().count()) await chiudi();
+    if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  };
+  const stato = () => page.evaluate(() => { const p = GROWUP_TEST.percorso();
+    return { attuale:p.attuale && p.attuale.chiave, raggiunta:p.raggiunta && p.raggiunta.chiave, indice:p.indice,
+      req:p.attuale ? GROWUP_TEST.requisiti(p.attuale).map(r => r.txt + (r.val ? " " + r.val : "")) : [], tappe:GROWUP_TEST.tappePercorso().map(t => t.chiave) }; });
+  const mappaDi = async (n, vp, ore) => { await mappaIn(page, id(n), vp, vp, { mese:"2026-12", dati_al:`2026-12-04T0${ore || 8}:00:00.000Z` });
+    await page.waitForTimeout(600); const t = await tr().count() ? await testoFesta() : ""; if(t) await chiudi(); return t; };
+  const obiettivo = async () => { await page.click("button[data-act=vista-obiettivo]"); await page.locator("ol.percorso").waitFor(); };
+  const riga = nome => page.locator("ol.percorso > li", { hasText:nome }).first();
+  // A. promozione: la tappa si chiude con ✓ e la festa
+  await entra(11, "Ada");
+  let x = await stato();
+  check(x.attuale === "primo_ordine" && x.req.join("|") === "Almeno 50 VP personali entro il 20 dicembre 0 / 50", "130: nei 30 giorni la tappa aperta, 0 / 50 VP entro il 20 dicembre (" + JSON.stringify(x) + ")");
+  let festa = await mappaDi(11, 62);
+  x = await stato();
+  check(x.attuale === "primi_clienti" && /Tappa raggiunta · 1 di 10 Primo ordine/i.test(festa), "130: promozione: la tappa si chiude con la festa «Tappa raggiunta» (" + festa + ")");
+  await obiettivo();
+  check((await riga("Primo ordine").locator(".mark").innerText()).trim() === "✓" && !(await riga("Primo ordine").evaluate(e => e.classList.contains("neutra"))),
+    "130: promozione: ✓ verde nel percorso");
+  await sync(page); await ctx.close();
+  // B. 15 VP, sotto i 50: la tappa si chiude senza ✓ e senza festa; con 60 dopo niente cambia
+  await entra(12, "Bea");
+  festa = await mappaDi(12, 15);
+  x = await stato();
+  check(x.attuale === "primi_clienti" && x.raggiunta === "primo_ordine" && !festa, "130: sotto i 50: il percorso va avanti, senza festa (" + festa + ")");
+  festa = await mappaDi(12, 60, 9);
+  check(!festa && (await stato()).attuale === "primi_clienti", "130: 15 poi 60 VP: nessuna festa «Tappa raggiunta»");
+  await obiettivo();
+  const mark = riga("Primo ordine").locator(".mark");
+  check((await mark.innerText()).trim() === "1" && await riga("Primo ordine").evaluate(e => e.classList.contains("fatta") && e.classList.contains("neutra"))
+    && await mark.evaluate(e => getComputedStyle(e).backgroundColor) !== await page.evaluate(() => { const x = document.createElement("i"); x.style.background = "var(--verde)";
+      document.body.appendChild(x); const c = getComputedStyle(x).backgroundColor; x.remove(); return c; }),
+    "130: sotto i 50: nel percorso la riga chiusa senza ✓ verde");
+  check(!/✓ Primo ordine/.test(await page.locator("#app").innerText()), "130: sotto i 50: nessuna «✓ Primo ordine»");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "130: a 360 px niente scorrimento di lato");
+  const ritagli = { light:[], dark:[] }, lista = page.locator("ol.percorso").first();
+  await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(80);
+  const b = await lista.boundingBox(), b3 = await lista.locator(":scope > li").nth(2).boundingBox();
+  const clip = { x:0, y:Math.max(0, b.y - 12), width:360, height:b3.y + b3.height - b.y + 24 };
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(80);
+    ritagli[tema].push({ titolo:"Sotto i 50: tappa chiusa senza ✓", png:await page.screenshot({ clip, fullPage:true }) }); }
+  await page.emulateMedia({ colorScheme:"light" });
+  await sync(page); await ctx.close();
+  // C. non fatto nei 30 giorni: la tappa resta aperta, senza giorni; il primo ordine dopo i 30 giorni la chiude senza festa
+  await entra(13, "Cleo");
+  x = await stato();
+  check(x.attuale === "primo_ordine" && x.req.join("|") === "Primo ordine non fatto nei 30 giorni" && !(await page.getByText("per non pagare i 40 €").count()),
+    "130: giorno 31 senza ordine: la tappa resta aperta, «Primo ordine non fatto nei 30 giorni», niente giorni (" + JSON.stringify(x) + ")");
+  festa = await mappaDi(13, 40);
+  x = await stato();
+  check(x.attuale === "primi_clienti" && !festa, "130: il primo ordine dopo i 30 giorni chiude la tappa, senza festa (" + festa + ")");
+  await sync(page); await ctx.close();
+  // D. chi entra già iscritto da più di 30 giorni: la tappa non c'è
+  await entra(14, "Vera");
+  x = await stato();
+  check(!x.tappe.includes("primo_ordine") && x.attuale === "primi_clienti" && x.indice === 0, "130: iscritto da anni: niente tappa «Primo ordine» (" + JSON.stringify(x) + ")");
+  check(/Tappa 1 di 9/.test(await page.locator("#app").innerText()), "130: iscritto da anni: in Io «Tappa 1 di 9»");
+  await obiettivo();
+  check(!(await page.locator("ol.percorso > li", { hasText:"Primo ordine" }).count()) && (await page.locator("ol.percorso > li").first().innerText()).includes("Primi clienti"),
+    "130: iscritto da anni: il percorso parte da «Primi clienti»");
+  await ctx.close();
+  // E. nel Gruppo: «Nuovo · ordine ✓» con la promozione, «Nuovo · sotto i 50» sotto i 50
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio }, "#chiave=" + "a".repeat(32)));
+  await page.getByText("Ciao Stefano e Alessia").waitFor(); await page.waitForTimeout(300);
+  while(await tr().count()) await chiudi();
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  await page.click("button[data-act=vista-gruppo]");
+  const pill = async nome => (await page.locator(".albero.struttura").first().locator("li", { hasText:nome }).first().locator(".pill.nuovo").innerText()).trim();
+  check(await pill("Ada Promo") === "Nuovo · ordine ✓" && await pill("Bea Sotto") === "Nuovo · sotto i 50", "130: Gruppo: «Nuovo · ordine ✓» e «Nuovo · sotto i 50» (" + await pill("Bea Sotto") + ")");
+  check(!errori.length, "130: nessun errore nella pagina");
+  await ctx.close();
+  await tavola(S + "/e2e/130-tappa-ordine-light.png", ritagli.light); await tavola(S + "/e2e/130-tappa-ordine-dark.png", ritagli.dark, true);
+  DB.traguardiAperti = false;
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1300000"));
+  DB.numeri = (DB.numeri || []).filter(x => !String(x.partner_id).startsWith("a1300000"));
+  DB.obiettivi = (DB.obiettivi || []).filter(x => !String(x.partner_id).startsWith("a1300000"));
   delete DB.primi;
 }
 

@@ -3,6 +3,23 @@
 Ultimo aggiornamento: 4 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+## La tappa «Primo ordine» della pagina Obiettivo e il Gruppo (4 dicembre 2026, scelte di Stefano, app v153, database non toccato)
+
+- **La tappa** segue la regola unica (`tappaFatta`, `senzaTappaOrdine`, `tappePercorso`):
+  - resta aperta finché non c'è un primo ordine nella mappa. Nei 30 giorni «Almeno 50 VP personali entro il …» con «Mancano N
+    giorni per non pagare i 40 € di iscrizione»; dopo il 30° giorno «Primo ordine non fatto nei 30 giorni», senza giorni;
+  - un primo ordine qualsiasi (anche di pochi VP, anche dopo i 30 giorni) la chiude e il percorso va avanti a «Primi clienti»;
+  - **✓ verde e festa «Tappa raggiunta» solo con la promozione**; sotto i 50 o dopo i 30 giorni la riga è chiusa ma senza ✓
+    (cerchio grigio con il numero), niente festa e niente pillola «✓ Primo ordine»;
+  - **chi entra nell'app già iscritto da più di 30 giorni** (iscrizione → primo ingresso) non ha la tappa: non compare, il
+    percorso parte da «Primi clienti» e si conta «Tappa 1 di 9».
+  Prima: la tappa era fatta con 50 VP nei 30 giorni o con 50 VP in un mese qualsiasi.
+- **Gruppo**: «Nuovo · ordine ✓» solo con la promozione, «Nuovo · sotto i 50» sotto i 50; dal primo ordine salvato, anche se
+  è nella mappa del mese prima (prima guardava solo il mese in corso).
+- `CLAUDE.md`: il principio di Stefano, l'app il più semplice possibile.
+Test: interfaccia sezione 130 (promozione con ✓ e festa; 15 poi 60 VP senza festa e senza ✓; giorno 31 senza ordine e poi
+l'ordine; iscritto da anni senza tappa; Gruppo; anteprime `design/anteprime/130-tappa-ordine-light/dark.png`).
+
 ## La fase 3 «Ordine» del percorso (4 dicembre 2026, punto 6 di Stefano, app v152, database: l'avviso è nella 073)
 
 - Il percorso del nuovo usa la regola unica (`esitoPrimoOrdine`, in `primoOrdinePercorso`):
@@ -65,7 +82,7 @@ Test: interfaccia sezione 127 (ordine a fine novembre e dicembre a 0: riquadri a
 attesa come prima; giorno 30 sì e giorno 31 no; non fatto niente; 360 px su una riga; anteprime
 `design/anteprime/127-primo-ordine-light/dark.png`).
 
-## Il primo ordine: la regola unica (4 dicembre 2026, punto 2 di Stefano, app v149, migrazione 073 da applicare)
+## Il primo ordine: la regola unica (4 dicembre 2026, punto 2 di Stefano, app v149, migrazione 073 applicata)
 
 - **Il difetto** (diagnosi del 4 dicembre): ogni parte dell'app calcolava il primo ordine a modo suo. La scheda guardava solo la
   mappa del mese in corso (un ordine a fine novembre, nella mappa di novembre scaricata il 1° dicembre, a dicembre risultava
@@ -81,8 +98,9 @@ attesa come prima; giorno 30 sì e giorno 31 no; non fatto niente; 360 px su una
   scritta solo dai trigger delle mappe (`numeri_mese`) e della data di iscrizione; letta da sé, da chi vede la persona e da chi
   l'ha invitata. `primo_ordine_esito` dà l'esito. L'**avviso allo sponsor** della fase 3: con la promozione quello di prima
   («… è il momento di un complimento.»), altrimenti «… ha fatto il primo ordine.». `partenze()` dà i VP salvati. Chi ha già delle
-  mappe si riempie con quello che c'è oggi. Per toglierla: `073_primo_ordine_togli.sql`. **Da applicare al database vero dopo
-  l'unione della PR, con l'ok di Stefano.**
+  mappe si riempie con quello che c'è oggi. Per toglierla: `073_primo_ordine_togli.sql`. **Applicata al database vero il 4
+  dicembre 2026** (PR #272–#275 unite da Claude su richiesta di Stefano): 90 primi ordini salvati da quello che c'era;
+  advisor di sicurezza di Supabase senza avvisi nuovi.
 - **App**: una funzione sola, `esitoPrimoOrdine(pid)` (con `regolaPrimoOrdine`, `giornoPrimoOrdine`, `dataIscrizioneDi`), dai
   primi ordini letti all'apertura e dopo ogni import (`st.primiOrdini`). In questa consegna non cambia ancora nessuna schermata:
   scheda, «Da seguire oggi», percorso e festa passano a lei nelle prossime consegne (punti 4, 5 e 6). La versione di prova fa
