@@ -10467,6 +10467,111 @@ const controllaModello = async (pg, chi, vp) => {
   DB.numeri = (DB.numeri || []).filter(x => !String(x.partner_id).startsWith("a1320000"));
 }
 
+// 134. Punto 5 di Stefano (4 dicembre 2026), tutti i casi insieme, il 10 dicembre 2026:
+//      - la mappa di novembre importata il 10 dicembre è accettata e va su novembre;
+//      - la stessa mappa importata di nuovo non cambia niente e non ripete nessun avviso;
+//      - mese chiuso senza mappa di chiusura: il promemoria lo vede solo l'admin; con la mappa di chiusura sparisce;
+//      - un partner non admin non vede mai il promemoria, con o senza mappa di chiusura.
+{
+  const id = n => "a1340000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const orologio = new Date("2026-12-10T10:00:00+01:00"), ora = "2026-09-01T08:00:00.000Z";
+  const testoProm = "! Manca la mappa di chiusura di novembre: importala quando puoi";
+  const ritagli = { light:[], dark:[] };
+  const foto = async (loc, titolo) => { await loc.scrollIntoViewIfNeeded();
+    for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(100); ritagli[tema].push({ titolo, png:await loc.screenshot() }); }
+    await page.emulateMedia({ colorScheme:"light" }); };
+  const fotoPagina = async titolo => { await page.evaluate(() => window.scrollTo(0, 0));
+    for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(100);
+      ritagli[tema].push({ titolo, png:await page.screenshot({ clip:{ x:0, y:0, width:360, height:560 } }) }); }
+    await page.emulateMedia({ colorScheme:"light" }); };
+  const prom = () => page.locator(".promemoria-chiusura");
+  const conFile = async (nome, testo) => { await page.click("button[data-act=vista-gruppo]"); await page.evaluate(([n, t, ms]) => {
+    const f = new File([t], n, { type:"text/csv", lastModified:ms }), dt = new DataTransfer(); dt.items.add(f);
+    const i = document.querySelector(".sheet #file-report") || document.querySelector("input.file-amway"); i.files = dt.files; i.dispatchEvent(new Event("change", { bubbles:true })); },
+    [nome, testo, new Date("2026-12-10T09:00:00+01:00").getTime()]);
+    await page.locator(".sheet h2", { hasNotText:"Importo la mappa" }).first().waitFor(); await page.waitForTimeout(400); };
+  const salvaRighe = DB.numeri; const salvaPartners = DB.partners;
+  // un admin (solo per questo test, con un gruppo tutto suo): di novembre c'è solo una mappa di metà mese
+  const AD = id(2);
+  DB.partners = DB.partners.concat([{ id:AD, nome:"Zeno Admin", sponsor_id:"R", invitato_da:"R", stato:"attivo", is_admin:true, chiave:"9d".repeat(16), codice_invito:"MC13ZZ",
+    codice_amway:"7913402", data_iscrizione:"2015-01-01", privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora,
+    creato_il:ora, ultimo_aggiornamento:"2026-12-09T08:00:00.000Z", primo_import_il:ora, mappa_mese:"2026-12-01" }]);
+  mappa(AD, 30, 300, { mese:"2026-12", dati_al:"2026-12-09T08:00:00.000Z", importato_da:AD });
+  mappa(AD, 50, 500, { mese:"2026-11", dati_al:"2026-11-20T08:00:00.000Z", importato_da:AD });
+  // un partner non admin, in attività da anni (vede tutta l'app), senza la mappa di chiusura di novembre
+  DB.partners = DB.partners.concat([{ id:id(1), nome:"Walter Senza", sponsor_id:"R", invitato_da:"R", stato:"attivo", chiave:"9f".repeat(16), codice_invito:"MC13WW",
+    codice_amway:"7913401", data_iscrizione:"2015-01-01", privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora,
+    creato_il:ora, ultimo_aggiornamento:"2026-12-09T08:00:00.000Z", primo_import_il:ora, mappa_mese:"2026-12-01" }]);
+  mappa(id(1), 30, 80, { mese:"2026-12", dati_al:"2026-12-09T08:00:00.000Z" });
+  mappa(id(1), 25, 70, { mese:"2026-11", dati_al:"2026-11-20T08:00:00.000Z" });
+
+  // 1. l'admin, il 10 dicembre: novembre è chiuso e la sua mappa di chiusura manca → il promemoria, in ambra, senza date
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio }, "#chiave=" + "9d".repeat(16)));
+  await page.getByText("Ciao Zeno").waitFor(); await page.waitForTimeout(300);
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  const t1 = (await prom().locator("span").first().innerText()).replace(/\s+/g, " ").trim();
+  check(t1 === testoProm, "134: admin, novembre senza mappa di chiusura: «" + testoProm + "» (" + t1 + ")");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "134: a 360 px niente scorrimento di lato");
+  await foto(prom().first(), "10 dicembre · solo admin: manca la mappa di chiusura");
+  // 2. la mappa di novembre scaricata il 10 dicembre: accettata, va su novembre, il promemoria sparisce
+  const file = creaCsv("202611", [persona(1, "1111111", "7913402", "ADMIN, ZENO", "60,00")]);
+  await conFile("novembre.csv", file);
+  const h2primo = (await page.locator(".sheet h2").first().innerText()).trim();
+  const nov = await page.evaluate(ad => (window.__DBOUT || window.__DB).numeri.filter(x => x.partner_id === ad && x.mese === "2026-11"), AD);
+  check(nov.length === 1 && Number(nov[0].vpp) === 60 && nov[0].dati_al.startsWith("2026-12-10"),
+    "134: la mappa di novembre importata il 10 dicembre è accettata e va su novembre (" + h2primo + " · " + JSON.stringify(nov) + ")");
+  check(!(await page.evaluate(ad => (window.__DBOUT || window.__DB).numeri.some(x => x.partner_id === ad && x.mese === "2026-12" && Number(x.vpp) === 60), AD)),
+    "134: dicembre non cambia");
+  while(await page.locator(".sheet").count()){ await page.click(".sheet [data-act=chiudi]"); await page.waitForTimeout(250); }
+  await page.locator(".toast").first().waitFor({ state:"detached" }).catch(() => {});
+  await page.click("button[data-act=vista-io]"); await page.waitForTimeout(250);
+  check(!(await prom().count()), "134: con la mappa di chiusura di novembre il promemoria sparisce");
+  await fotoPagina("10 dicembre · admin, mappa di chiusura importata: niente promemoria");
+  // 3. la stessa mappa di nuovo: nessuna chiamata al database, nessun dato cambiato, nessun avviso ripetuto
+  const stato = () => page.evaluate(() => { const d = window.__DBOUT || window.__DB;
+    return JSON.stringify({ numeri:d.numeri, partners:d.partners, eventi:d.eventi || null, locale:Object.keys(localStorage).sort().map(k => k + "=" + localStorage.getItem(k)) }); });
+  const prima = await stato();
+  await page.evaluate(() => { (window.__DBOUT || window.__DB).ultimoImport = "nessuno"; });
+  await conFile("novembre.csv", file);
+  const h2 = (await page.locator(".sheet h2").first().innerText()).trim();
+  check(h2 === "Mappa di novembre già presente: nessuna novità", "134: di nuovo: «Mappa di novembre già presente: nessuna novità» (" + h2 + ")");
+  check(await page.locator(".sheet").count() === 1 && !(await page.locator(".sheet .avviso, .sheet .errore, .toast, .festa, .festa-l").count()),
+    "134: un solo foglio, nessun avviso, nessun toast, nessuna festa");
+  check(!/al suo posto|complimenti|nuov[oi] nel gruppo/i.test(await page.locator("body").innerText()), "134: nessun «al suo posto», complimento o nuovo ingresso");
+  check(await page.evaluate(() => (window.__DBOUT || window.__DB).ultimoImport) === "nessuno" && await stato() === prima,
+    "134: nessuna chiamata al database e nessun dato cambiato (numeri, persone, avvisi, memoria del telefono)");
+  await foto(page.locator(".sheet .sheet-box").first(), "10 dicembre · la stessa mappa di nuovo");
+  await page.click(".sheet [data-act=chiudi]");
+  await page.click("button[data-act=vista-io]"); await page.waitForTimeout(250);
+  check(!(await prom().count()), "134: dopo il secondo import il promemoria resta sparito");
+  check(!errori.length, "134: admin, nessun errore nella pagina");
+  await ctx.close();
+
+  // 4. un partner non admin: senza mappa di chiusura di novembre, in nessuna pagina, nessun promemoria
+  for(const conChiusura of [false, true]){
+    if(conChiusura) DB.numeri.find(x => x.partner_id === id(1) && x.mese === "2026-11").dati_al = "2026-12-02T08:00:00.000Z";
+    ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio }, "#chiave=" + "9f".repeat(16)));
+    await page.getByText("Ciao Walter").waitFor(); await page.waitForTimeout(300);
+    if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+    const quando = conChiusura ? "con la mappa di chiusura" : "senza la mappa di chiusura";
+    check(await page.evaluate(() => !GROWUP_TEST.versioneSemplice()), "134: il partner vede tutta l'app (non è nella versione semplificata)");
+    check(await page.evaluate(() => GROWUP_TEST.vPromemoriaChiusura()) === "", `134: non admin, ${quando}: nessun promemoria`);
+    const testi = [];
+    for(const vista of ["io", "gruppo", "obiettivo", "profilo"]){
+      await page.click(`button[data-act=vista-${vista}]`); await page.waitForTimeout(250);
+      testi.push(await page.locator("#app").innerText());
+    }
+    check(!(await page.locator(".promemoria-chiusura, .promemoria-import").count()) && !/mappa di chiusura|L'ultimo report è del|importala quando puoi/i.test(testi.join("\n")),
+      `134: non admin, ${quando}: nessun promemoria dell'import in nessuna pagina`);
+    if(!conChiusura){ await page.click("button[data-act=vista-io]"); await page.waitForTimeout(250);
+      await fotoPagina("10 dicembre · partner non admin, senza mappa di chiusura: nessun promemoria"); }
+    check(!errori.length, `134: non admin ${quando}, nessun errore nella pagina`);
+    await ctx.close();
+  }
+  await tavola(S + "/e2e/134-punto5-light.png", ritagli.light); await tavola(S + "/e2e/134-punto5-dark.png", ritagli.dark, true);
+  DB.numeri = salvaRighe; DB.partners = salvaPartners;
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }
