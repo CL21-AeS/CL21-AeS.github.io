@@ -10,6 +10,10 @@
 - Sicurezza: RLS su ogni tabella, nel codice solo la chiave publishable, ogni regola nuova in `supabase/tests_rls.sql`.
 - Il repository è pubblico: mai dati reali (nomi, codici Amway, numeri, codici d'invito) in file, test, commit o PR.
   Controlli di sicurezza in `SICUREZZA.md`.
+- **Il principio di Stefano (4 dicembre 2026): l'app deve essere il più semplice possibile.** Solo le cose essenziali, chiare,
+  in cui non ci si perde usandola. Niente riassunti, verifiche, elenchi o riquadri in più che confondono: prima di aggiungere
+  qualcosa chiediti se serve davvero e se si può togliere qualcos'altro; se un'idea aggiunge una schermata o un riquadro, non
+  proporla a meno che Stefano non la chieda.
 - L'app non dà suggerimenti nelle schermate di tutti i giorni: mostra dati, percorso e mancanze. Eccezioni, che si
   aprono solo a richiesta: il riquadro «Come arrivarci» (pagina Obiettivo e scheda partner), chiuso finché non lo si
   apre, e la **Verifica** (ex Guida: pulsante «Verifica» in cima a Io, separata da «Il mio giorno»), con la tabella
