@@ -82,7 +82,7 @@ Test: interfaccia sezione 127 (ordine a fine novembre e dicembre a 0: riquadri a
 attesa come prima; giorno 30 sì e giorno 31 no; non fatto niente; 360 px su una riga; anteprime
 `design/anteprime/127-primo-ordine-light/dark.png`).
 
-## Il primo ordine: la regola unica (4 dicembre 2026, punto 2 di Stefano, app v149, migrazione 073 da applicare)
+## Il primo ordine: la regola unica (4 dicembre 2026, punto 2 di Stefano, app v149, migrazione 073 applicata)
 
 - **Il difetto** (diagnosi del 4 dicembre): ogni parte dell'app calcolava il primo ordine a modo suo. La scheda guardava solo la
   mappa del mese in corso (un ordine a fine novembre, nella mappa di novembre scaricata il 1° dicembre, a dicembre risultava
@@ -98,8 +98,9 @@ attesa come prima; giorno 30 sì e giorno 31 no; non fatto niente; 360 px su una
   scritta solo dai trigger delle mappe (`numeri_mese`) e della data di iscrizione; letta da sé, da chi vede la persona e da chi
   l'ha invitata. `primo_ordine_esito` dà l'esito. L'**avviso allo sponsor** della fase 3: con la promozione quello di prima
   («… è il momento di un complimento.»), altrimenti «… ha fatto il primo ordine.». `partenze()` dà i VP salvati. Chi ha già delle
-  mappe si riempie con quello che c'è oggi. Per toglierla: `073_primo_ordine_togli.sql`. **Da applicare al database vero dopo
-  l'unione della PR, con l'ok di Stefano.**
+  mappe si riempie con quello che c'è oggi. Per toglierla: `073_primo_ordine_togli.sql`. **Applicata al database vero il 4
+  dicembre 2026** (PR #272–#275 unite da Claude su richiesta di Stefano): 90 primi ordini salvati da quello che c'era;
+  advisor di sicurezza di Supabase senza avvisi nuovi.
 - **App**: una funzione sola, `esitoPrimoOrdine(pid)` (con `regolaPrimoOrdine`, `giornoPrimoOrdine`, `dataIscrizioneDi`), dai
   primi ordini letti all'apertura e dopo ogni import (`st.primiOrdini`). In questa consegna non cambia ancora nessuna schermata:
   scheda, «Da seguire oggi», percorso e festa passano a lei nelle prossime consegne (punti 4, 5 e 6). La versione di prova fa
