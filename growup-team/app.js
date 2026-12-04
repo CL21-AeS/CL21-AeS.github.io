@@ -1667,7 +1667,7 @@ function vHome(){
   ${vSerie()}
   ${linkDaSalvare() || percorsoAttivo() ? "" : vPrimiPassi()}
   ${vMioMese()}
-  ${vPromemoriaImport()}
+  ${vPromemoriaChiusura()}
   ${vOggi()}`}
   `;
 }
@@ -2748,20 +2748,19 @@ function vSerie(){
   </div>`;
 }
 
-/* Il promemoria dell'import (solo per chi ha un gruppo e ha già importato): l'ultimo report ha più di 7 giorni */
-const GIORNI_PROMEMORIA_IMPORT = 7;
-function vPromemoriaImport(){
-  if(versioneSemplice()) return "";
-  const io = st.profilo.id, righe = [...(st.mioReport || new Map()).values()];
-  if(!figli(io).length || !righe.some(r => r.importato_da === io)) return "";
-  const ultimo = righe.map(r => String(r.dati_al || "")).sort().pop();
-  const giorno = ultimo ? ultimo.slice(0, 10) : "";
-  const giorni = giorno ? giorniTra(giorno, oggi()) : 99;
-  if(giorni <= GIORNI_PROMEMORIA_IMPORT) return "";
-  return `<div class="card tight promemoria-import"><div class="spread">
-    <span>${giorno ? `L'ultimo report è del <b>${dataIt(giorno)}</b>: ${plur(giorni, "giorno", "giorni")} fa.` : "Questo mese non hai ancora importato il report."}</span>
-    ${btnAmway("Importa da Amway", "small primary")}</div></div>`;
+/* Il promemoria dell'import (punto 4 di Stefano, 4 dicembre 2026): uno solo, e solo per l'admin. Se per il mese appena
+   chiuso manca la mappa di chiusura (mappaChiusura: la mia mappa di quel mese scaricata dal 1° del mese dopo), in ambra
+   «! Manca la mappa di chiusura di novembre: importala quando puoi». Nessuna data né scadenza; sparisce appena la mappa
+   c'è (il suo import vale per tutto il gruppo). Gli altri partner non vedono nessun promemoria di import. */
+function vPromemoriaChiusura(){
+  if(!st.profilo.is_admin) return "";
+  const m = mesePrecedente();
+  if(mappaChiusura(m)) return "";
+  return `<div class="card tight promemoria-chiusura" role="status"><div class="spread">
+    <span><b class="segno" aria-hidden="true">!</b> Manca la mappa di chiusura di ${MESI[Number(m.slice(5, 7)) - 1]}: importala quando puoi</span>
+    ${btnAmway("Importa da Amway", "small")}</div></div>`;
 }
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { vPromemoriaChiusura });
 
 /* I report mappe da importare per contare i mesi: chi ha dichiarato Argento o Oro dal mese della prima qualifica
    Argento (al massimo gli ultimi 12 mesi), chi ha dichiarato Platino o più da settembre (Performance Year).

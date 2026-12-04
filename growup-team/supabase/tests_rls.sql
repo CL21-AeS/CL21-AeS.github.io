@@ -1209,6 +1209,9 @@ begin
       execute 'reset role';
       perform growup_test.ok(c74 like '%le azioni del Seguimi sono pronte%' and c74 not like '%si chiude%' and c74 not like '%chiusura%',
                              '075: il 3 del mese «Growup · oggi» con il Seguimi e senza la chiusura del mese (' || coalesce(c74, 'niente') || ')');
+      perform growup_test.ok(c74 not like '%report mappe%'
+                             and (select prosrc from pg_proc where oid = 'public.notifiche_da_inviare(timestamptz)'::regprocedure) !~ 'report mappe',
+                             '077: nella notifica del mattino nessun promemoria di import');
       delete from public.notifiche_previste where partner_id = b and giorno = g74 and giorno <> oggi39;
     end;
     -- 063: «mancano X VP» negli ultimi giorni del mese, dalla mappa del mese (con la sua data), mai dai numeri del telefono

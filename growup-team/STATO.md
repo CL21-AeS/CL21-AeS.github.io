@@ -3,6 +3,22 @@
 Ultimo aggiornamento: 4 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+## Il promemoria dell'import solo per l'admin (4 dicembre 2026, punto 4 di Stefano, app v157, migrazione 077 da applicare)
+
+- **Solo l'admin**, in «Il mio giorno» (dove c'era il promemoria dell'import), se per il mese appena chiuso manca la mappa di
+  chiusura (`mappaChiusura`: una mappa di quel mese scaricata dal 1° del mese dopo): in ambra «! Manca la mappa di chiusura di
+  novembre: importala quando puoi», con «Importa da Amway» (`vPromemoriaChiusura`). Nessuna data né scadenza. Sparisce appena
+  la mappa c'è: il suo import vale per tutto il gruppo.
+- **Gli altri partner non vedono nessun promemoria di import**: tolta la card «L'ultimo report è del …: N giorni fa» (prima per
+  chi aveva un gruppo e aveva già importato, dopo 7 giorni) e, dalla notifica «Growup · oggi», la frase «il report mappe ha N
+  giorni» (077, per tutti). Il passo «Importa la tua mappa» del percorso di partenza resta: non è un promemoria.
+- Resta la regola della Verifica com'è oggi (punto 7 della diagnosi): niente cambiato.
+- Per togliere la 077: `077_niente_promemoria_import_togli.sql`. **Da applicare al database vero dopo l'unione della PR (dopo la
+  075 e la 076), con l'ok di Stefano.**
+Test: database (nella notifica del mattino nessun promemoria di import); interfaccia sezione 45 aggiornata (admin senza mappa di
+chiusura: il promemoria in ambra, con il «!» ambra, senza date; con la mappa di chiusura sparisce; 360 px) e sezione 84 (chi inizia:
+nessun promemoria); anteprime `design/anteprime/134-promemoria-chiusura-light/dark.png`.
+
 ## La mappa di un mese chiuso già presente non cambia niente (4 dicembre 2026, punto 3 di Stefano, app v156, migrazione 076 da applicare)
 
 - **La mappa di chiusura** di un mese: i numeri di quel mese di chi importa vengono da un file **scaricato** dal 1° del mese dopo
