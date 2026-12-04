@@ -3134,20 +3134,36 @@ function vNuoviInPartenza(){
         ${z.attesa ? rigaAttesa() : ""}${z.manca ? `<span class="small">${esc(z.manca)}</span>` : ""}</li>`; }).join("")}</ul>
   </div>`;
 }
-/* nella scheda: il percorso del nuovo (con l'app) o il primo ordine dalla mappa (senza app) */
+/* nella scheda: il percorso del nuovo (con l'app) o il primo ordine dalla mappa (senza app).
+   Il primo ordine (4 dicembre 2026, punto 4 di Stefano) segue la regola unica (esitoPrimoOrdine): la card resta dal giorno
+   dell'iscrizione al giorno 30 compreso, poi sparisce. In attesa come prima (VP / 50, barra, i giorni che restano); fatto con
+   la promozione in verde «✓ Fatto · VP · mappa del …»; sotto i 50 neutra «Primo ordine · VP · mappa del … · sotto i 50 VP
+   della promozione». Fatto o sotto: niente giorni né barra (il conto lo tiene l'app). Non fatto: niente card. Ogni pezzo
+   su una riga sua, così a 360 px niente va a capo. I numeri della scheda restano quelli del mese in corso. */
 function vPartenzaScheda(p){
   if(p.stato === "gestito"){
-    const n = nuovoDa(p.id);
-    if(!n) return "";
-    const pct = pctOk(Math.round(n.vp / PRIMO_ORDINE_VP * 100)), sm = (rigaDi(st.riep, p.id) || {}).vp_personali == null;
+    const e = esitoPrimoOrdine(p.id);
+    if(!e.stato || !e.finestra || e.stato === "non_fatto") return "";
+    const invita = possoInvitare() ? `<button class="btn primary wide" data-act="invita" data-nome="${esc(p.nome)}">Invitalo in Growup</button>` : "";
+    const nota = `<p class="small" style="margin:0">Non usa Growup: il suo percorso si vede quando entra con il suo invito.</p>`;
+    if(e.stato === "promozione" || e.stato === "sotto"){
+      const o = e.ordine, promo = e.stato === "promozione";
+      return `<div class="card partenza-scheda ordine-${promo ? "fatto" : "sotto"}">
+        <span class="eyebrow">Il primo ordine</span>
+        <div class="esito-ordine"><b class="${promo ? "ok" : ""}">${promo ? "✓ Fatto" : "Primo ordine"} · ${num(o.vp)} VP</b>
+          <span class="small">mappa ${esc(delGiorno(o.dati_al))}</span>${promo ? "" : `<span class="small">sotto i ${num(e.min)} VP della promozione</span>`}</div>
+        ${nota}${invita}
+      </div>`;
+    }
+    const r = rigaDi(st.riep, p.id) || {}, sm = r.vp_personali == null, vp = sm ? 0 : Number(r.vp_personali) || 0;
+    const pct = pctOk(Math.round(vp / e.min * 100));
     return `<div class="card partenza-scheda">
       <span class="eyebrow">Il primo ordine</span>
-      <div class="spread" style="align-items:baseline"><b class="num grande">${sm ? "—" : num(n.vp)}<small> / ${PRIMO_ORDINE_VP} VP</small></b>
-        <b class="${n.ordine ? "ok" : "pesca-t"}">${n.ordine ? "fatto ✓" : `restano ${n.restano} giorni`}</b></div>
+      <div class="spread" style="align-items:baseline"><b class="num grande">${sm ? "—" : num(vp)}<small> / ${num(e.min)} VP</small></b>
+        <b class="pesca-t">${e.restano === 0 ? "oggi è l'ultimo giorno" : e.restano === 1 ? "resta 1 giorno" : `restano ${e.restano} giorni`}</b></div>
       <div class="bar" role="progressbar" aria-label="VP del primo ordine" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
-      <p class="small" style="margin:0">${n.ordine && n.vp < PRIMO_ORDINE_VP ? `Sotto i ${PRIMO_ORDINE_VP} VP: iscrizione a pagamento. ` : ""}${sm
-        ? `${esc(testoMappa(meseDi(oggi()), null).replace(/^./, c => c.toUpperCase()))}. ` : "Dalla mappa importata. "}Non usa Growup: il suo percorso si vede quando entra con il suo invito.</p>
-      ${possoInvitare() ? `<button class="btn primary wide" data-act="invita" data-nome="${esc(p.nome)}">Invitalo in Growup</button>` : ""}
+      <p class="small" style="margin:0">${sm ? `${esc(testoMappa(meseDi(oggi()), null).replace(/^./, c => c.toUpperCase()))}. ` : "Dalla mappa importata. "}Non usa Growup: il suo percorso si vede quando entra con il suo invito.</p>
+      ${invita}
     </div>`;
   }
   const x = st.partenzaScheda[p.id], z = x && partenzaDi(x);
