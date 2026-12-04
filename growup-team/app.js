@@ -3252,13 +3252,16 @@ function etichettaDi(p){
    o non aggiorna da più di «giorni_presa_in_carico» giorni, 14): risalendo gli sponsor, il primo upline attivo sono io.
    Solo dati già caricati all'apertura (struttura, mappe del mese e del mese prima, partenze, ordini in attesa): mai i nomi
    della Lista o dei Clienti, mai il testo del perché (solo se c'è). Nessun limite di persone, nell'ordine dei criteri:
-   1 nuovo in partenza invitato da me che si è fermato (obiettivo o incontro da 3 giorni, primo ordine a meno di 7 giorni
-     dalla fine dei 30, senza ordine né nella mappa né confermato in attesa della mappa);
+   1 nuovo in partenza invitato da me che si è fermato (obiettivo o incontro da 3 giorni); il primo ordine (4 dicembre 2026,
+     punto 5 di Stefano, regola unica esitoPrimoOrdine, per tutte le persone che seguo): non ancora fatto a 7 giorni o meno
+     dalla fine dei 30 (senza ordine confermato in attesa della mappa), sotto i 50 VP (per 7 giorni, mai un complimento), non
+     fatto nei 30 giorni (per 7 giorni dalla scadenza);
    2 «Non aggiorna» (la regola dell'etichetta rossa del Gruppo, soglia dalle impostazioni);
    3 negli ultimi 10 giorni del mese, meno del 10% dei VP di gruppo che servono per la percentuale successiva (con la mappa
      del mese; dal 21% in su niente);
-   4 un complimento: partenza completata, primo ordine nella mappa, percentuale più alta del mese prima (senza la mappa del
-     mese prima: di quella dichiarata all'ingresso), negli ultimi 7 giorni.
+   4 un complimento: partenza completata, primo ordine nella mappa con la promozione (almeno 50 VP entro i 30 giorni, anche
+     se la mappa è del mese prima), percentuale più alta del mese prima (senza la mappa del mese prima: di quella dichiarata
+     all'ingresso), negli ultimi 7 giorni.
    Una riga per persona, con il motivo più importante; un complimento della stessa persona resta accanto («anche»).
    Su questo telefono (try/catch, mai nel database) si ricordano «Fatto» (la persona non torna per 7 giorni, salvo un motivo
    che allora non c'era) e il giorno in cui l'app ha visto un complimento la prima volta (la mappa non dice quando). ---- */
@@ -3318,12 +3321,33 @@ function daSeguireOggi(giorno){
   for(const x of partenze){
     const isc = String(x.data_iscrizione || "").slice(0, 10), ing = String(x.ingresso || "").slice(0, 10);
     if(!isc || !ing || x.partenza_completata_il || giorniTra(isc, ing) > GIORNI_NUOVO) continue;
-    const g = giorniTra(ing, giorno), restano = GIORNI_NUOVO - giorniTra(isc, giorno);
-    const ordine = Number(x.vp_dal_ingresso) > 0 || !!(st.ordiniAttesa && st.ordiniAttesa.has(x.id));
+    const g = giorniTra(ing, giorno);
     if(!x.ha_perche && g >= DA_SEGUIRE.giorniFermo) motivo(x.id, 1, "obiettivo", `Obiettivo non ancora scritto · ${nellApp(g)}`);
     if(!x.incontro_sponsor && g >= DA_SEGUIRE.giorniFermo) motivo(x.id, 1, "incontro", `Incontro con lo sponsor non ancora fissato · ${nellApp(g)}`);
-    if(!ordine && restano >= 0 && restano < DA_SEGUIRE.giorniOrdine) motivo(x.id, 1, "ordine", restano === 0
-      ? "Primo ordine non ancora fatto · oggi è l'ultimo dei 30 giorni" : `Primo ordine non ancora fatto · ${restano === 1 ? "resta 1 giorno" : `restano ${restano} giorni`} dei 30`);
+  }
+  /* 1. il primo ordine, con la regola unica, per tutte le persone che seguo (anche chi non usa l'app) */
+  const visto = (id, k) => { const c = id + "|" + k; if(!mem.visti[c]){ mem.visti[c] = giorno; cambiata = true; } return mem.visti[c]; };
+  const recente = d => { const g = giorniTra(String(d).slice(0, 10), giorno); return g >= 0 && g < DA_SEGUIRE.giorniComplimento; };
+  /* i 7 giorni del complimento (e di «sotto i 50») partono solo con una mappa scaricata da poco: chi ha fatto il primo
+     ordine mesi fa non compare la prima volta che si apre l'app */
+  const ordineNuovo = (id, k, o) => { const c = id + "|" + k, scaricata = o.dati_al ? fmtGiorno.format(new Date(o.dati_al)) : o.giorno;
+    return (mem.visti[c] || recente(scaricata)) && recente(visto(id, k)); };
+  const ordini = new Map();   // il primo ordine con la promozione: il complimento, più sotto
+  for(const x of persone.values()){
+    const e = esitoPrimoOrdine(x.id, giorno), o = e.ordine;
+    if(e.stato === "attesa"){
+      const dp = partenze.find(y => y.id === x.id), confermato = !!(st.ordiniAttesa && st.ordiniAttesa.has(x.id));
+      if(!confermato && !(dp && dp.partenza_completata_il) && e.restano >= 0 && e.restano <= DA_SEGUIRE.giorniOrdine)
+        motivo(x.id, 1, "ordine", `Primo ordine non ancora fatto · ${e.restano === 0 ? "oggi è l'ultimo giorno" : e.restano === 1 ? "resta 1 giorno" : `restano ${e.restano} giorni`}`);
+    }
+    else if(e.stato === "non_fatto"){
+      if(e.giorno - e.giorni <= DA_SEGUIRE.giorniOrdine) motivo(x.id, 1, "ordine-non-fatto", "Primo ordine non fatto nei 30 giorni");
+    }
+    else if(e.stato === "sotto"){
+      if(ordineNuovo(x.id, "primo-ordine-sotto", o))
+        motivo(x.id, 1, "ordine-sotto", `Primo ordine sotto i ${num(e.min)} VP · ${num(o.vp)} VP · mappa ${delGiorno(o.dati_al)}`);
+    }
+    else if(e.stato === "promozione") ordini.set(x.id, e);
   }
   /* 2. «Non aggiorna»: chi usa l'app, fermo da più dei giorni dell'etichetta rossa */
   const soglia = soglieEtichette().giorni_da_chiamare;
@@ -3349,22 +3373,15 @@ function daSeguireOggi(giorno){
     }
   }
   /* 4. i complimenti: il giorno in cui l'app li vede la prima volta (la mappa non dice da quando), per 7 giorni */
-  const visto = (id, k) => { const c = id + "|" + k; if(!mem.visti[c]){ mem.visti[c] = giorno; cambiata = true; } return mem.visti[c]; };
-  const recente = d => { const g = giorniTra(String(d).slice(0, 10), giorno); return g >= 0 && g < DA_SEGUIRE.giorniComplimento; };
   for(const x of partenze) if(x.partenza_completata_il){
     const d = fmtGiorno.format(new Date(x.partenza_completata_il));
     if(recente(d)) motivo(x.id, 4, "partenza", `Ha completato la partenza · ${dataIt(d)}`);
   }
+  /* il primo ordine con la promozione: anche se la mappa è del mese prima (o di prima ancora) */
+  for(const [id, e] of ordini) if(ordineNuovo(id, "primo-ordine", e.ordine))
+    motivo(id, 4, "primo-ordine", `Primo ordine nella mappa · ${num(e.ordine.vp)} VP · mappa ${delGiorno(e.ordine.dati_al)}`);
   if(caricato) for(const x of persone.values()){
-    const ora = rigaDi(st.riep, x.id), prima = rigaDi(st.riepPrec, x.id), vp = r => conMappa(r) ? Number(r.vp_personali) || 0 : 0;
-    const dp = partenze.find(y => y.id === x.id);
-    const isc = meseDi((dp && dp.data_iscrizione) || (st.ingressi && st.ingressi.get(x.id)) || "");
-    /* il primo ordine: iscritto nel mese in corso o in quello prima, i primi VP in una di queste due mappe */
-    if(/^\d{4}-\d{2}$/.test(isc) && isc >= mPrec && isc <= mese){
-      const mOrdine = isc === mPrec && vp(prima) > 0 ? mPrec : vp(ora) > 0 ? mese : null;
-      if(mOrdine && recente(visto(x.id, "primo-ordine")))
-        motivo(x.id, 4, "primo-ordine", `Primo ordine nella mappa · ${num(vp(mOrdine === mese ? ora : prima))} VP · ${testoMappaDi(x.id, mOrdine)}`);
-    }
+    const ora = rigaDi(st.riep, x.id), prima = rigaDi(st.riepPrec, x.id);
     /* la percentuale più alta del mese prima (senza la sua mappa: di quella dichiarata all'ingresso) */
     if(conMappa(ora) && pctDi(ora) > 0){
       const p = st.struttura.find(y => y.id === x.id), cur = pctDi(ora);
@@ -3403,11 +3420,12 @@ function testoAiutoDaSeguire(){
   return `Le persone che segui e che oggi hanno un motivo. Segui la tua prima linea e chi hai invitato tu; più in profondità,
     chi ha sopra uno sponsor che non usa l'app o non aggiorna da più di ${giorniPresaInCarico()} giorni.<br>
     I motivi, in quest'ordine:<br>
-    • un nuovo che hai invitato si è fermato: obiettivo non scritto o incontro con lo sponsor non fissato da 3 giorni,
-      oppure primo ordine non fatto a meno di 7 giorni dalla fine dei 30;<br>
+    • un nuovo che hai invitato si è fermato: obiettivo non scritto o incontro con lo sponsor non fissato da 3 giorni;<br>
+    • il primo ordine: non ancora fatto a 7 giorni o meno dalla fine dei 30, sotto i 50 VP della promozione, oppure non fatto
+      nei 30 giorni;<br>
     • non aggiorna da più di ${soglieEtichette().giorni_da_chiamare} giorni;<br>
     • negli ultimi 10 giorni del mese, la mappa dice che gli manca meno del 10% dei VP di gruppo per la percentuale successiva;<br>
-    • un complimento: primo ordine nella mappa, percentuale più alta del mese prima, partenza completata.<br>
+    • un complimento: primo ordine nella mappa con almeno 50 VP, percentuale più alta del mese prima, partenza completata.<br>
     Vedi solo numeri e date che vedi già, mai i nomi della sua Lista o dei suoi Clienti. «Fatto» toglie la persona per
     7 giorni, solo su questo telefono, salvo una novità.`;
 }

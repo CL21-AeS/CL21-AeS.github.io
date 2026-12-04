@@ -6066,7 +6066,7 @@ for(const tema of ["light", "dark"]){
   app(4, "Carla Conferma", U, Object.assign(nuovo(25, 24), { incontro_sponsor:giorno(-20) })); perche(4);  // ordine in attesa: niente
   DB.ordiniMiei = (DB.ordiniMiei || []).concat([{ id:"o90", proprietario:id(4), stato:"confermato", data:giorno(-2), persona_id:null }]);
   app(17, "Nino Nuovo", U, Object.assign(nuovo(15, 14), { incontro_sponsor:giorno(-10) })); perche(17);    // restano 15: niente
-  app(18, "Olga Oltre", U, Object.assign(nuovo(35, 28), { incontro_sponsor:giorno(-20) })); perche(18);    // oltre i 30: niente
+  app(18, "Olga Oltre", U, Object.assign(nuovo(45, 38), { incontro_sponsor:giorno(-20) })); perche(18);    // oltre i 30 da più di 7 giorni: niente
   app(5, "Dario Dormiente", U, { ultimo_aggiornamento:quando(-10) });                             // 2, ma attivo (10 ≤ 14)
   app(6, "Elio Esterno", id(5), { ultimo_aggiornamento:quando(-30) });                            // sotto uno sponsor attivo: no
   app(7, "Franco Fermo", U, { ultimo_aggiornamento:quando(-20) });                                // 2, non attivo
@@ -6099,10 +6099,10 @@ for(const tema of ["light", "dark"]){
   // criterio 1
   check(riga(l, "Anna Avvio").k === "obiettivo" && riga(l, "Anna Avvio").motivo === "Obiettivo non ancora scritto · nell'app da 4 giorni"
     && riga(l, "Anna Avvio").chiavi.includes("incontro") && riga(l, "Anna Avvio").tipo === "aiuto", "criterio 1: obiettivo non scritto da 3 giorni (e incontro non fissato)");
-  check(riga(l, "Bruno Binario").k === "ordine" && riga(l, "Bruno Binario").motivo === "Primo ordine non ancora fatto · restano 5 giorni dei 30",
-    "criterio 1: meno di 7 giorni alla fine dei 30, senza ordine");
+  check(riga(l, "Bruno Binario").k === "ordine" && riga(l, "Bruno Binario").motivo === "Primo ordine non ancora fatto · restano 5 giorni",
+    "criterio 1: 7 giorni o meno alla fine dei 30, senza ordine");
   check(!riga(l, "Carla Conferma"), "criterio 1: ordine confermato in attesa della mappa: niente");
-  check(!riga(l, "Nino Nuovo") && !riga(l, "Olga Oltre"), "criterio 1: ancora 15 giorni, oppure oltre i 30 giorni: niente");
+  check(!riga(l, "Nino Nuovo") && !riga(l, "Olga Oltre"), "criterio 1: ancora 15 giorni, oppure oltre i 30 giorni da più di 7 giorni: niente");
   check(riga(l, "Quinto Attesa").scheda === false && riga(l, "Anna Avvio").scheda === true, "criterio 1: chi è in attesa della mappa non ha la scheda");
   // criterio 2 e profondità
   check(riga(l, "Dario Dormiente").motivo === "Non aggiorna da 10 giorni" && riga(l, "Franco Fermo").motivo === "Non aggiorna da 20 giorni",
@@ -10042,6 +10042,86 @@ const controllaModello = async (pg, chi, vp) => {
   check(!errori.length, "127: nessun errore nella pagina");
   DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1270000"));
   DB.numeri = DB.numeri.filter(x => !String(x.partner_id).startsWith("a1270000"));
+  delete DB.primi;
+}
+
+// 128. Il primo ordine in Io → «Da seguire oggi» (4 dicembre 2026, punto 5 di Stefano), con la regola unica, per le stesse
+//      persone di prima (prima linea, chi ho invitato, più in profondità solo sotto uno sponsor non attivo), anche senza app:
+//      preavviso ambra a 7 giorni o meno dalla fine dei 30 («Primo ordine non ancora fatto · restano N giorni»); promozione:
+//      complimento verde per 7 giorni, anche con la mappa del mese prima; sotto i 50: ambra per 7 giorni, mai un complimento;
+//      non fatto: ambra per 7 giorni dalla scadenza. Il telefono è al 4 dicembre 2026.
+{
+  const id = n => "a1280000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const ora = "2026-12-04T08:00:00.000Z", chiave = "c8".repeat(16);
+  const gestito = (n, nome, isc, sponsor) => ({ id:id(n), nome, sponsor_id:sponsor || id(10), stato:"gestito", gestore_id:id(10), codice_amway:"79280" + String(n).padStart(2, "0"),
+    partenza_confermata_il:ora, creato_il:"2026-10-01T10:00:00.000Z", data_iscrizione:isc });
+  DB.partners.push({ id:id(10), nome:"Tina Segue", sponsor_id:"R", stato:"attivo", codice_invito:"TG10XX", codice_amway:"7928010", chiave,
+    privacy_accettata_il:"2025-01-01T10:00:00.000Z", confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-01T10:00:00.000Z",
+    ultimo_aggiornamento:ora, data_iscrizione:"2024-01-10" });
+  DB.partners.push({ id:id(20), nome:"Sandro Attivo", sponsor_id:id(10), stato:"attivo", codice_invito:"TG20XX", codice_amway:"7928020", chiave:"d8".repeat(16),
+    privacy_accettata_il:"2025-01-01T10:00:00.000Z", confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-01T10:00:00.000Z",
+    ultimo_aggiornamento:ora, data_iscrizione:"2024-02-10" });
+  DB.partners.push(gestito(11, "Ema Promo", "2026-11-27"), gestito(12, "Anna Sotto", "2026-11-19"), gestito(13, "Gina Ventitré", "2026-11-11"),
+    gestito(14, "Lino Ventidue", "2026-11-12"), gestito(15, "Olga Scaduta", "2026-11-03"), gestito(16, "Pino Trentasette", "2026-10-28"),
+    gestito(17, "Remo Trentotto", "2026-10-27"), gestito(18, "Pio Quaranta", "2026-10-24"), gestito(19, "Ugo Sotto Attivo", "2026-11-11", id(20)),
+    gestito(21, "Vito Vecchio", "2026-06-01"));
+  const riga = (n, mese, vpp, dati_al) => ({ visto_da:"R", partner_id:id(n), mese, vpp, vpg:vpp, percentuale:null, linee:[], nascoste:false, dati_al });
+  DB.numeri = (DB.numeri || []).filter(x => !String(x.partner_id).startsWith("a1280000")).concat([
+    riga(11, "2026-11", 51.15, "2026-12-01T08:06:52.000Z"), riga(11, "2026-12", 0, "2026-12-04T07:22:06.000Z"),
+    riga(12, "2026-11", 0, "2026-12-01T08:06:52.000Z"), riga(12, "2026-12", 15.17, "2026-12-04T07:22:06.000Z"),
+    riga(18, "2026-12", 30, "2026-12-03T08:00:00.000Z"), riga(21, "2026-06", 60, "2026-06-20T08:00:00.000Z")]);
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio:new Date("2026-12-04T10:00:00+01:00") }, "#chiave=" + chiave));
+  await page.locator(".testata h1").waitFor(); await page.waitForTimeout(300);
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  const calcola = g => page.evaluate(g => GROWUP_TEST.daSeguireOggi(g), g || null);
+  const di = (l, nome) => l.find(r => r.nome === nome);
+  let l = await calcola();
+  const ema = di(l, "Ema Promo"), anna = di(l, "Anna Sotto");
+  check(ema && ema.tipo === "complimento" && ema.motivo === "Primo ordine nella mappa · 51,15 VP · mappa del 1° dicembre",
+    "128: ordine a fine novembre, dicembre a 0: il complimento c'è (" + JSON.stringify(ema) + ")");
+  check(anna && anna.tipo === "aiuto" && anna.motivo === "Primo ordine sotto i 50 VP · 15,17 VP · mappa del 4 dicembre" && !anna.anche,
+    "128: sotto i 50: «! Da sentire», mai un complimento (" + JSON.stringify(anna) + ")");
+  check(di(l, "Gina Ventitré") && di(l, "Gina Ventitré").motivo === "Primo ordine non ancora fatto · restano 7 giorni" && di(l, "Gina Ventitré").tipo === "aiuto",
+    "128: il preavviso al giorno 23 (restano 7 giorni) sì");
+  check(!di(l, "Lino Ventidue"), "128: il preavviso al giorno 22 (restano 8 giorni) no");
+  check(di(l, "Olga Scaduta") && di(l, "Olga Scaduta").motivo === "Primo ordine non fatto nei 30 giorni" && di(l, "Olga Scaduta").tipo === "aiuto",
+    "128: nessun ordine al giorno 31: «Primo ordine non fatto nei 30 giorni»");
+  check(di(l, "Pino Trentasette") && !di(l, "Remo Trentotto"), "128: «non fatto» per 7 giorni dalla scadenza (giorno 37 sì, giorno 38 no)");
+  check(!di(l, "Pio Quaranta"), "128: il primo ordine al giorno 40: nessun complimento (e oltre i 7 giorni dalla scadenza)");
+  check(!di(l, "Ugo Sotto Attivo"), "128: le stesse persone di prima: sotto uno sponsor attivo non compare");
+  check(!di(l, "Vito Vecchio"), "128: il primo ordine di giugno (promozione): nessun complimento a dicembre, anche se è la prima volta che lo vedo");
+  // per 7 giorni: il complimento e «sotto i 50» ci sono il 10 dicembre e non più l'11
+  const d10 = await calcola("2026-12-10"), d11 = await calcola("2026-12-11");
+  check(di(d10, "Ema Promo") && di(d10, "Anna Sotto") && !di(d11, "Ema Promo") && !di(d11, "Anna Sotto"), "128: complimento e «sotto i 50» per 7 giorni");
+  // mappa successiva sopra i 50: Anna resta «sotto», nessun complimento
+  await mappaIn(page, id(12), 60, 60, { mese:"2026-12", dati_al:"2026-12-04T09:30:00.000Z" });
+  l = await calcola();
+  check(di(l, "Anna Sotto").tipo === "aiuto" && /^Primo ordine sotto i 50 VP · 15,17 VP/.test(di(l, "Anna Sotto").motivo), "128: con 60 VP nella mappa dopo resta «sotto i 50», niente complimento");
+  // in Io: la riga, con il segno e la parola, su una riga a 360 px
+  const box = page.locator(".card.da-seguire, .ds-blocco").first();   // a partenza completata i motivi stanno nel binario Persone
+  await page.click("button[data-act=vista-io]"); await box.waitFor();
+  const li = nome => page.locator(".da-seguire-l > li", { hasText:nome });
+  check((await li("Ema Promo").locator(".ds-tag").innerText()).trim() === "✓ Complimento" && (await li("Anna Sotto").locator(".ds-tag").innerText()).trim() === "! Da sentire"
+    && (await li("Gina Ventitré").locator(".ds-tag").innerText()).trim() === "! Da sentire" && (await li("Olga Scaduta").locator(".ds-tag").innerText()).trim() === "! Da sentire",
+    "128: in Io: «✓ Complimento» per la promozione, «! Da sentire» per sotto i 50, preavviso e non fatto");
+  // come gli altri motivi di «Da seguire oggi», un motivo lungo va su due righe; il nome e la parola restano su una riga
+  const aCapo = await aCapoIn(box, ".ds-nome, .ds-tag");
+  check(!aCapo.length && await page.evaluate(() => document.documentElement.scrollWidth <= 360), "128: a 360 px niente scorrimento di lato, nome e parola su una riga (" + aCapo.join(" | ") + ")");
+  const ritagli = { light:[], dark:[] };
+  await page.evaluate(() => { window.scrollTo(0, 0); const x = document.createElement("style"); x.id = "foto128"; x.textContent = ".azioni{visibility:hidden}"; document.head.appendChild(x); });
+  await page.waitForTimeout(80);
+  const b = await box.boundingBox(), clip = { x:0, y:Math.max(0, b.y - 12), width:360, height:b.height + 24 };
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(80);
+    ritagli[tema].push({ titolo:"Da seguire oggi", png:await page.screenshot({ clip, fullPage:true }) }); }
+  await page.emulateMedia({ colorScheme:"light" }); await page.evaluate(() => document.getElementById("foto128").remove());
+  // «Fatto» come prima: la persona esce per 7 giorni
+  await li("Anna Sotto").locator("button[data-act=ds-fatto]").click(); await page.waitForTimeout(200);
+  check(!(await li("Anna Sotto").count()) && !di(await calcola(), "Anna Sotto"), "128: «Fatto» toglie la persona come prima");
+  await ctx.close();
+  await tavola(S + "/e2e/128-da-seguire-light.png", ritagli.light); await tavola(S + "/e2e/128-da-seguire-dark.png", ritagli.dark, true);
+  check(!errori.length, "128: nessun errore nella pagina");
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1280000"));
+  DB.numeri = DB.numeri.filter(x => !String(x.partner_id).startsWith("a1280000"));
   delete DB.primi;
 }
 

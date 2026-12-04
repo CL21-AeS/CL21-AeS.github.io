@@ -3,6 +3,29 @@
 Ultimo aggiornamento: 4 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+## Il primo ordine in Io → «Da seguire oggi» (4 dicembre 2026, punto 5 di Stefano, app v151, database non toccato)
+
+- Stesse persone di prima (prima linea, chi ho invitato, più in profondità solo sotto uno sponsor non attivo), ma il primo
+  ordine ora vale per **tutte**, anche per chi non usa l'app (prima il preavviso c'era solo per i nuovi invitati con l'app), con
+  la regola unica (`esitoPrimoOrdine`):
+  - **preavviso** (nessuna mappa con VP, 7 giorni o meno alla fine dei 30; prima 6): ambra «! Da sentire», «Primo ordine non
+    ancora fatto · restano 7 giorni» («resta 1 giorno», «oggi è l'ultimo giorno»; tolto «dei 30»). Con l'ordine confermato in
+    attesa della mappa, o la partenza completata, niente;
+  - **promozione**: verde «✓ Complimento» per 7 giorni da quando l'app lo vede, anche se la mappa è del mese prima: «Primo
+    ordine nella mappa · 51,15 VP · mappa del 1° dicembre» (prima solo per chi era iscritto nel mese in corso o in quello prima,
+    e con qualsiasi VP);
+  - **sotto i 50**: ambra «! Da sentire», mai un complimento, per 7 giorni: «Primo ordine sotto i 50 VP · 15,17 VP · mappa del
+    4 dicembre»;
+  - **non fatto**: ambra «! Da sentire», «Primo ordine non fatto nei 30 giorni», per 7 giorni dalla scadenza (giorni 31-37).
+  - complimento e «sotto i 50» partono solo se la mappa del primo ordine è stata scaricata negli ultimi 7 giorni: chi ha fatto il
+    primo ordine mesi fa non compare la prima volta che lo sponsor apre l'app (al suo posto resta l'eventuale complimento della
+    percentuale).
+  «Fatto» funziona come prima. Il «?» del riquadro dice i motivi nuovi. Come gli altri motivi, uno lungo va su due righe a 360 px.
+Test: interfaccia sezione 128 (complimento con dicembre a 0; sotto i 50 senza complimento, anche con 60 VP dopo; preavviso giorno
+23 sì e 22 no; non fatto giorno 31 e 37 sì, 38 no; ordine al giorno 40 senza complimento; sotto uno sponsor attivo no; primo ordine di giugno nessun complimento; 7 giorni;
+«Fatto»; 360 px; anteprime `design/anteprime/128-da-seguire-light/dark.png`); sezione 90 aggiornata (il preavviso senza «dei 30»;
+la persona «oltre i 30 giorni» ora è oltre da più di 7 giorni).
+
 ## La card «Il primo ordine» nella scheda (4 dicembre 2026, punti 3 e 4 di Stefano, app v150, database non toccato)
 
 - Nella scheda di chi **non usa l'app** la card segue la regola unica (`esitoPrimoOrdine`) e resta dal giorno dell'iscrizione
