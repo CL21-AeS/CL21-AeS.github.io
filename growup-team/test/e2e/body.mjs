@@ -3833,7 +3833,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   mappa("np7", 30);
   await entra();
   check((await page.locator(".percorso-partenza .fase-titolo").innerText()).trim() === "I due binari"
-    && (await page.locator(".percorso-partenza").innerText()).includes("✓ primo ordine · 30 VP, sotto i 50: iscrizione a pagamento"),
+    && (await page.locator(".percorso-partenza .ordine-fatto").innerText()).replace(/\s+/g, " ").trim() === "✓ primo ordine · 30 VP sotto i 50 VP della promozione",
     "fase 4: i due binari, con il primo ordine fatto dalla mappa (30 VP, sotto i 50: con la nota)");
   check(await page.locator(".binari .binario:not(.ok)").count() === 2, "fase 4: primo piano e primo cliente ancora da fare");
   await ctx.close();
@@ -3953,7 +3953,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
     "063: struttura: il primo ordine dalla mappa (anche sotto i 50) → «Nuovo · ordine ✓»");
   await page.locator(".card.nuovi-partenza button[data-act=apri-scheda][data-id=sp8n]").click();
   await page.locator(".card.partenza-scheda").waitFor();
-  check((await page.locator(".percorso-scheda li", { hasText:"Il primo ordine" }).innerText()).includes("fatto · 30 VP, sotto i 50: iscrizione a pagamento")
+  check((await page.locator(".percorso-scheda li", { hasText:"Il primo ordine" }).innerText()).includes("fatto · 30 VP, sotto i 50 VP della promozione")
     && await page.locator(".percorso-scheda li.fatto", { hasText:"Il primo ordine" }).count() === 1, "063: scheda del nuovo: il primo ordine fatto, con la nota");
   await ctx.close();
   DB.numeri = DB.numeri.filter(x => !["sp8n", "sp8g", "sp8c"].includes(x.partner_id));
@@ -10122,6 +10122,130 @@ const controllaModello = async (pg, chi, vp) => {
   check(!errori.length, "128: nessun errore nella pagina");
   DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1280000"));
   DB.numeri = DB.numeri.filter(x => !String(x.partner_id).startsWith("a1280000"));
+  delete DB.primi;
+}
+
+// 129. La fase 3 «Ordine» del percorso (4 dicembre 2026, punto 6 di Stefano), con la regola unica: la promozione e sotto i 50
+//      chiudono la fase 3 con la festa di sempre; non fatto nei 30 giorni: resta nella fase 3, niente conto alla rovescia,
+//      «Primo ordine non fatto nei 30 giorni», la prossima cosa è il primo ordine; la fase 3 si chiude con la festa alla prima
+//      mappa con VP anche dopo i 30 giorni (l'esito resta non fatto: niente complimento). Lo sponsor vede lo stesso stato.
+//      Il telefono è al 4 dicembre 2026.
+{
+  const id = n => "a1290000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const ora = "2026-12-04T08:00:00.000Z", orologio = new Date("2026-12-04T10:00:00+01:00");
+  DB.traguardiAperti = true;   // qui le feste si guardano e si chiudono a mano
+  const nuovo = (n, nome, isc, ingresso, incontro) => {
+    DB.partners.push({ id:id(n), nome, sponsor_id:"R", invitato_da:"R", stato:"attivo", chiave:("f" + (n - 10)).repeat(16), codice_invito:"PO" + n + "XX",
+      codice_amway:"79290" + String(n).padStart(2, "0"), data_iscrizione:isc, privacy_accettata_il:ingresso + "T10:00:00.000Z", confermato_il:ora,
+      partenza_confermata_il:ora, creato_il:ingresso + "T10:00:00.000Z", ultimo_aggiornamento:ora, conPercorso:true, incontro_sponsor:incontro || null });
+    DB.persone = (DB.persone || []).concat(Array.from({ length:30 }, (_, i) => ({ id:id(n) + "n" + i, proprietario:id(n), nome:"Nome " + n + " " + (i + 1),
+      fase:"lista", esito:null, creato_il:ora, fonte:"conoscenza" })));
+  };
+  nuovo(11, "Pia Promo", "2026-11-20", "2026-11-20", "2026-11-22");
+  nuovo(12, "Sara Sotto", "2026-11-20", "2026-11-20", "2026-11-22");
+  nuovo(13, "Nico Scaduto", "2026-11-03", "2026-11-04", "2026-11-06");
+  nuovo(14, "Dario Quaranta", "2026-10-25", "2026-10-26", "2026-10-28");
+  nuovo(15, "Ugo Niente", "2026-11-03", "2026-11-04", "2026-11-06");
+  const tr = () => page.locator(".festa.traguardo");
+  const testoFesta = async () => (await tr().innerText()).replace(/\s+/g, " ").trim().replace(/^Percorso di partenza · fase (\d) di 5/i, "Percorso di partenza · fase $1 di 5");
+  const chiudi = async () => { await tr().locator("button[data-act=traguardo-chiudi]").click(); await tr().waitFor({ state:"detached" }); };
+  const FESTA3 = "Percorso di partenza · fase 3 di 5 Fase 3 completata! Il tuo primo ordine è nella mappa. Ora i due binari: il primo piano e il primo cliente. Continua";
+  const entra = async (n, nome) => {
+    ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio }, "#chiave=" + ("f" + (n - 10)).repeat(16)));
+    await page.getByText("Ciao " + nome).waitFor(); await page.waitForTimeout(400);
+    // la festa della fase 2 (30 nomi e incontro): si chiude, la fase 3 è quella in corso
+    const f2 = await tr().count() ? await testoFesta() : ""; if(f2) await chiudi();
+    return f2;
+  };
+  const pc = () => page.locator(".card.percorso-partenza");
+  const titolo = async () => (await pc().locator(".fase-titolo").innerText()).trim();
+
+  const mappaDi = async (n, vp, ore) => { const r = await mappaIn(page, id(n), vp, vp, { mese:"2026-12", dati_al:`2026-12-04T0${ore || 8}:00:00.000Z` });
+    await tr().waitFor({ timeout:4000 }).catch(() => {}); return r; };
+  const ritagli = { light:[], dark:[] };
+  const foto = async titoloFoto => { await page.evaluate(() => window.scrollTo(0, 0));
+    const b = await pc().boundingBox(), clip = { x:0, y:Math.max(0, b.y - 12), width:360, height:Math.min(780, b.height + 24) };
+    for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(80);
+      ritagli[tema].push({ titolo:titoloFoto, png:await page.screenshot({ clip }) }); } await page.emulateMedia({ colorScheme:"light" }); };
+  const aCapo = () => aCapoIn(pc(), ".fase-titolo, .solo-mappa b, .ordine-fatto .small, .spread .small");
+
+  // A. promozione: la fase 3 si chiude con la festa di sempre
+  check((await entra(11, "Pia")).includes("Ora il primo ordine."), "129: Pia: prima la festa della fase 2, poi il primo ordine");
+  check(await titolo() === "Il primo ordine" && (await page.locator(".percorso-ordine").innerText()).includes("restano 16 giorni"), "129: Pia: fase 3 con i giorni che restano (giorno 14)");
+  await mappaDi(11, 62);
+  check(await tr().count() === 1 && await testoFesta() === FESTA3, "129: promozione: la fase 3 si chiude con la festa di sempre");
+  await chiudi();
+  check(await titolo() === "I due binari" && (await pc().innerText()).includes("✓ primo ordine · 62 VP") && !/sotto i 50|dopo i 30/.test(await pc().innerText()),
+    "129: promozione: «✓ primo ordine · 62 VP», senza note");
+  await sync(page); await ctx.close();
+  // B. 15 poi 60 VP: sotto i 50, la fase 3 si chiude con la festa; con 60 nella mappa dopo resta 15
+  await entra(12, "Sara");
+  await mappaDi(12, 15);
+  check(await tr().count() === 1 && await testoFesta() === FESTA3, "129: sotto i 50: la fase 3 si chiude con la festa di sempre");
+  await chiudi();
+  // con 60 VP la tappa «Primo ordine» della pagina Obiettivo (non toccata qui) ha il suo traguardo: la festa della fase 3 non torna
+  await mappaDi(12, 60, 9);
+  const dopo60 = await tr().count() ? await testoFesta() : ""; if(dopo60) await chiudi();
+  check(!dopo60.includes("Fase 3 completata") && await titolo() === "I due binari" && (await pc().locator(".ordine-fatto").innerText()).replace(/\s+/g, " ").trim() === "✓ primo ordine · 15 VP sotto i 50 VP della promozione",
+    "129: 15 poi 60 VP: resta «✓ primo ordine · 15 VP · sotto i 50 VP della promozione», niente seconda festa (" + dopo60 + ")");
+  check(!(await aCapo()).length && await page.evaluate(() => document.documentElement.scrollWidth <= 360), "129: sotto i 50 a 360 px su una riga (" + (await aCapo()).join(" | ") + ")");
+  await foto("Sotto i 50: fase 3 chiusa");
+  await sync(page); await ctx.close();
+  // C. nessun ordine al giorno 31: resta nella fase 3, niente conto alla rovescia, la prossima cosa è il primo ordine
+  await entra(13, "Nico");
+  const t13 = await pc().innerText();
+  check(await titolo() === "Il primo ordine" && t13.includes("Primo ordine non fatto nei 30 giorni") && !/restano|resta 1|oltre i 30|\/ 50/.test(t13)
+    && !(await page.locator(".percorso-ordine").count()), "129: giorno 31 senza ordine: fase 3, «Primo ordine non fatto nei 30 giorni», niente conto alla rovescia (" + t13.replace(/\s+/g, " ") + ")");
+  check((await page.locator(".oggi-lista .prossima-titolo").innerText()).trim() === "Il tuo primo ordine"
+    && (await page.locator(".oggi-lista .prossima-titolo + p").innerText()).trim() === "Non fatto nei 30 giorni · il percorso lo aspetta",
+    "129: giorno 31: la prossima cosa è il primo ordine, senza giorni");
+  check(!(await aCapo()).length && await page.evaluate(() => document.documentElement.scrollWidth <= 360), "129: non fatto a 360 px su una riga (" + (await aCapo()).join(" | ") + ")");
+  await foto("Non fatto nei 30 giorni");
+  // l'ordine arriva dopo i 30 giorni: la fase 3 si chiude con la festa, l'esito resta non fatto
+  await mappaDi(13, 40);
+  check(await tr().count() === 1 && await testoFesta() === FESTA3, "129: il primo ordine dopo i 30 giorni: la fase 3 si chiude con la festa");
+  await chiudi();
+  check(await titolo() === "I due binari" && (await pc().locator(".ordine-fatto").innerText()).replace(/\s+/g, " ").trim() === "✓ primo ordine · 40 VP dopo i 30 giorni", "129: dopo i 30 giorni: «✓ primo ordine · 40 VP, dopo i 30 giorni»");
+  check((await page.evaluate(id => GROWUP_TEST.esitoPrimoOrdine(id).stato, id(13))) === "non_fatto", "129: l'esito resta «non fatto»");
+  await sync(page); await ctx.close();
+  // D. il primo ordine al giorno 40: la fase 3 si chiude con la festa
+  await entra(14, "Dario");
+  check(await titolo() === "Il primo ordine" && (await pc().innerText()).includes("Primo ordine non fatto nei 30 giorni"), "129: giorno 40 senza ordine: ancora fase 3");
+  await mappaDi(14, 40);
+  check(await tr().count() === 1 && await testoFesta() === FESTA3, "129: ordine al giorno 40: la fase 3 si chiude con la festa");
+  await chiudi();
+  check((await pc().locator(".ordine-fatto").innerText()).replace(/\s+/g, " ").trim() === "✓ primo ordine · 40 VP dopo i 30 giorni", "129: giorno 40: «dopo i 30 giorni»");
+  await foto("Ordine al giorno 40");
+  check(!errori.length, "129: nessun errore nella pagina del nuovo");
+  await sync(page); await ctx.close();
+  // lo sponsor vede lo stesso stato; il complimento solo per la promozione
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio }, "#chiave=" + "a".repeat(32)));
+  await page.getByText("Ciao Stefano e Alessia").waitFor(); await page.waitForTimeout(300);
+  while(await tr().count()) await chiudi();
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  const l = await page.evaluate(() => GROWUP_TEST.daSeguireOggi(null)), di = nome => l.find(r => r.nome === nome);
+  check(di("Pia Promo") && di("Pia Promo").tipo === "complimento" && di("Pia Promo").motivo === "Primo ordine nella mappa · 62 VP · mappa del 4 dicembre",
+    "129: sponsor: il complimento per la promozione (" + JSON.stringify(di("Pia Promo")) + ")");
+  check(["Sara Sotto", "Nico Scaduto", "Dario Quaranta", "Ugo Niente"].every(n => !di(n) || di(n).tipo !== "complimento"),
+    "129: sponsor: sotto i 50, dopo i 30 giorni e non fatto: nessun complimento");
+  await page.click("button[data-act=vista-gruppo]");
+  const ordineDi = async n => { await page.click("button[data-act=vista-gruppo]");
+    await page.locator(`.card.nuovi-partenza button[data-act=apri-scheda][data-id="${id(n)}"]`).click();
+    await page.locator(".card.partenza-scheda").waitFor();
+    const li = page.locator(".percorso-scheda li", { hasText:"Il primo ordine" });
+    return { t:(await li.innerText()).replace(/\s+/g, " ").trim(), fatto:await li.evaluate(e => e.classList.contains("fatto")) }; };
+  let o = await ordineDi(11); check(o.fatto && o.t.endsWith("fatto · 62 VP"), "129: sponsor: Pia «fatto · 62 VP» (" + o.t + ")");
+  o = await ordineDi(12); check(o.fatto && o.t.endsWith("fatto · 15 VP, sotto i 50 VP della promozione"), "129: sponsor: Sara «fatto · 15 VP, sotto i 50 VP della promozione» (" + o.t + ")");
+  o = await ordineDi(13); check(o.fatto && o.t.endsWith("fatto · 40 VP, dopo i 30 giorni"), "129: sponsor: Nico «fatto · 40 VP, dopo i 30 giorni» (" + o.t + ")");
+  o = await ordineDi(15); check(!o.fatto && o.t.endsWith("non fatto nei 30 giorni"), "129: sponsor: Ugo «non fatto nei 30 giorni», senza giorni (" + o.t + ")");
+  check(!errori.length, "129: nessun errore nella pagina dello sponsor");
+  await ctx.close();
+  await tavola(S + "/e2e/129-fase-ordine-light.png", ritagli.light); await tavola(S + "/e2e/129-fase-ordine-dark.png", ritagli.dark, true);
+  DB.traguardiAperti = false;
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1290000"));
+  DB.numeri = (DB.numeri || []).filter(x => !String(x.partner_id).startsWith("a1290000"));
+  DB.persone = (DB.persone || []).filter(x => !String(x.proprietario).startsWith("a1290000"));
+  DB.obiettivi = (DB.obiettivi || []).filter(x => !String(x.partner_id).startsWith("a1290000"));
   delete DB.primi;
 }
 

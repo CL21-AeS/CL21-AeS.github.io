@@ -2400,17 +2400,20 @@ function avvisoTuttaApp(){
 function attivitaTutte(tipo){ const v = new Map(); (st.attSerie || []).concat(st.att || []).forEach(a => { if(a.tipo === tipo) v.set(a.id || JSON.stringify(a), a); });
   return [...v.values()].sort((a, b) => a.data < b.data ? -1 : 1); }
 function primoOrdinePercorso(){
-  const p = st.profilo, t = st.stages.find(x => x.chiave === "primo_ordine"), min = t ? Number(t.vp_personali) || 50 : 50;
-  const dal = String(p.data_iscrizione || "").slice(0, 10), fine = piuGiorni(dal, t && t.giorni_scadenza ? Number(t.giorni_scadenza) : GIORNI_NUOVO);
-  /* 063: dalla mappa (la prima, dal mese di iscrizione, che mostra dei VP). Il primo ordine c'è appena la mappa lo mostra,
-     anche sotto i VP richiesti (scelta di Stefano: «fatto», con la nota dell'iscrizione a pagamento); da lì niente più
-     conto dei 30 giorni. Una bozza confermata che la mappa non mostra ancora: «in attesa della mappa», non spuntato. */
-  const o = primoOrdineMappa(), tot = o ? o.vp : 0;
+  const p = st.profilo, t = st.stages.find(x => x.chiave === "primo_ordine");
+  const dal = String(p.data_iscrizione || "").slice(0, 10), e = esitoPrimoOrdine(p.id), o = e.ordine;
+  /* 4 dicembre 2026 (punto 6 di Stefano), con la regola unica (esitoPrimoOrdine): la fase 3 si chiude con il primo ordine
+     salvato, la prima mappa con VP dal mese di iscrizione, con la promozione, sotto i 50 VP e anche dopo i 30 giorni (l'esito
+     resta «non fatto»: niente complimento). Da lì niente più conto dei 30 giorni; dopo il 30° giorno senza ordine nemmeno.
+     Una bozza confermata che la mappa non mostra ancora: «in attesa della mappa», non spuntato. */
   const dichiarato = t && p.qualifica_iniziale && tappaFatta(t);
   const attesa = !o && !dichiarato && (st.mieiOrdini || []).some(x => x.stato === "confermato" && !x.persona_id && String(x.data || "") >= dal);
-  return { min, vp:tot, fatto:tot > 0 || !!dichiarato, sotto:tot > 0 && tot < min, attesa, quando:null, mappa:o ? o.mappa : null, fine,
-           restano:giorniTra(oggi(), fine) };
+  return { min:e.min, vp:o ? o.vp : 0, fatto:!!o || !!dichiarato, esito:e.stato, sotto:e.stato === "sotto", tardi:!!o && e.stato === "non_fatto",
+           scaduto:!o && e.stato === "non_fatto", attesa, quando:null, mappa:o ? { dati_al:o.dati_al } : null, fine:e.fine || piuGiorni(dal, e.giorni),
+           restano:e.restano != null ? e.restano : giorniTra(oggi(), piuGiorni(dal, e.giorni)) };
 }
+/* «sotto i 50 VP della promozione» / «dopo i 30 giorni»: la nota del primo ordine fatto (vuota con la promozione) */
+function notaPrimoOrdine(o){ return o.sotto ? `sotto i ${num(o.min)} VP della promozione` : o.tardi ? "dopo i 30 giorni" : ""; }
 function fasiPercorso(){
   const p = st.profilo, nomi = nomiInLista(), ord = primoOrdinePercorso();
   const piani = attivitaTutte("piano"), clienti = attivitaTutte("cliente");
@@ -2452,6 +2455,8 @@ function vPercorso(){
         x.nomi < NOMI_PARTENZA ? `<button class="btn small" data-act="guida-vai" data-dove="lista">Lista ›</button>` : "")}</ul>`;
   else if(f.k === "ordine" && f.attesa) corpo = `${rigaAttesa()}<p class="solo-mappa"><b>${SOLO_MAPPA}</b></p>
       <p class="small" style="margin:0">Primo piano e primo cliente fatti. I VP sono quelli della mappa Amway.</p>`;
+  else if(f.k === "ordine" && x.ord.scaduto) corpo = `<p class="solo-mappa"><b>Primo ordine non fatto nei 30 giorni</b></p>
+      <p class="small" style="margin:0">Il percorso aspetta il tuo primo ordine. I VP sono quelli della mappa Amway.</p>`;
   else if(f.k === "ordine"){ const o = x.ord, pct = pctOk(Math.round(o.vp / o.min * 100));
     corpo = `<div class="percorso-ordine"><b class="num">${num(o.vp)}<small> / ${num(o.min)} VP</small></b>
       <span class="small">${o.restano >= 0 ? `restano ${o.restano === 1 ? "1 giorno" : `${o.restano} giorni`} (entro il ${dataIt(o.fine)})` : "oltre i 30 giorni: il percorso aspetta il tuo primo ordine"}</span></div>
@@ -2465,7 +2470,9 @@ function vPercorso(){
         <span class="binario${x.piani.length ? " ok" : ""}">${x.piani.length ? "✓ " : ""}Primo piano</span></div>
       <div><span class="eyebrow">Prodotto</span><span class="small">Clienti <b>${num(conta("cliente"))}</b></span>
         <span class="binario${x.clienti.length ? " ok" : ""}">${x.clienti.length ? "✓ " : ""}Primo cliente</span></div></div>`; }
-  const fatto = x.fasi[2].fatto ? `<span class="small">✓ primo ordine · ${num(x.ord.vp)} VP${x.ord.sotto ? `, sotto i ${num(x.ord.min)}: iscrizione a pagamento` : ""}</span>` : "";
+  /* la nota (sotto i 50, dopo i 30 giorni) su una riga sua: a 360 px niente va a capo */
+  const nota = notaPrimoOrdine(x.ord), fatto = x.fasi[2].fatto ? `<span class="ordine-fatto"><span class="small">✓ primo ordine · ${num(x.ord.vp)} VP</span>${nota
+    ? `<span class="small">${nota}</span>` : ""}</span>` : "";
   return `<div class="card cruscotto percorso-partenza">
     <div class="spread"><span class="eyebrow">Percorso di partenza</span><span class="small">Fase ${x.qui + 1} di ${x.fasi.length}</span></div>
     <ol class="fasi" aria-label="Le fasi del percorso">${x.fasi.map((y, i) => `<li class="${y.fatto ? "fatta" : i === x.qui ? "qui" : y.attesa ? "attesa" : "poi"}${!y.fatto && y.attesa ? " con-attesa" : ""}"><i></i>
@@ -2491,7 +2498,8 @@ function prossimaPercorso(){
   }
   if(f.k === "ordine" && f.attesa) return { titolo:SOLO_MAPPA, motivo:"Ordine confermato · in attesa della mappa" };
   if(f.k === "ordine" && !x.ord.attesa) return { titolo:"Il tuo primo ordine",
-    motivo:`${num(x.ord.vp)} di ${num(x.ord.min)} VP · ${x.ord.restano >= 0 ? `restano ${x.ord.restano === 1 ? "1 giorno" : `${x.ord.restano} giorni`}` : "oltre i 30 giorni"}`,
+    motivo:x.ord.scaduto ? "Non fatto nei 30 giorni · il percorso lo aspetta"
+      : `${num(x.ord.vp)} di ${num(x.ord.min)} VP · ${x.ord.restano >= 0 ? `restano ${x.ord.restano === 1 ? "1 giorno" : `${x.ord.restano} giorni`}` : "oltre i 30 giorni"}`,
     act:"ordini", btn:"Ordini ›" };
   if(f.k === "binari"){ const piano = !x.piani.length, cliente = !x.clienti.length;
     if(piano) return { titolo:"Il tuo primo piano", motivo:`I due binari · ${cliente ? "mancano il primo piano e il primo cliente" : "manca solo il primo piano"}`,
@@ -2505,7 +2513,7 @@ function festaDaFare(){ if(!percorsoAttivo()) return false; const x = fasiPercor
 function vFesta(){
   const x = fasiPercorso(), p = st.profilo, giorni = giorniTra(String(p.data_iscrizione).slice(0, 10), oggi());
   const primo = l => l[0] ? dataIt(String(l[0].data).slice(0, 10)) : "";
-  const voci = [["Il primo ordine", `${num(x.ord.vp)} VP${x.ord.sotto ? ` (sotto i ${num(x.ord.min)})` : ""}${x.ord.mappa ? `, mappa ${delGiorno(x.ord.mappa.dati_al)}` : ""}`],
+  const voci = [["Il primo ordine", `${num(x.ord.vp)} VP${x.ord.sotto ? ` (sotto i ${num(x.ord.min)})` : x.ord.tardi ? " (dopo i 30 giorni)" : ""}${x.ord.mappa ? `, mappa ${delGiorno(x.ord.mappa.dati_al)}` : ""}`],
     ["Il primo cliente", x.clienti[0] ? `il ${primo(x.clienti)}` : ""], ["Il primo piano mostrato", x.piani[0] ? `il ${primo(x.piani)}` : ""]];
   return `<div class="festa" role="dialog" aria-modal="true" aria-labelledby="festa-titolo">
     <span class="eyebrow">Percorso di partenza</span>
@@ -3092,16 +3100,19 @@ function partenzaDi(x){
   const nuovo = isc && ingresso && giorniTra(isc, ingresso) <= GIORNI_NUOVO;
   if(nuovo){
     if(x.partenza_completata_il) return null;
-    const nomi = Number(x.nomi_lista) || 0, vp = Number(x.vp_dal_ingresso) || 0, restano = GIORNI_NUOVO - giorniTra(isc, oggi());
+    const nomi = Number(x.nomi_lista) || 0, e = esitoPrimoOrdine(x.id), vp = e.ordine ? e.ordine.vp : Number(x.vp_dal_ingresso) || 0;
+    const restano = e.restano != null ? e.restano : GIORNI_NUOVO - giorniTra(isc, oggi());
     const attesa = !(vp > 0) && st.ordiniAttesa.has(x.id);   // 064: confermato, la mappa non lo mostra ancora
+    /* il primo ordine con la regola unica (punto 6): lo sponsor vede lo stesso stato del nuovo */
+    const ord = { sotto:e.stato === "sotto", tardi:vp > 0 && e.stato === "non_fatto", min:e.min };
     const fasi = [
       { nome:"Il suo perché", fatto:!!x.ha_perche, sotto:x.ha_perche ? "obiettivo scritto" : "obiettivo da scrivere" },
       { nome:"Partenza con te", fatto:!!x.incontro_sponsor && nomi >= NOMI_PARTENZA,
         sotto:`${!x.incontro_sponsor ? "Incontro: data da fissare" : giornoFatto(x.incontro_sponsor) ? `Incontro fatto ${dataIt(String(x.incontro_sponsor).slice(0, 10))}`
           : `Incontro fissato per ${riassuntoAgenda(String(x.incontro_sponsor).slice(0, 10))}`} · Lista ${num(Math.min(nomi, NOMI_PARTENZA))} / ${NOMI_PARTENZA}` },
       { nome:"Il primo ordine", fatto:vp > 0, attesa,
-        sotto:vp >= PRIMO_ORDINE_VP ? `fatto · ${num(vp)} VP` : vp > 0 ? `fatto · ${num(vp)} VP, sotto i ${PRIMO_ORDINE_VP}: iscrizione a pagamento`
-          : attesa ? "Ordine confermato · in attesa della mappa" : `0 / ${PRIMO_ORDINE_VP} VP · ${restano >= 0 ? `restano ${restano} giorni` : "oltre i 30 giorni"}` },
+        sotto:vp > 0 ? `fatto · ${num(vp)} VP${notaPrimoOrdine(ord) ? `, ${notaPrimoOrdine(ord)}` : ""}`
+          : attesa ? "Ordine confermato · in attesa della mappa" : restano >= 0 ? `0 / ${num(e.min)} VP · restano ${restano} giorni` : "non fatto nei 30 giorni" },
       { nome:"I due binari", fatto:Number(x.piani) > 0 && Number(x.clienti) > 0,
         sotto:`${Number(x.piani) > 0 ? "primo piano fatto" : "primo piano"} · ${Number(x.clienti) > 0 ? "primo cliente fatto" : "primo cliente"}` },
       { nome:"Partenza completata", fatto:false, sotto:"poi il Seguimi" }];
