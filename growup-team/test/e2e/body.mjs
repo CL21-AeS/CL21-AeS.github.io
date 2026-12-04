@@ -10394,6 +10394,8 @@ const controllaModello = async (pg, chi, vp) => {
   DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1310000"));
   DB.numeri = DB.numeri.filter(x => !String(x.partner_id).startsWith("a1310000"));
   delete DB.primi;
+}
+
 // 132. Niente più termine del giorno 5 (4 dicembre 2026, scelte di Stefano): Amway non cambia le mappe di un mese chiuso, quindi
 //      nessun testo, scadenza o conto alla rovescia sul giorno 5. Il mese precedente resta aperto in qualsiasi giorno (le attività
 //      della scheda partner si caricano dal 1° del mese prima), e la copia dei dati nel Profilo dice solo «Una volta al mese.».

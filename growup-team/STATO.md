@@ -20,6 +20,7 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 Test: database (il mese precedente aperto dal 1° all'ultimo giorno, due mesi fa no, impostazione tolta, il 3 del mese la notifica
 con il Seguimi e senza la chiusura); interfaccia sezione 132 (3 e 10 dicembre: mese precedente aperto, nessun testo sul giorno 5
 in Io, Gruppo, Obiettivo e Profilo, 360 px; anteprime `design/anteprime/132-senza-termine-light/dark.png`).
+
 ## Il primo ordine lo vedono la persona e la sua upline (4 dicembre 2026, punto 2 di Stefano, app v154, migrazione 074)
 
 - La regola dell'app vale anche per il primo ordine: lo vedono **la persona e tutta la sua upline secondo la mappa, mai
