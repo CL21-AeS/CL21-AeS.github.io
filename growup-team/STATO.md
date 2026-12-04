@@ -3,6 +3,24 @@
 Ultimo aggiornamento: 4 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+## La card «Il primo ordine» nella scheda (4 dicembre 2026, punti 3 e 4 di Stefano, app v150, database non toccato)
+
+- Nella scheda di chi **non usa l'app** la card segue la regola unica (`esitoPrimoOrdine`) e resta dal giorno dell'iscrizione
+  al **giorno 30 compreso** (prima spariva già il giorno 30), poi sparisce:
+  - **in attesa** (nessuna mappa con VP): com'era, VP / 50 con la barra e «restano N giorni» («resta 1 giorno», «oggi è
+    l'ultimo giorno»);
+  - **promozione**: in verde «✓ Fatto · 51,15 VP» e sotto «mappa del 1° dicembre»; niente giorni né barra;
+  - **sotto i 50**: neutra «Primo ordine · 15,17 VP», «mappa del 4 dicembre», «sotto i 50 VP della promozione»; niente giorni,
+    barra né verde (tolta la frase «iscrizione a pagamento»);
+  - **non fatto**: la card non c'è.
+  Ogni pezzo sta su una riga sua (`.esito-ordine`), così a 360 px niente va a capo; la frase «Non usa Growup…» e «Invitalo in
+  Growup» restano come prima. La data è quella della mappa del primo ordine (il giorno in cui è stata scaricata).
+- **I numeri della scheda** (VP personali e di gruppo, linee attive, percentuale) restano quelli del mese in corso dall'ultima
+  mappa: con dicembre a 0 si vede 0, anche con il primo ordine fatto a novembre (punto 3: niente cambiato, solo provato).
+Test: interfaccia sezione 127 (ordine a fine novembre e dicembre a 0: riquadri a 0 e card ✓ verde; sotto i 50 neutra; in
+attesa come prima; giorno 30 sì e giorno 31 no; non fatto niente; 360 px su una riga; anteprime
+`design/anteprime/127-primo-ordine-light/dark.png`).
+
 ## Il primo ordine: la regola unica (4 dicembre 2026, punto 2 di Stefano, app v149, migrazione 073 da applicare)
 
 - **Il difetto** (diagnosi del 4 dicembre): ogni parte dell'app calcolava il primo ordine a modo suo. La scheda guardava solo la

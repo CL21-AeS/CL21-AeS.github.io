@@ -735,6 +735,10 @@ span.una-riga{display:inline-block;vertical-align:bottom}
 .partenza-scheda b.grande small{font-size:17px;color:var(--ink2)}
 .partenza-scheda .ok{color:var(--progresso)}
 .partenza-scheda .pesca-t{color:var(--stab-att-ink)}
+/* 4 dicembre 2026: il primo ordine fatto (verde) o sotto i 50 (neutro), ogni pezzo su una riga sua, mai a capo */
+.partenza-scheda .esito-ordine{display:flex;flex-direction:column;gap:2px}
+.partenza-scheda .esito-ordine b{font-size:20px;white-space:nowrap}
+.partenza-scheda .esito-ordine .small{white-space:nowrap}
 .percorso-scheda{list-style:none;margin:0;padding:0}
 .percorso-scheda li{display:flex;align-items:center;gap:10px;padding:8px 0}
 .percorso-scheda .segno{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff}

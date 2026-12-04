@@ -9969,6 +9969,82 @@ const controllaModello = async (pg, chi, vp) => {
   delete DB.primi;
 }
 
+// 127. La card «Il primo ordine» nella scheda di chi non usa l'app (4 dicembre 2026, punti 3 e 4 di Stefano), con la regola
+//      unica: in attesa come prima (VP / 50, barra, giorni); promozione in verde «✓ Fatto · VP · mappa del …»; sotto i 50
+//      neutra «Primo ordine · VP · mappa del … · sotto i 50 VP della promozione»; niente giorni né barra. La card resta fino
+//      al giorno 30 compreso, poi sparisce; non fatto: niente card. I numeri della scheda restano quelli del mese in corso
+//      (dicembre a 0 si vede 0). A 360 px niente a capo. Il telefono è al 4 dicembre 2026.
+{
+  const id = n => "a1270000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const ora = "2026-12-04T08:00:00.000Z", chiave = "c7".repeat(16);
+  const gestito = (n, nome, isc) => ({ id:id(n), nome, sponsor_id:id(10), stato:"gestito", gestore_id:id(10), codice_amway:"79270" + String(n).padStart(2, "0"),
+    partenza_confermata_il:ora, creato_il:"2026-10-01T10:00:00.000Z", data_iscrizione:isc });
+  DB.partners.push({ id:id(10), nome:"Tina Scheda", sponsor_id:"R", stato:"attivo", codice_invito:"TS10XX", codice_amway:"7927010", chiave,
+    privacy_accettata_il:"2025-01-01T10:00:00.000Z", confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-01T10:00:00.000Z",
+    ultimo_aggiornamento:ora, data_iscrizione:"2024-01-10" });
+  DB.partners.push(gestito(11, "Ema Promo", "2026-11-27"), gestito(12, "Anna Sotto", "2026-11-19"), gestito(13, "Ugo Attesa", "2026-11-20"),
+    gestito(14, "Nino Trenta", "2026-11-04"), gestito(15, "Rita Trentuno", "2026-11-03"), gestito(16, "Olga Scaduta", "2026-11-03"));
+  const riga = (n, mese, vpp, dati_al) => ({ visto_da:"R", partner_id:id(n), mese, vpp, vpg:vpp, percentuale:null, linee:[], nascoste:false, dati_al });
+  DB.numeri = (DB.numeri || []).filter(x => !String(x.partner_id).startsWith("a1270000")).concat([
+    riga(11, "2026-11", 51.15, "2026-12-01T08:06:52.000Z"), riga(11, "2026-12", 0, "2026-12-04T07:22:06.000Z"),
+    riga(12, "2026-11", 0, "2026-12-01T08:06:52.000Z"), riga(12, "2026-12", 15.17, "2026-12-04T07:22:06.000Z"),
+    riga(14, "2026-11", 60, "2026-11-20T08:00:00.000Z"), riga(14, "2026-12", 0, "2026-12-04T07:22:06.000Z"),
+    riga(15, "2026-11", 60, "2026-11-20T08:00:00.000Z"), riga(15, "2026-12", 0, "2026-12-04T07:22:06.000Z")]);
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio:new Date("2026-12-04T10:00:00+01:00") }, "#chiave=" + chiave));
+  await page.locator(".testata h1").waitFor(); await page.waitForTimeout(300);
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  const ps = page.locator(".card.partenza-scheda");
+  const scheda = async nome => { await page.click("button[data-act=vista-gruppo]");
+    await page.locator(".albero.struttura li", { hasText:nome }).first().locator("button[data-act=apri-scheda]").first().click();
+    await page.locator(".dati-scheda").waitFor(); await page.waitForTimeout(100); };
+  const dato = async n => (await page.locator(".dati-scheda > div", { hasText:n }).locator("b").innerText()).trim();
+  const ritagli = { light:[], dark:[] };
+  const foto = async titolo => { await ps.scrollIntoViewIfNeeded(); await page.waitForTimeout(80);
+    const b = await ps.boundingBox(), clip = { x:0, y:Math.max(0, b.y - 12), width:360, height:Math.min(780, b.height + 24) };
+    for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(80);
+      ritagli[tema].push({ titolo, png:await page.screenshot({ clip }) }); } await page.emulateMedia({ colorScheme:"light" }); };
+  const aCapo = () => aCapoIn(ps, ".eyebrow, .esito-ordine b, .esito-ordine .small, .spread b");
+  // ordine a fine mese, dicembre a 0: riquadri a 0, card ✓ verde
+  await scheda("Ema Promo");
+  check(await dato("VP personali") === "0" && await dato("VP di gruppo") === "0", "127: i numeri della scheda sono quelli di dicembre: 0 VP");
+  check(await ps.count() === 1 && (await ps.locator(".esito-ordine b").innerText()).trim() === "✓ Fatto · 51,15 VP"
+    && (await ps.locator(".esito-ordine .small").allInnerTexts()).join("|") === "mappa del 1° dicembre"
+    && await ps.locator(".esito-ordine b.ok").count() === 1 && !(await ps.locator(".bar").count()) && !/restano|giorni|\/ 50/.test(await ps.innerText()),
+    "127: promozione: «✓ Fatto · 51,15 VP · mappa del 1° dicembre» in verde, niente giorni né barra (" + (await ps.innerText()).replace(/\s+/g, " ") + ")");
+  check(await ps.locator(".esito-ordine b").evaluate(e => getComputedStyle(e).color) === await page.evaluate(() => { const x = document.createElement("i"); x.style.color = "var(--progresso)"; document.body.appendChild(x);
+    const c = getComputedStyle(x).color; x.remove(); return c; }), "127: il verde è quello del progresso");
+  check(!(await aCapo()).length && await page.evaluate(() => document.documentElement.scrollWidth <= 360), "127: promozione a 360 px su una riga (" + (await aCapo()).join(" | ") + ")");
+  await foto("Promozione");
+  // sotto i 50: neutra
+  await scheda("Anna Sotto");
+  check((await ps.locator(".esito-ordine b").innerText()).trim() === "Primo ordine · 15,17 VP"
+    && (await ps.locator(".esito-ordine .small").allInnerTexts()).join("|") === "mappa del 4 dicembre|sotto i 50 VP della promozione"
+    && !(await ps.locator(".ok, .bar").count()) && !/✓|restano|giorni|\/ 50|a pagamento/.test(await ps.innerText()),
+    "127: sotto i 50: «Primo ordine · 15,17 VP · mappa del 4 dicembre · sotto i 50 VP della promozione», neutra (" + (await ps.innerText()).replace(/\s+/g, " ") + ")");
+  check(await dato("VP personali") === "15,17", "127: i numeri restano quelli del mese in corso");
+  check(!(await aCapo()).length, "127: sotto i 50 a 360 px su una riga (" + (await aCapo()).join(" | ") + ")");
+  await foto("Sotto i 50");
+  // in attesa: come prima
+  await scheda("Ugo Attesa");
+  check((await ps.innerText()).includes("— / 50 VP") && (await ps.innerText()).includes("restano 16 giorni") && await ps.locator(".bar").count() === 1
+    && await ps.locator("button[data-act=invita]").isVisible(), "127: in attesa come prima: VP / 50, barra, «restano 16 giorni», «Invitalo in Growup»");
+  check(!(await aCapo()).length, "127: in attesa a 360 px i numeri su una riga");
+  await foto("In attesa");
+  // il giorno 30 si vede, il 31 no; non fatto: niente
+  await scheda("Nino Trenta");
+  check(await ps.count() === 1 && (await ps.locator(".esito-ordine b").innerText()).trim() === "✓ Fatto · 60 VP", "127: il giorno 30 la card c'è ancora");
+  await scheda("Rita Trentuno");
+  check(!(await ps.count()), "127: il giorno 31 la card non c'è più (anche con la promozione)");
+  await scheda("Olga Scaduta");
+  check(!(await ps.count()), "127: non fatto (giorno 31 senza mappa con VP): niente card");
+  await ctx.close();
+  await tavola(S + "/e2e/127-primo-ordine-light.png", ritagli.light); await tavola(S + "/e2e/127-primo-ordine-dark.png", ritagli.dark, true);
+  check(!errori.length, "127: nessun errore nella pagina");
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1270000"));
+  DB.numeri = DB.numeri.filter(x => !String(x.partner_id).startsWith("a1270000"));
+  delete DB.primi;
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }
