@@ -40,6 +40,9 @@
   strada verso ciò che vuoi.», identica. Colori neutri (è un modello, non uno stato), niente dati della persona, niente euro,
   niente pulsanti né animazioni. Si vede anche nella versione semplificata, subito prima di «Vedi tutto il percorso» (in vista anche
   a percorso chiuso).
+- **L'appuntamento in cima a Io** (4 dicembre 2026): un appuntamento di oggi con l'ora (Lista o Clienti) sale in cima quando parte
+  il suo promemoria (tra 30 minuti e 2 ore prima), resta in cima a ora passata finché non si tocca Fatto o Più tardi; prima, una
+  riga grigia sopra «La prossima cosa». Motivo neutro, mai la stessa persona due volte. Una sola regola: `appuntamentoOggi()`.
 - **Versione semplificata per chi inizia**: nei primi 30 giorni del percorso di partenza una parte dell'app si nasconde
   (Verifica, Storico, percorso completo dell'Obiettivo, Gruppo senza partner sotto). La regola sta
   in una sola funzione, `versioneSemplice()` in `app.js`: ogni cosa nuova da nascondere a chi inizia passa da lì. Si
