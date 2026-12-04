@@ -2807,6 +2807,18 @@ begin
            || (select coalesce(string_agg(concat_ws('|', codice, nome, sponsor, vpp, vpg, dati_al), ',' order by codice), '') from public.fotografie_mesi where mese = mx)
            || (select count(*) from public.notifiche_eventi)::text;
     perform growup_test.ok(dopo75 = prima75, '075: nessun dato cambiato (numeri, fotografia) e nessun avviso in più');
+    -- una data finta non blocca i numeri di un altro: la mappa di chiusura di B (dall'admin) non la cambia un partner sopra di
+    -- lui, nemmeno con un file che dice di essere più recente; la cambia solo l'import di un admin
+    delete from public.numeri_mese where mese = mx and partner_id = a;
+    insert into public.numeri_mese (partner_id, mese, vpp, vpg, dati_al, importato_da) values (b, mx, 9, 99, chiusura75, r)
+      on conflict (partner_id, mese) do update set vpp = 9, vpg = 99, dati_al = chiusura75, importato_da = r;
+    perform growup_test.come(u5);   -- A, sopra B
+    perform public.salva_mese_passato(mx, now(), '{"codice":"2000001","nome":"Anna Mappa","sponsor":"1000000","vpp":1,"vpg":1}',
+      '[{"codice":"2000002","nome":"Bruno Finto","sponsor":"2000001","vpp":1,"vpg":1}]');
+    execute 'reset role';
+    perform growup_test.ok((select vpg from public.numeri_mese where partner_id = b and mese = mx) = 99
+                           and (select importato_da from public.numeri_mese where partner_id = b and mese = mx) = r,
+                           '075: un partner non cambia la mappa di chiusura di un downline, nemmeno con una data più recente');
     perform set_config('growup.fotografia', 'si', true);
     delete from public.fotografie_mesi where mese = mx;
     perform set_config('growup.fotografia', '', true);

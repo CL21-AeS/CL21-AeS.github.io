@@ -13,6 +13,8 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
   fermano lo stesso all'inizio con `mappa_gia_presente`, prima di scrivere: niente doppioni, nessun dato cambiato (numeri,
   posizioni, fotografia), nessun avviso allo sponsor, complimento, festa o «è al suo posto nella mappa».
 - La prima mappa di chiusura si importa come sempre, in qualsiasi giorno, anche se c'era una mappa di metà mese.
+- **Sicurezza** (controllo automatico): i numeri di una mappa di chiusura li sostituisce solo l'import di un admin, mai quello di
+  un partner (`salva_numero`), così una data di scaricamento finta non può bloccare per sempre i numeri di un downline.
 - Per toglierla: `075_mappa_gia_presente_togli.sql`. **Da applicare al database vero dopo l'unione della PR (dopo la 074), con
   l'ok di Stefano.**
 Test: database (metà mese poi chiusura; stessa mappa due volte, file diverso dello stesso mese, `importa_mappa`, il downline:

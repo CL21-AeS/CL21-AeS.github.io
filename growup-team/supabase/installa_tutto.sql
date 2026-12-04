@@ -11572,7 +11572,9 @@ grant execute on function public.notifiche_da_inviare(timestamptz) to service_ro
 --   L'app mostra «Mappa di novembre già presente: nessuna novità».
 -- * La prima mappa di chiusura di un mese si importa come sempre, in qualsiasi giorno (anche se c'era già una mappa di
 --   metà mese): è l'aggiornamento vero.
--- Solo una funzione nuova e «create or replace» con la stessa firma (il resto delle due funzioni come nella 072).
+-- * salva_numero: i numeri di una mappa di chiusura li sostituisce solo l'import di un admin (che fa sempre fede, 051), mai
+--   quello di un partner, anche con un file che dice di essere più recente.
+-- Solo una funzione nuova e «create or replace» con la stessa firma (il resto come nella 051 e nella 072).
 -- Per toglierla: 075_mappa_gia_presente_togli.sql.
 -- ============================================================
 
@@ -11588,6 +11590,46 @@ as $$
                     and (n.dati_al at time zone 'Europe/Rome') >= date_trunc('month', p_mese)::date + interval '1 month')
 $$;
 revoke execute on function public.mappa_chiusura_presente(uuid, date) from public, anon, authenticated;
+
+-- ---- 075: i numeri di una mappa di chiusura non li cambia più nessun partner (solo l'import di un admin) ----
+-- La data di scaricamento la manda il telefono: senza questa regola chi sta sopra potrebbe salvare su un downline numeri di un
+-- mese chiuso con una data finta dopo la fine del mese, e bloccarli per sempre. L'import dell'admin rimette sempre a posto.
+create or replace function public.salva_numero(p_chi uuid, p_partner uuid, p_mese date, r jsonb, p_dati_al timestamptz)
+returns boolean
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  m     date := date_trunc('month', p_mese)::date;
+  admin boolean := coalesce((select is_admin from public.partners where id = p_chi), false);
+  n     int;
+begin
+  update public.partners set confermato_il = now()
+   where id = p_partner and stato <> 'gestito' and confermato_il is null;
+  if not (r ? 'vpg') then
+    return false;
+  end if;
+  insert into public.numeri_mese (partner_id, mese, vpp, vpg, percentuale, linee, linee_nascoste, dati_al, importato_da)
+  values (p_partner, m, coalesce((r->>'vpp')::numeric, 0), coalesce((r->>'vpg')::numeric, 0), nullif(r->>'percentuale', '')::int,
+          case when jsonb_typeof(r->'linee') = 'array' then r->'linee' else '[]' end,
+          coalesce((r->>'nascoste')::boolean, false), p_dati_al, p_chi)
+  on conflict (partner_id, mese) do update
+    set vpp = excluded.vpp, vpg = excluded.vpg, percentuale = excluded.percentuale, linee = excluded.linee,
+        linee_nascoste = excluded.linee_nascoste, dati_al = excluded.dati_al, importato_da = excluded.importato_da,
+        aggiornato_il = now()
+    where admin
+       or (public.numeri_mese.dati_al <= excluded.dati_al
+           -- 075: la mappa di chiusura di un mese chiuso la sostituisce solo l'import di un admin, mai quello di un partner
+           and not (m < date_trunc('month', (now() at time zone 'Europe/Rome')::date)::date
+                    and (public.numeri_mese.dati_al at time zone 'Europe/Rome') >= m + interval '1 month'));
+  get diagnostics n = row_count;
+  return n > 0;
+end;
+$$;
+revoke execute on function public.salva_numero(uuid, uuid, date, jsonb, timestamptz) from public, anon, authenticated;
+
 
 create or replace function public.importa_mappa(p_mese date, p_dati_al timestamptz, p_io jsonb, p_persone jsonb,
                                                 p_nascondi text[], p_fuori uuid[], p_esteri text[] default '{}')

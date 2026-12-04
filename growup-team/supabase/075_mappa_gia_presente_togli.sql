@@ -1,7 +1,7 @@
 -- ============================================================
 -- Growup Team — per TOGLIERE la 075 (la mappa di un mese chiuso già presente non cambia niente).
 -- Si incolla nell'SQL Editor di Supabase. importa_mappa e salva_mese_passato tornano quelle della 072: una mappa dello
--- stesso mese scaricata dopo, o importata dall'admin, sostituisce di nuovo i numeri.
+-- stesso mese scaricata dopo, o importata dall'admin, sostituisce di nuovo i numeri; salva_numero torna quella della 051.
 -- ============================================================
 
 create or replace function public.importa_mappa(p_mese date, p_dati_al timestamptz, p_io jsonb, p_persone jsonb,
@@ -259,5 +259,37 @@ revoke execute on function public.importa_mappa(date, timestamptz, jsonb, jsonb,
   public.salva_mese_passato(date, timestamptz, jsonb, jsonb) from public, anon;
 grant execute on function public.importa_mappa(date, timestamptz, jsonb, jsonb, text[], uuid[], text[]),
   public.salva_mese_passato(date, timestamptz, jsonb, jsonb) to authenticated;
+
+create or replace function public.salva_numero(p_chi uuid, p_partner uuid, p_mese date, r jsonb, p_dati_al timestamptz)
+returns boolean
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  m     date := date_trunc('month', p_mese)::date;
+  admin boolean := coalesce((select is_admin from public.partners where id = p_chi), false);
+  n     int;
+begin
+  update public.partners set confermato_il = now()
+   where id = p_partner and stato <> 'gestito' and confermato_il is null;
+  if not (r ? 'vpg') then
+    return false;
+  end if;
+  insert into public.numeri_mese (partner_id, mese, vpp, vpg, percentuale, linee, linee_nascoste, dati_al, importato_da)
+  values (p_partner, m, coalesce((r->>'vpp')::numeric, 0), coalesce((r->>'vpg')::numeric, 0), nullif(r->>'percentuale', '')::int,
+          case when jsonb_typeof(r->'linee') = 'array' then r->'linee' else '[]' end,
+          coalesce((r->>'nascoste')::boolean, false), p_dati_al, p_chi)
+  on conflict (partner_id, mese) do update
+    set vpp = excluded.vpp, vpg = excluded.vpg, percentuale = excluded.percentuale, linee = excluded.linee,
+        linee_nascoste = excluded.linee_nascoste, dati_al = excluded.dati_al, importato_da = excluded.importato_da,
+        aggiornato_il = now()
+    where admin or public.numeri_mese.dati_al <= excluded.dati_al;
+  get diagnostics n = row_count;
+  return n > 0;
+end;
+$$;
+revoke execute on function public.salva_numero(uuid, uuid, date, jsonb, timestamptz) from public, anon, authenticated;
 
 drop function if exists public.mappa_chiusura_presente(uuid, date);
