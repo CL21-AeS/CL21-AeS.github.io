@@ -1108,6 +1108,17 @@ html,body{overflow-x:clip}
 .bin-riga .bin-azioni .btn{flex:1}
 .ds-blocco{margin-top:8px}
 .oggi-strategia .prossima-azioni{grid-template-columns:1fr auto}
+/* L'appuntamento in cima a Io (4 dicembre 2026) e la riga grigia del prossimo impegno di oggi */
+.appuntamento-cima{display:flex;flex-direction:column;gap:4px}
+.oggi-per-te .appuntamento-cima{margin-top:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.appuntamento-cima .prossima-azioni{grid-template-columns:1fr auto}
+.appuntamento-cima .prossima-azioni .btn{white-space:nowrap}
+.riga-appuntamento{display:flex;width:100%;align-items:center;gap:8px;min-height:44px;padding:6px 0;background:none;border:0;color:var(--ink2);
+  font:inherit;font-size:14px;font-weight:700;text-align:left;cursor:pointer}
+.riga-appuntamento svg{flex:none;color:var(--ink3)}
+.riga-appuntamento .grow{min-width:0}
+.riga-appuntamento .fr{color:var(--ink3);font-size:18px;flex:none}
+.riga-appuntamento:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 .oggi-strategia .prossima-azioni .btn{white-space:nowrap}
 .bin-riga .segno-ok{color:var(--verde);font-weight:800}
 .card.motivo-lista{display:flex;align-items:center;gap:10px;border:2px dashed var(--scelta)}

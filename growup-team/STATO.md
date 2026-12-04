@@ -1,7 +1,36 @@
 # Growup Team — a che punto siamo
 
-Ultimo aggiornamento: 4 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
+Ultimo aggiornamento: 4 dicembre 2026 (sera). Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
+
+## L'appuntamento in cima a Io (4 dicembre 2026, scelte di Stefano, app v158, database non toccato)
+
+Obiettivo: aprendo Io il Partner capisce in pochi secondi chi deve sentire, quando e perché («Alle 10 chiama Anna · Per sapere
+come va con il prodotto»). Prima l'ordine di Io guardava solo il giorno: la Lista veniva sempre prima dei Clienti, l'ora e
+l'anticipo del promemoria non contavano (l'anticipo lo usava solo la notifica, 069), e con il Seguimi acceso un cliente con il
+solo appuntamento non compariva da nessuna parte.
+- **Regola** (una sola, `appuntamentoOggi` in `app.js`, usata da `vBinari`, `vOggiLista` e `vOggiPerTe`): solo gli appuntamenti
+  di OGGI con l'ora, Lista e Clienti insieme. Uno **sale in cima quando parte il suo promemoria**: l'anticipo scelto, ma almeno
+  30 minuti e al massimo 2 ore («Il giorno prima» o più e «Nessun avviso»: 30 minuti). Non dipende dalla notifica.
+  «Tra 10 minuti» → «Adesso» (15 minuti) → «Era alle 10» con «Chiama Anna»: **resta in cima** finché non si tocca Fatto o Più
+  tardi; un appuntamento che entra nel suo promemoria gli passa davanti. Dal giorno dopo è «In ritardo», come prima.
+- **Prima del promemoria** una **riga grigia** («🕒 Alle 18 chiama Anna ›», tocca e apre la scheda) sopra «La prossima cosa», che
+  resta quella di sempre (percorso, Lista, Clienti) e non è mai un appuntamento con l'ora più tardi oggi. Con un appuntamento in
+  cima la riga grigia sta sotto di lui. Una sola riga grigia: gli altri appuntamenti di oggi restano nelle righe con la loro ora.
+- **La frase**, solo con i dati presenti: verbo dal «Come» (telefono «chiama», WhatsApp «scrivi a/ad», di persona «vedi»,
+  niente «senti»); «Alle 10», «Alle 10:30», «All'1»; motivo **neutro** da «Per cosa» (l'app non sa se è un uomo o una donna:
+  «Per sapere come va con Shampoo …» con il prodotto dell'ordine, se no «con il prodotto»), poi la nota; senza motivo nessuna riga.
+- **Mai due volte**: chi è in cima o nella riga grigia esce dalle righe sotto (binari, lista di oggi, azioni e «Anche da
+  sentire» del Seguimi; torna con ✓ quando è fatto). Nel Seguimi una persona non è più insieme Contatto e Follow-up.
+- **Comandi di sempre**: Fatto chiede com'è andata; **Più tardi** (e «Non risponde» di oggi) riapre l'agenda con l'**ora vuota**.
+- **Dove**: con il Seguimi in cima a «Da fare oggi» (nessun riquadro in più); per chi inizia (anche nella versione semplificata)
+  nella card «La prossima cosa», dove il passo del percorso aspetta mentre c'è un appuntamento in cima (resta nella card del
+  percorso). Con il Seguimi i clienti in agenda oggi sono tra «Anche da sentire».
+- Con Io aperta la pagina si aggiorna ogni minuto solo se oggi c'è un appuntamento con l'ora («Tra 9 minuti», «Adesso»).
+Test: interfaccia sezione 136 (regole dell'anticipo e della frase; 9:00 con appuntamento alle 18; 9:50 con appuntamento alle 10,
+poi «Adesso» senza toccare, Fatto; Più tardi con l'ora vuota; 10:40 «Era alle 10» e uno in arrivo che passa davanti; senza
+modalità e senza motivo; promemoria di 2 ore e il giorno prima; Seguimi acceso; chi inizia; 360 px). Anteprime
+`design/anteprime/136-appuntamento-cima-light/dark.png`.
 
 ## Le mappe dei mesi chiusi: le regole in breve e i test (4 dicembre 2026, punto 5 di Stefano, app v157, database non toccato)
 

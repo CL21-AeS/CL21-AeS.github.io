@@ -3611,7 +3611,9 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
     { id:"ag1", proprietario:"R", nome:"Agenda Prova", fase:"lista", esito:null, creato_il:"2026-01-01T10:00:00Z" },
     { id:"ag2", proprietario:"R", nome:"Agenda Seconda", fase:"lista", esito:null, creato_il:"2026-01-02T10:00:00Z" }]);
   DB.passi = (DB.passi || []).filter(x => x.proprietario !== "R");
-  ({ ctx, page } = await apri({}, "#chiave=" + "a".repeat(32)));
+  /* 136: alle 20:45 l'appuntamento delle 21 è nel suo promemoria, quindi in cima con «Fatto» (prima del promemoria sarebbe la
+     riga grigia): il telefono parte alle 20:45 di oggi, così il test non dipende dall'ora in cui gira */
+  ({ ctx, page } = await apri({ orologio:new Date(`${oggiG}T20:45:00+01:00`) }, "#chiave=" + "a".repeat(32)));
   await page.getByText("Ciao Stefano e Alessia").waitFor(); await apriTappa(page);
   check(!(await page.locator(".oggi-lista", { hasText:"Agenda Prova" }).count()), "agenda: chi è solo in lista non è in Io");
   await page.click("button[data-act=vista-persone]");
@@ -3640,8 +3642,8 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.click("button[data-act=vista-io]");
   const card = page.locator(".card.oggi-lista");
   await card.waitFor();
-  check((await card.locator(".prossima-titolo").innerText()).startsWith("Agenda Prova") && await card.locator("button[data-act=agenda-fatto]").count() === 1,
-    "Io: chi è in agenda oggi è la prossima cosa, con «Fatto»");
+  check(/chiama Agenda/i.test(await card.locator(".appuntamento-cima .prossima-titolo").innerText()) && await card.locator("button[data-act=agenda-fatto]").count() === 1,
+    "Io: chi è in agenda oggi alle 21 è in cima alle 20:45 («Alle 21 chiama Agenda»), con «Fatto»");
   await card.locator("button[data-act=agenda-fatto]").click();
   await page.locator(".sheet h2", { hasText:"Com'è andata con Agenda" }).waitFor();
   check((await page.locator(".sheet .risposte-agenda button").allInnerTexts()).join("|") === "Piano fissato|Non ora|Non risponde", "Fatto: le risposte di «Fissare il piano»");
@@ -5345,7 +5347,10 @@ for(const tema of ["light", "dark"]){
       check(await motivo("c82d") === `Domani · telefono · contatto`, "contatto in agenda: solo l'appuntamento, non da quanto è in lista (" + await motivo("c82d") + ")");
       check(await motivo("c82b") === null, "contatto già fatto (non più «In lista»): solo il nome");
       check(await motivo("f82a") === `In ritardo dal ${it(giorno(-2))} · Follow-up`, "follow-up in ritardo: lo stesso testo della lista di oggi (" + await motivo("f82a") + ")");
-      check(await motivo("f82b") === `Oggi · 18:30 · telefono · piano`, "follow-up in agenda: il suo «per cosa» (" + await motivo("f82b") + ")");
+      /* 136: un appuntamento di oggi con l'ora sta in cima o nella riga grigia di «Da fare oggi», non anche nella sua riga */
+      check(await motivo("f82b") === null && !(await dfo.locator(":scope > ul button[data-id=f82b]").count())
+        && /chiama Gino/i.test(await dfo.locator(".appuntamento-cima, .riga-appuntamento").first().textContent()),
+        "follow-up in agenda oggi alle 18:30: in cima o nella riga grigia, non ripetuto nelle azioni");
       check(await motivo("f82c") === `${it(giorno(5))} · Chiusura`, "follow-up spostato: si vede la data di adesso (" + await motivo("f82c") + ")");
       check(/^Compleanno il \d+ \w+$/.test(await motivo("k82a") || ""), "cliente: il motivo dei clienti da sentire (" + await motivo("k82a") + ")");
       check(await motivo("k82b") === null, "cliente che non è più da sentire: solo il nome");
@@ -9554,15 +9559,19 @@ const controllaModello = async (pg, chi, vp) => {
     DB.righe = (DB.righe || []).filter(r => r.id !== "g123r").concat([{ id:"g123r", proprietario:id(10), ordine_id:"g123o", codice:"RR123", nome:"Prodotto Dino", quantita:1, prezzo:20 }]);
     DB.durate = (DB.durate || []).filter(d => d.proprietario !== id(10)).concat([{ proprietario:id(10), codice:"RR123", giorni:20 }]); };
   const dialoghi = [];
-  const apriAda = async () => { const r = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + chiave);
+  /* 136: il telefono parte alle 17:45 di oggi: Anna (alle 18) è in cima, Carla (alle 21) nella riga grigia, qualunque sia l'ora
+     in cui gira il test */
+  const apriAda = async () => { const r = await apri({ viewport:{ width:360, height:780 }, orologio:new Date(`${oggiIt}T17:45:00+01:00`) }, "#chiave=" + chiave);
     r.page.on("dialog", d => dialoghi.push(d.message()));
     await r.page.locator(".testata h1").waitFor(); await r.page.waitForTimeout(300);
     if(await r.page.locator(".sheet").count()) await r.page.click(".sheet [data-act=chiudi]"); return r; };
   const pers = nome => DB.persone.find(p => p.nome === nome);
   const vuota = p => !p.prossima_data && !p.prossima_ora && !p.prossima_per && !p.prossima_come && !p.prossima_nota && p.prossima_avviso == null;
-  /* dove compare un appuntamento in Io: la prossima cosa e i binari, la lista di oggi, «Da fare oggi» (Seguimi) */
+  /* dove compare un appuntamento in Io: la prossima cosa e i binari, la lista di oggi, «Da fare oggi» (Seguimi); dalla 136 anche in
+     cima o nella riga grigia, con il nome («Alle 18 chiama Anna») */
   const inIo = async nome => { await page.click("button[data-act=vista-io]"); await page.waitForTimeout(150);
-    return page.locator(".prossima-cosa, .oggi-strategia .bin-l, .oggi-lista > .persone, .oggi-lista .prossima-titolo, .da-fare-oggi > ul, .da-fare-oggi .anche", { hasText:nome }).count(); };
+    return (await page.locator(".prossima-cosa, .oggi-strategia .bin-l, .oggi-lista > .persone, .oggi-lista .prossima-titolo, .da-fare-oggi > ul, .da-fare-oggi .anche", { hasText:nome }).count())
+      + (await page.locator(".appuntamento-cima, .riga-appuntamento", { hasText:new RegExp(`(chiama|senti|vedi|scrivi ad?) ${nome.split(" ")[0]}\\b`, "i") }).count()); };
   const nellaLista = async nome => { await page.click("button[data-act=vista-persone]"); await page.waitForTimeout(150);
     const li = page.locator(".persone li", { hasText:nome }); return { c:await li.count(), cal:await li.locator("button.cal.on").count() }; };
   const scheda = async nome => { const l = await nellaLista(nome); if(!l.c) return null;
@@ -9585,7 +9594,7 @@ const controllaModello = async (pg, chi, vp) => {
 
   // «Togli dall'agenda» (Più tardi → in fondo al foglio): conferma, agenda vuota nel database, Annulla
   await page.click("button[data-act=vista-io]");
-  await page.locator(".prossima-cosa", { hasText:"Anna Fissare" }).locator("button[data-act=agenda]").click();
+  await page.locator(".appuntamento-cima", { hasText:"chiama Anna" }).locator("button[data-act=agenda]").click();
   await page.locator(".sheet button[data-act=agenda-togli]").waitFor();
   await page.locator(".sheet button[data-act=agenda-togli]").scrollIntoViewIfNeeded(); await page.waitForTimeout(100);
   await foto("Più tardi: «Togli dall'agenda» in fondo");
@@ -9663,7 +9672,8 @@ const controllaModello = async (pg, chi, vp) => {
   // ---- Seguimi acceso: «Da fare oggi» ----
   prepara(true);
   ({ ctx, page } = await apriAda());
-  check(await page.locator(".da-fare-oggi", { hasText:"Anna Fissare" }).count() === 1, "123 Seguimi: Anna è in «Da fare oggi»");
+  check(await page.locator(".da-fare-oggi .appuntamento-cima", { hasText:"chiama Anna" }).count() === 1 && !(await page.locator(".da-fare-oggi > ul li", { hasText:"Anna Fissare" }).count()),
+    "123 Seguimi: Anna è in «Da fare oggi», in cima (alle 17:45, appuntamento alle 18) e non anche nella sua riga");
   await sync(page);
   const g0 = DB.seguimiGiorni.find(x => x.partner_id === id(10) && x.giorno === oggiIt);
   await page.click("button[data-act=vista-persone]"); await page.locator(".persone li", { hasText:"Anna Fissare" }).locator("button.persona").click();
@@ -10616,6 +10626,203 @@ const controllaModello = async (pg, chi, vp) => {
   }
   await tavola(S + "/e2e/135-punto5-light.png", ritagli.light); await tavola(S + "/e2e/135-punto5-dark.png", ritagli.dark, true);
   DB.numeri = salvaRighe; DB.partners = salvaPartners;
+}
+
+// 136. L'appuntamento in cima a Io (4 dicembre 2026, scelte di Stefano). Un appuntamento di oggi con l'ora, della Lista o dei
+//      Clienti, sale in cima quando parte il suo promemoria (l'anticipo scelto, tra 30 minuti e 2 ore; «Il giorno prima» e
+//      «Nessun avviso» valgono 30): «Tra 10 minuti · Alle 10 chiama Anna · Per sapere come va con …», Fatto e Più tardi.
+//      Poi «Adesso», poi «Era alle 10 · Chiama Anna», in cima finché non si tocca Fatto o Più tardi; uno in arrivo gli passa
+//      davanti. Prima del promemoria una riga grigia («Alle 18 chiama Anna») sopra «La prossima cosa», che resta quella di
+//      sempre. Mai la stessa persona due volte. Con il Seguimi in cima a «Da fare oggi»; per chi inizia nella sua card.
+//      Senza modalità «senti», senza motivo nessuna riga. Il telefono è al 4 dicembre 2026.
+{
+  const id = n => "a1360000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const ora = "2025-01-01T10:00:00.000Z", ritagli = { light:[], dark:[] };
+  const AV = id(1), SG = id(2), NU = id(3);
+  const partner = (pid, nome, chiave, extra) => Object.assign({ id:pid, nome, sponsor_id:"R", stato:"attivo", chiave, codice_invito:"AC" + pid.slice(-2) + "XX",
+    codice_amway:"79360" + pid.slice(-2), privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora, data_iscrizione:"2024-01-10" }, extra || {});
+  const salvaPartners = DB.partners, salvaPersone = DB.persone, salvaSeguimi = DB.seguimi, salvaGiorni = DB.seguimiGiorni, salvaOrdini = DB.ordini, salvaRighe = DB.righe;
+  DB.partners = DB.partners.concat([partner(AV, "Paolo Prova", "f1".repeat(16)), partner(SG, "Sara Seguimi", "f2".repeat(16)),
+    partner(NU, "Nadia Nuova", "f3".repeat(16), { data_iscrizione:"2026-12-01", privacy_accettata_il:"2026-12-02T10:00:00.000Z", creato_il:"2026-12-02T10:00:00.000Z", conPercorso:true })]);
+  DB.seguimi = (DB.seguimi || []).concat([{ partner_id:AV, attivo:false, condividi:false }, { partner_id:SG, attivo:true, condividi:true }, { partner_id:NU, attivo:false, condividi:false }]);
+  const P = (pid, prop, nome, extra) => Object.assign({ id:pid, proprietario:prop, nome, fase:"lista", esito:null, creato_il:"2026-11-01T10:00:00Z", prossima_data:null,
+    prossima_ora:null, prossima_nota:null, prossima_per:null, prossima_come:null, prossima_avviso:null }, extra || {});
+  /* per ogni partner: Anna (cliente, ha provato un prodotto nuovo) e Marco (Lista, da sentire oggi senza ora) */
+  const persone = (prop, n, anna, extra) => [P(id(n), prop, "Anna Bianchi", Object.assign({ esito:"cliente", fase:"cliente", prossima_data:"2026-12-04",
+      prossima_per:"come_trovato", prossima_come:"telefono" }, anna)), P(id(n + 1), prop, "Marco Rossi", { fase:"contattato", prossima_data:"2026-12-04", prossima_per:"contatto" })]
+    .concat(extra || []);
+  const ordine = (prop, pid, n) => { DB.ordini = (DB.ordini || []).concat([{ id:"o136-" + n, proprietario:prop, persona_id:pid, data:"2026-11-25", modo:"sito", creato_il:"2026-11-25T10:00:00Z" }]);
+    DB.righe = (DB.righe || []).concat([{ id:"r136-" + n, proprietario:prop, ordine_id:"o136-" + n, codice:"900002", nome:"Shampoo Prova", quantita:1, prezzo:12.4 }]); };
+  const caso = async (prop, chiave, quando, lista, testo) => {
+    DB.persone = (salvaPersone || []).filter(x => ![AV, SG, NU].includes(x.proprietario)).concat(lista);
+    DB.seguimiGiorni = (salvaGiorni || []).filter(x => ![AV, SG, NU].includes(x.partner_id));
+    ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio:new Date(`2026-12-04T${quando}:00+01:00`) }, "#chiave=" + chiave));
+    await page.locator(".testata h1").waitFor(); await page.waitForTimeout(400);
+    while(await page.locator(".sheet").count()){ await page.click(".sheet [data-act=chiudi]").catch(() => {}); await page.waitForTimeout(200); }
+    await page.locator(testo).first().waitFor();
+  };
+  const testoDi = async sel => (await page.locator(sel).first().textContent()).replace(/\s+/g, " ").trim();   // il testo scritto (le maiuscole le fa lo stile)
+  const quante = async (sel, nome) => (await page.locator(sel).first().innerText()).split(nome).length - 1;
+  const foto = async titolo => { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(150);
+    for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120);
+      ritagli[tema].push({ titolo, png:await page.screenshot({ clip:{ x:0, y:0, width:360, height:640 } }) }); }
+    await page.emulateMedia({ colorScheme:"light" }); };
+  const fuori360 = () => page.evaluate(() => [...document.querySelectorAll(".appuntamento-cima *, .riga-appuntamento, .riga-appuntamento *")]
+    .filter(e => e.getBoundingClientRect().right > 360.5).length);
+  ordine(AV, id(10), 1); ordine(SG, id(20), 2); ordine(NU, id(30), 3);
+  const CARD = "#app .card.oggi-strategia";
+
+  // --- le regole del testo e dell'anticipo, una per una
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio:new Date("2026-12-04T09:00:00+01:00") }, "#chiave=" + "f1".repeat(16)));
+  await page.locator(".testata h1").waitFor();
+  const t = await page.evaluate(() => { const T = GROWUP_TEST, p = x => Object.assign({ nome:"Anna Bianchi", prossima_ora:"10:00:00" }, x);
+    return { a30:T.anticipoCima(p({})), a0:T.anticipoCima(p({ prossima_avviso:0 })), a60:T.anticipoCima(p({ prossima_avviso:60 })),
+      a120:T.anticipoCima(p({ prossima_avviso:120 })), a180:T.anticipoCima(p({ prossima_avviso:180 })), giorno:T.anticipoCima(p({ prossima_avviso:1440 })),
+      nessuno:T.anticipoCima(p({ prossima_avviso:-1 })), ore:[T.alleOra("10:00:00"), T.alleOra("18:30"), T.alleOra("01:00"), T.alleOra("09:05")],
+      verbi:[T.azioneAppuntamento(p({ prossima_come:"telefono" })), T.azioneAppuntamento(p({ prossima_come:"whatsapp" })),
+        T.azioneAppuntamento(p({ nome:"Luca Verdi", prossima_come:"whatsapp" })), T.azioneAppuntamento(p({ prossima_come:"persona" })),
+        T.azioneAppuntamento(p({ prossima_per:"contatto_persona" })), T.azioneAppuntamento(p({}))],
+      quando:[T.quandoCima({ stato:"arrivo", tra:10, p:p({}) }), T.quandoCima({ stato:"arrivo", tra:90, p:p({}) }), T.quandoCima({ stato:"arrivo", tra:60, p:p({}) }),
+        T.quandoCima({ stato:"arrivo", tra:1, p:p({}) }), T.quandoCima({ stato:"adesso", tra:0, p:p({}) }), T.quandoCima({ stato:"passato", tra:-40, p:p({}) })] }; });
+  check(t.a30 === 30 && t.a0 === 30 && t.a60 === 60 && t.a120 === 120 && t.a180 === 120 && t.giorno === 30 && t.nessuno === 30,
+    "136: in cima con l'anticipo del promemoria, tra 30 minuti e 2 ore; il giorno prima e nessun avviso: 30 (" + JSON.stringify(t) + ")");
+  check(t.ore.join("|") === "Alle 10|Alle 18:30|All'1|Alle 9:05", "136: «Alle 10», «Alle 18:30», «All'1», «Alle 9:05» (" + t.ore.join("|") + ")");
+  check(t.verbi.join("|") === "chiama Anna|scrivi ad Anna|scrivi a Luca|vedi Anna|vedi Anna|senti Anna", "136: il verbo dal Come, senza «senti» (" + t.verbi.join("|") + ")");
+  check(t.quando.join("|") === "Tra 10 minuti|Tra 1 ora e 30 minuti|Tra 1 ora|Tra 1 minuto|Adesso|Era alle 10", "136: «Tra…», «Adesso», «Era alle 10» (" + t.quando.join("|") + ")");
+  await ctx.close();
+
+  // --- 1. alle 9, Anna alle 18: la riga grigia sopra «La prossima cosa» (Marco); Anna non si ripete
+  await caso(AV, "f1".repeat(16), "09:00", persone(AV, 10, { prossima_ora:"18:00:00" }), CARD);
+  check(await testoDi(`${CARD} .riga-appuntamento .grow`) === "Alle 18 chiama Anna", "136: alle 9 la riga grigia «Alle 18 chiama Anna» (" + await testoDi(`${CARD} .riga-appuntamento .grow`) + ")");
+  check(!(await page.locator(".appuntamento-cima").count()), "136: alle 9 nessun appuntamento in cima");
+  check((await testoDi(`${CARD} .prossima-cosa`)).startsWith("La prossima cosa 1 di 2 oggi × Marco Rossi Lista"), "136: alle 9 «La prossima cosa» resta Marco (" + await testoDi(`${CARD} .prossima-cosa`) + ")");
+  check(await page.evaluate(c => { const card = document.querySelector(c), r = card.querySelector(".riga-appuntamento"), pc = card.querySelector(".prossima-cosa");
+    return !!(r.compareDocumentPosition(pc) & Node.DOCUMENT_POSITION_FOLLOWING); }, CARD), "136: la riga grigia sta sopra «La prossima cosa»");
+  check(await quante(CARD, "Anna") === 1 && await quante(CARD, "Marco") === 1, "136: alle 9 Anna e Marco una volta sola");
+  check((await testoDi(`${CARD} .binario-oggi:nth-of-type(2)`)).endsWith("Nessun altro cliente da sentire oggi."), "136: Fatturato: nessun altro cliente (" + await testoDi(`${CARD} .binario-oggi:nth-of-type(2)`) + ")");
+  check(await fuori360() === 0, "136: la riga grigia sta nei 360 px");
+  await foto("9:00 · appuntamento alle 18: la riga grigia e la prossima cosa");
+  await page.click(`${CARD} .riga-appuntamento .grow`); await page.waitForTimeout(250);
+  check((await page.locator(".testata h1").innerText()) === "I miei clienti" && (await page.locator("#app").innerText()).includes("Anna Bianchi"), "136: la riga grigia apre la scheda di Anna");
+  check(!errori.length, "136: alle 9 nessun errore"); await ctx.close();
+
+  // --- 2. alle 9:50, Anna alle 10: in cima, prima di tutto
+  await caso(AV, "f1".repeat(16), "09:50", persone(AV, 10, { prossima_ora:"10:00:00" }), CARD);
+  const cima = `${CARD} .appuntamento-cima`;
+  check(await testoDi(cima) === "Tra 10 minuti × Alle 10 chiama Anna Cliente Per sapere come va con Shampoo Prova Fatto Più tardi",
+    "136: alle 9:50 in cima «Tra 10 minuti · Alle 10 chiama Anna · Per sapere come va con Shampoo Prova» (" + await testoDi(cima) + ")");
+  check(await page.evaluate(c => { const card = document.querySelector(c); return card.querySelector(".appuntamento-cima") === card.querySelector(".prossima-cosa > :first-child")
+    && !card.innerText.includes("LA PROSSIMA COSA") && !card.innerText.toLowerCase().includes("la prossima cosa"); }, CARD), "136: l'appuntamento è la prima cosa, al posto di «La prossima cosa»");
+  check(await quante(CARD, "Anna") === 1 && await quante(CARD, "Marco") === 1, "136: alle 9:50 Anna una volta sola, Marco sotto");
+  check(!/si è trovat/i.test(await testoDi(cima)), "136: il motivo è neutro");
+  check(await fuori360() === 0, "136: il blocco in cima sta nei 360 px");
+  await foto("9:50 · appuntamento alle 10, in cima");
+  // passano 10 minuti: «Adesso»
+  await page.clock.fastForward("10:00"); await page.waitForTimeout(300);
+  check((await testoDi(cima)).startsWith("Adesso × Alle 10 chiama Anna"), "136: alle 10 «Adesso», senza toccare niente (" + await testoDi(cima) + ")");
+  // Fatto → «Com'è andata?» → Fatto: in cima torna Marco, Anna non c'è più
+  await page.click(`${cima} button[data-act=agenda-fatto]`);
+  check((await page.locator(".sheet h2").innerText()).includes("Com'è andata con Anna?"), "136: Fatto chiede com'è andata, come sempre");
+  await page.click(".sheet button[data-r=come_trovato]"); await page.locator(".sheet").waitFor({ state:"detached" }); await page.waitForTimeout(300);
+  check(!(await page.locator(".appuntamento-cima, .riga-appuntamento").count()), "136: dopo Fatto niente appuntamento in cima né riga grigia");
+  check((await testoDi(`${CARD} .prossima-cosa`)).startsWith("La prossima cosa 1 di 1 oggi × Marco Rossi Lista"), "136: dopo Fatto «La prossima cosa» è Marco (" + await testoDi(`${CARD} .prossima-cosa`) + ")");
+  check(await quante(CARD, "Anna") === 0 && await quante(CARD, "Marco") === 1, "136: dopo Fatto Anna non c'è più, Marco una volta");
+  await page.locator(".toast").first().waitFor({ state:"detached" }).catch(() => {});
+  await foto("Dopo «Fatto»: la prossima cosa è Marco");
+  check(!errori.length, "136: Fatto, nessun errore"); await ctx.close();
+
+  // --- 3. alle 9:50 «Più tardi»: il foglio con l'ora vuota; alle 15:30 → riga grigia, Marco in cima
+  await caso(AV, "f1".repeat(16), "09:50", persone(AV, 10, { prossima_ora:"10:00:00" }), CARD);
+  await page.click(`${cima} button[data-act=agenda]`);
+  await page.locator(".sheet h2", { hasText:"In agenda" }).waitFor();
+  check(await page.locator(".sheet input[name=ora]").inputValue() === "", "136: Più tardi: l'ora è vuota, da scegliere");
+  check(await page.locator(".sheet input[name=quando][value='2026-12-04']").isChecked() && await page.locator(".sheet input[name=come][value=telefono]").isChecked(),
+    "136: Più tardi: restano oggi e il telefono");
+  await page.fill(".sheet input[name=ora]", "15:30");
+  await page.click(".sheet form[data-form=agenda] button.primary"); await page.locator(".sheet").waitFor({ state:"detached" }); await page.waitForTimeout(300);
+  check(await testoDi(`${CARD} .riga-appuntamento .grow`) === "Alle 15:30 chiama Anna", "136: dopo Più tardi la riga grigia «Alle 15:30 chiama Anna» (" + await testoDi(`${CARD} .riga-appuntamento .grow`) + ")");
+  check((await testoDi(`${CARD} .prossima-cosa`)).includes("Marco Rossi") && !(await page.locator(".appuntamento-cima").count()), "136: dopo Più tardi in cima c'è Marco");
+  check(await quante(CARD, "Anna") === 1, "136: dopo Più tardi Anna una volta sola");
+  await page.locator(".toast").first().waitFor({ state:"detached" }).catch(() => {});
+  await foto("Dopo «Più tardi» (alle 15:30)");
+  check(!errori.length, "136: Più tardi, nessun errore"); await ctx.close();
+
+  // --- 4. alle 10:40: «Era alle 10 · Chiama Anna» resta in cima; Luca (alle 11, nel suo promemoria) gli passa davanti
+  await caso(AV, "f1".repeat(16), "10:40", persone(AV, 10, { prossima_ora:"10:00:00" }), CARD);
+  check((await testoDi(cima)).startsWith("Era alle 10 × Chiama Anna Cliente Per sapere come va con Shampoo Prova"), "136: alle 10:40 «Era alle 10 · Chiama Anna» in cima (" + await testoDi(cima) + ")");
+  await foto("10:40 · l'ora è passata: resta in cima");
+  await ctx.close();
+  await caso(AV, "f1".repeat(16), "10:40", persone(AV, 10, { prossima_ora:"10:00:00" },
+    [P(id(15), AV, "Luca Verdi", { fase:"invitato", prossima_data:"2026-12-04", prossima_ora:"11:00:00", prossima_per:"piano", prossima_come:"whatsapp" })]), CARD);
+  check((await testoDi(cima)).startsWith("Tra 20 minuti × Alle 11 scrivi a Luca Lista Per il piano"), "136: alle 10:40 Luca (alle 11) passa davanti ad Anna (" + await testoDi(cima) + ")");
+  check(await quante(CARD, "Anna") === 1 && await quante(CARD, "Luca") === 1, "136: Anna resta sotto, una volta sola");
+  await ctx.close();
+
+  // --- 5. senza modalità e senza motivo: «Alle 10 senti Anna», nessuna riga del motivo; Nessun avviso: in cima 30 minuti prima
+  await caso(AV, "f1".repeat(16), "09:29", persone(AV, 10, { prossima_ora:"10:00:00", prossima_come:null, prossima_per:"altro", prossima_avviso:-1 }), CARD);
+  check(!(await page.locator(".appuntamento-cima").count()) && (await testoDi(`${CARD} .riga-appuntamento .grow`)) === "Alle 10 senti Anna", "136: nessun avviso: alle 9:29 ancora la riga grigia");
+  await ctx.close();
+  await caso(AV, "f1".repeat(16), "09:30", persone(AV, 10, { prossima_ora:"10:00:00", prossima_come:null, prossima_per:"altro", prossima_avviso:-1 }), CARD);
+  check(await testoDi(cima) === "Tra 30 minuti × Alle 10 senti Anna Cliente Fatto Più tardi" && !(await page.locator(".motivo-cima").count()),
+    "136: senza modalità «senti», senza motivo nessuna riga; alle 9:30 in cima (" + await testoDi(cima) + ")");
+  await ctx.close();
+  // promemoria 2 ore prima: alle 8:00 in cima; il giorno prima: come 30 minuti
+  await caso(AV, "f1".repeat(16), "08:00", persone(AV, 10, { prossima_ora:"10:00:00", prossima_avviso:120 }), CARD);
+  check((await testoDi(cima)).startsWith("Tra 2 ore × Alle 10 chiama Anna"), "136: promemoria di 2 ore: alle 8 in cima (" + await testoDi(cima) + ")");
+  await ctx.close();
+  await caso(AV, "f1".repeat(16), "08:00", persone(AV, 10, { prossima_ora:"10:00:00", prossima_avviso:1440 }), CARD);
+  check(!(await page.locator(".appuntamento-cima").count()) && await page.locator(`${CARD} .riga-appuntamento .grow`).count() === 1, "136: promemoria il giorno prima: alle 8 solo la riga grigia");
+  await ctx.close();
+
+  // --- 6. Seguimi acceso: tutto in cima a «Da fare oggi», nessun riquadro in più, nessuna persona due volte
+  const DF = "#app .card.da-fare-oggi";
+  const lia = P(id(25), SG, "Lia Lista", { creato_il:"2026-10-01T10:00:00Z", prossima_data:"2026-12-04", prossima_per:"contatto" });
+  await caso(SG, "f2".repeat(16), "09:50", persone(SG, 20, { prossima_ora:"10:00:00" }, [lia]), DF);
+  check(await page.locator("#app .appuntamento-cima").count() === 1, "136: Seguimi: un solo blocco in cima");
+  check(await page.evaluate(df => !!document.querySelector(df + " > .appuntamento-cima"), DF), "136: Seguimi: l'appuntamento sta dentro «Da fare oggi»");
+  check((await testoDi(`${DF} .appuntamento-cima`)).startsWith("Tra 10 minuti × Alle 10 chiama Anna Cliente Per sapere come va con Shampoo Prova"), "136: Seguimi: «Alle 10 chiama Anna» in cima");
+  check(await quante(DF, "Anna") === 1 && await quante(DF, "Lia Lista") === 1 && await quante(DF, "Marco") === 1, "136: Seguimi: Anna, Lia e Marco una volta sola (Lia non è anche follow-up)");
+  check(!(await page.locator("#app .card.oggi-strategia .appuntamento-cima, #app .card.oggi-strategia .riga-appuntamento").count()), "136: Seguimi: niente di ripetuto in «Oggi per la tua strategia»");
+  await foto("Seguimi acceso · 9:50: in cima a «Da fare oggi»");
+  await ctx.close();
+  // Seguimi, Anna con il solo appuntamento (senza ordine) e senza ora: non sparisce più, è tra «Anche da sentire»
+  await caso(SG, "f2".repeat(16), "09:00", persone(SG, 40, {}), DF);
+  check((await testoDi(`${DF} .anche`)).includes("Anna Bianchi"), "136: Seguimi: un cliente con il solo appuntamento è tra «Anche da sentire» (" + await testoDi(DF) + ")");
+  await ctx.close();
+  await caso(SG, "f2".repeat(16), "09:00", persone(SG, 20, { prossima_ora:"18:00:00" }), DF);
+  check(await testoDi(`${DF} .riga-appuntamento .grow`) === "Alle 18 chiama Anna" && await quante(DF, "Anna") === 1, "136: Seguimi alle 9: la riga grigia in «Da fare oggi», Anna una volta");
+  await ctx.close();
+
+  // --- 7. chi inizia (versione semplificata): nella card «La prossima cosa»; il passo del percorso aspetta
+  const OL = "#app .card.oggi-lista";
+  await caso(NU, "f3".repeat(16), "09:00", persone(NU, 30, { prossima_ora:"18:00:00" }), OL);
+  check(await page.evaluate(() => GROWUP_TEST.versioneSemplice()), "136: Nadia è nella versione semplificata");
+  check(await testoDi(`${OL} .riga-appuntamento .grow`) === "Alle 18 chiama Anna" && (await testoDi(OL)).includes("dal tuo percorso"), "136: chi inizia alle 9: la riga grigia sopra il passo del percorso");
+  check(await quante(OL, "Anna") === 1, "136: chi inizia alle 9: Anna una volta");
+  await foto("Chi inizia · 9:00: riga grigia e passo del percorso");
+  await ctx.close();
+  await caso(NU, "f3".repeat(16), "09:50", persone(NU, 30, { prossima_ora:"10:00:00" }), OL);
+  check((await testoDi(`${OL} .appuntamento-cima`)).startsWith("Tra 10 minuti × Alle 10 chiama Anna") && !(await testoDi(OL)).includes("dal tuo percorso")
+    && (await testoDi("#app .card.percorso-partenza")).includes("Fissa"), "136: chi inizia alle 9:50: l'appuntamento in cima, il passo resta nella card del percorso");
+  check(await quante(OL, "Anna") === 1 && await page.locator("#app .card.oggi-lista").count() === 1, "136: chi inizia: nessuna card in più, Anna una volta");
+  await foto("Chi inizia · 9:50: l'appuntamento in cima");
+  check(!errori.length, "136: nessun errore nella pagina");
+  await ctx.close();
+
+  // --- 8. sicurezza: un nome, una nota e un prodotto con codice HTML restano testo (in cima e nella riga grigia)
+  const xss = "<img src=x onerror=window.__xss136=1>";
+  DB.righe = DB.righe.map(r => r.id === "r136-1" ? Object.assign({}, r, { nome:xss }) : r);
+  await caso(AV, "f1".repeat(16), "09:50", persone(AV, 10, { nome:"Anna " + xss, prossima_ora:"10:00:00", prossima_nota:"<b>nota</b>" + xss },
+    [P(id(16), AV, "Ugo " + xss, { fase:"invitato", prossima_data:"2026-12-04", prossima_ora:"18:00:00", prossima_per:"piano" })]), CARD);
+  await page.waitForTimeout(300);
+  check(await page.evaluate(() => !window.__xss136 && !document.querySelector(".appuntamento-cima img, .riga-appuntamento img, .appuntamento-cima b")),
+    "136: nome, nota e prodotto con codice HTML non diventano codice");
+  check((await testoDi(cima)).includes("<b>nota</b>") && (await testoDi(cima)).includes(xss), "136: il codice HTML si vede come testo");
+  await ctx.close();
+  DB.righe = DB.righe.map(r => r.id === "r136-1" ? Object.assign({}, r, { nome:"Shampoo Prova" }) : r);
+
+  await tavola(S + "/e2e/136-appuntamento-cima-light.png", ritagli.light); await tavola(S + "/e2e/136-appuntamento-cima-dark.png", ritagli.dark, true);
+  DB.partners = salvaPartners; DB.persone = salvaPersone; DB.seguimi = salvaSeguimi; DB.seguimiGiorni = salvaGiorni; DB.ordini = salvaOrdini; DB.righe = salvaRighe;
 }
 
 await browser.close();
