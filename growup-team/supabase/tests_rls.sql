@@ -2718,6 +2718,125 @@ begin
                            '072: tutti e due gli import salvano la fotografia');
   end;
 
+  -- ---- 073: il primo ordine, deciso una volta sola (la prima mappa con VP dal mese di iscrizione) ----
+  declare
+    po1 uuid; po2 uuid; po3 uuid; po4 uuid; po5 uuid; po6 uuid;
+    un73 constant uuid := '00000000-0000-0000-0000-0000000000e7';
+    nn uuid; kn text;
+  begin
+    execute 'reset role';
+    -- persone di prova sotto A, che non usano l'app (codici inventati)
+    insert into public.partners (nome, sponsor_id, stato, creato_da, codice_amway, data_iscrizione)
+      values ('Primo Promo', a, 'gestito', a, '9107301', '2026-11-27') returning id into po1;
+    insert into public.partners (nome, sponsor_id, stato, creato_da, codice_amway, data_iscrizione)
+      values ('Primo Sotto', a, 'gestito', a, '9107302', '2026-11-19') returning id into po2;
+    insert into public.partners (nome, sponsor_id, stato, creato_da, codice_amway, data_iscrizione)
+      values ('Primo Tardi', a, 'gestito', a, '9107303', '2026-10-01') returning id into po3;
+    insert into public.partners (nome, sponsor_id, stato, creato_da, codice_amway, data_iscrizione)
+      values ('Primo Chiusura', a, 'gestito', a, '9107304', '2026-10-02') returning id into po4;
+    insert into public.partners (nome, sponsor_id, stato, creato_da, codice_amway)
+      values ('Primo Senza Data', a, 'gestito', a, '9107305') returning id into po5;
+    insert into public.partners (nome, sponsor_id, stato, creato_da, codice_amway, data_iscrizione)
+      values ('Primo Prima', a, 'gestito', a, '9107306', '2026-11-10') returning id into po6;
+
+    -- ordine a fine mese: la mappa di novembre (scaricata il 1° dicembre) con 51,15 VP, poi dicembre a 0
+    insert into public.numeri_mese (partner_id, mese, vpp, vpg, dati_al) values (po1, '2026-11-01', 51.15, 51.15, '2026-12-01 08:06:52+00');
+    insert into public.numeri_mese (partner_id, mese, vpp, vpg, dati_al) values (po1, '2026-12-01', 0, 0, '2026-12-04 07:22:06+00');
+    perform growup_test.ok((select mese = '2026-11-01' and vpp = 51.15 and dati_al = '2026-12-01 08:06:52+00' from public.primi_ordini where partner_id = po1),
+                           '073: la prima mappa con VP si salva (mese, VP e data della mappa)');
+    perform growup_test.ok(public.primo_ordine_esito(po1, '2026-12-04') = 'promozione',
+                           '073: 51,15 VP nella mappa di novembre: promozione, anche se dicembre riparte da 0');
+    -- un'altra mappa di novembre, più recente e con più VP: non conta più
+    update public.numeri_mese set vpp = 80, dati_al = '2026-12-03 10:00+00' where partner_id = po1 and mese = '2026-11-01';
+    perform growup_test.ok((select vpp = 51.15 and dati_al = '2026-12-01 08:06:52+00' from public.primi_ordini where partner_id = po1),
+                           '073: più mappe nello stesso mese: resta la prima vista');
+
+    -- sotto i 50: novembre a 0, dicembre 15,17; poi dicembre a 60 e gennaio a 70: resta «sotto»
+    insert into public.numeri_mese (partner_id, mese, vpp, vpg, dati_al) values (po2, '2026-11-01', 0, 0, '2026-12-01 08:06:52+00');
+    perform growup_test.ok(not exists (select 1 from public.primi_ordini where partner_id = po2), '073: una mappa a 0 VP non è il primo ordine');
+    insert into public.numeri_mese (partner_id, mese, vpp, vpg, dati_al) values (po2, '2026-12-01', 15.17, 15.17, '2026-12-04 07:22:06+00');
+    perform growup_test.ok(public.primo_ordine_esito(po2, '2026-12-04') = 'sotto', '073: 15,17 VP entro i 30 giorni: sotto i 50');
+    update public.numeri_mese set vpp = 60, dati_al = '2026-12-12 09:00+00' where partner_id = po2 and mese = '2026-12-01';
+    insert into public.numeri_mese (partner_id, mese, vpp, vpg, dati_al) values (po2, '2027-01-01', 70, 70, '2027-01-10 09:00+00');
+    perform growup_test.ok((select vpp from public.primi_ordini where partner_id = po2) = 15.17
+                           and public.primo_ordine_esito(po2, '2027-01-15') = 'sotto',
+                           '073: le mappe dopo (60 e 70 VP) non cambiano l''esito: resta sotto i 50');
+
+    -- nessun ordine: il giorno 30 si aspetta ancora, il giorno 31 «non fatto»; l'ordine al giorno 40 non cambia l'esito
+    perform growup_test.ok(public.primo_ordine_esito(po3, '2026-10-31') = 'attesa', '073: il giorno 30 senza mappa con VP: ancora in attesa');
+    perform growup_test.ok(public.primo_ordine_esito(po3, '2026-11-01') = 'non_fatto', '073: il giorno 31 senza mappa con VP: non fatto');
+    insert into public.numeri_mese (partner_id, mese, vpp, vpg, dati_al) values (po3, '2026-11-01', 60, 60, '2026-11-10 09:00+00');
+    perform growup_test.ok(exists (select 1 from public.primi_ordini where partner_id = po3)
+                           and public.primo_ordine_esito(po3, '2026-11-10') = 'non_fatto',
+                           '073: il primo ordine al giorno 40 si salva, ma l''esito resta «non fatto»');
+
+    -- la mappa di ottobre scaricata il 2 novembre (giorno 31) conta come 31 ottobre (giorno 29): promozione
+    insert into public.numeri_mese (partner_id, mese, vpp, vpg, dati_al) values (po4, '2026-10-01', 55, 55, '2026-11-02 08:00+00');
+    perform growup_test.ok(public.giorno_primo_ordine('2026-10-01', '2026-11-02 08:00+00') = '2026-10-31'
+                           and public.primo_ordine_esito(po4, '2026-11-05') = 'promozione',
+                           '073: la mappa del 1°-5 del mese con i dati del mese prima conta nel suo mese');
+
+    -- la data di iscrizione arriva dopo la mappa: il primo ordine si cerca allora
+    insert into public.numeri_mese (partner_id, mese, vpp, vpg, dati_al) values (po5, '2026-11-01', 40, 40, '2026-11-20 08:00+00');
+    perform growup_test.ok(public.primo_ordine_esito(po5) is null, '073: senza data di iscrizione nessun esito');
+    update public.partners set data_iscrizione = '2026-11-05' where id = po5;
+    perform growup_test.ok((select vpp from public.primi_ordini where partner_id = po5) = 40
+                           and public.primo_ordine_esito(po5, '2026-11-25') = 'sotto', '073: con la data di iscrizione il primo ordine c''è e ha il suo esito');
+    -- la data di iscrizione arriva dopo una mappa di un mese prima: quel primo ordine non vale, si cerca dal nuovo mese
+    update public.partners set data_iscrizione = '2026-12-02' where id = po5;
+    perform growup_test.ok(not exists (select 1 from public.primi_ordini where partner_id = po5), '073: un primo ordine salvato prima del mese di iscrizione si toglie');
+    -- una mappa di prima del mese di iscrizione non conta
+    insert into public.numeri_mese (partner_id, mese, vpp, vpg, dati_al) values (po6, '2026-10-01', 30, 30, '2026-10-20 08:00+00');
+    perform growup_test.ok(not exists (select 1 from public.primi_ordini where partner_id = po6), '073: una mappa prima del mese di iscrizione non conta');
+    -- la data di iscrizione cambia a un mese dopo il primo ordine salvato: si ricalcola
+    insert into public.numeri_mese (partner_id, mese, vpp, vpg, dati_al) values (po6, '2026-11-01', 20, 20, '2026-11-20 08:00+00'),
+      (po6, '2026-12-01', 90, 90, '2026-12-03 08:00+00');
+    update public.partners set data_iscrizione = '2026-12-01' where id = po6;
+    perform growup_test.ok((select mese = '2026-12-01' and vpp = 90 from public.primi_ordini where partner_id = po6),
+                           '073: con la data di iscrizione spostata dopo, il primo ordine si ricalcola');
+
+    -- chi la legge: R e A sì, C (un'altra linea) no; nessuno la scrive dal telefono, l'esito non si chiama dal telefono
+    perform growup_test.come(u5);
+    perform growup_test.ok((select count(*) from public.primi_ordini where partner_id in (po1, po2, po3)) = 3, '073: A legge il primo ordine del suo gruppo');
+    perform growup_test.deve_fallire(format('update public.primi_ordini set vpp = 99 where partner_id = %L', po2), '073: nessuno cambia il primo ordine dall''app');
+    perform growup_test.deve_fallire(format('delete from public.primi_ordini where partner_id = %L', po2), '073: nessuno cancella il primo ordine dall''app');
+    perform growup_test.deve_fallire(format('insert into public.primi_ordini (partner_id, mese, vpp, dati_al) values (%L, %L, 5, now())', a, '2026-11-01'),
+                                     '073: nessuno aggiunge un primo ordine dall''app');
+    perform growup_test.deve_fallire(format('select public.salva_primo_ordine(%L)', po2), '073: il salvataggio non si chiama dal telefono');
+    perform growup_test.deve_fallire(format('select public.primo_ordine_esito(%L)', po2), '073: l''esito non si chiama dal telefono');
+    perform growup_test.come(u1);
+    perform growup_test.ok((select count(*) from public.primi_ordini where partner_id in (po1, po2, po3)) = 3, '073: R (sopra A) lo legge');
+    perform growup_test.deve_fallire(format('update public.primi_ordini set vpp = 99 where partner_id = %L', po2), '073: nemmeno l''admin lo cambia dall''app');
+    perform growup_test.come(u4);
+    perform growup_test.ok(not exists (select 1 from public.primi_ordini where partner_id in (po1, po2, po3, po4, po5, po6)),
+                           '073: C, un''altra linea, non vede il primo ordine del gruppo di A');
+    -- un telefono anonimo non collegato a un profilo non vede niente; senza accesso si rifiuta
+    execute 'reset role';
+    insert into auth.users (id, aud, role) values ('00000000-0000-0000-0000-0000000000e8', 'authenticated', 'authenticated');
+    perform growup_test.come('00000000-0000-0000-0000-0000000000e8');
+    perform growup_test.ok(public.my_partner_id() is null and (select count(*) from public.primi_ordini) = 0,
+                           '073: un telefono non collegato non vede nessun primo ordine');
+    perform growup_test.come(null);
+    perform growup_test.deve_fallire('select * from public.primi_ordini', '073: senza accesso la tabella non si legge');
+
+    -- l'avviso della fase 3 sotto i 50: niente complimento; partenze() dà i VP del primo ordine salvato
+    execute 'reset role';
+    insert into auth.users (id, aud, role) values (un73, 'authenticated', 'authenticated');
+    kn := growup_test.invito(a, 'Nuovo Sotto', '8000073');
+    perform growup_test.come(un73);
+    nn := (public.entra_con_invito(kn, current_date - 3)->'profilo'->>'id')::uuid;
+    execute 'reset role';
+    insert into public.numeri_mese (partner_id, mese, vpp, vpg, dati_al) values (nn, date_trunc('month', current_date)::date, 15, 15, now());
+    update public.numeri_mese set vpp = 60 where partner_id = nn;
+    perform public.avvisa_primi_ordini();
+    perform growup_test.ok((select corpo from public.notifiche_eventi where partner_id = a and chiave = 'fase3-' || nn)
+                             = 'Una persona che hai invitato ha fatto il primo ordine.',
+                           '073: fase 3 con il primo ordine sotto i 50: l''avviso senza complimento');
+    perform growup_test.come(u5);
+    perform growup_test.ok((select vp_dal_ingresso from public.partenze() where id = nn) = 15,
+                           '073: partenze() dà i VP del primo ordine salvato (15), non della mappa più recente (60)');
+  end;
+
   -- ---- Nessuna tabella senza RLS ----
   execute 'reset role';
   perform growup_test.ok(not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity),

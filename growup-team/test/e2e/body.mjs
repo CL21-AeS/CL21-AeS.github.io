@@ -9909,6 +9909,66 @@ const controllaModello = async (pg, chi, vp) => {
   DB.foto = DB.foto.filter(x => !String(x.codice).startsWith("79250"));
 }
 
+// 126. Il primo ordine, la regola unica (4 dicembre 2026, punto 2 di Stefano): conta la PRIMA mappa importata, dal mese di
+//      iscrizione, con VP personali maggiori di 0, salvata una volta sola (073, primi_ordini): «promozione» entro i 30 giorni
+//      con almeno 50 VP, «sotto» con meno (resta così anche se le mappe dopo superano i 50), «non_fatto» dopo 30 giorni
+//      senza mappa con VP (anche se l'ordine arriva dopo), «attesa» prima. Il giorno della mappa è quello di scaricamento,
+//      al più tardi l'ultimo giorno del suo mese; il giorno dell'iscrizione è il giorno 0. Una funzione sola: esitoPrimoOrdine.
+//      Il telefono è al 4 dicembre 2026 (orologio).
+{
+  const id = n => "a1260000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const ora = "2026-12-04T08:00:00.000Z", chiave = "c6".repeat(16);
+  const gestito = (n, nome, isc) => ({ id:id(n), nome, sponsor_id:id(10), stato:"gestito", gestore_id:id(10), codice_amway:"79260" + String(n).padStart(2, "0"),
+    partenza_confermata_il:ora, creato_il:"2026-10-01T10:00:00.000Z", data_iscrizione:isc });
+  DB.partners.push({ id:id(10), nome:"Tina Regola", sponsor_id:"R", stato:"attivo", codice_invito:"TR10XX", codice_amway:"7926010", chiave,
+    privacy_accettata_il:"2025-01-01T10:00:00.000Z", confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-01T10:00:00.000Z",
+    ultimo_aggiornamento:ora, data_iscrizione:"2024-01-10" });
+  DB.partners.push(gestito(11, "Ema Promo", "2026-11-27"), gestito(12, "Anna Sotto", "2026-11-19"), gestito(13, "Ugo Attesa", "2026-11-20"),
+    gestito(14, "Nino Trenta", "2026-11-04"), gestito(15, "Olga Scaduta", "2026-11-03"), gestito(16, "Pio Quaranta", "2026-10-24"));
+  const riga = (n, mese, vpp, dati_al) => ({ visto_da:"R", partner_id:id(n), mese, vpp, vpg:vpp, percentuale:null, linee:[], nascoste:false, dati_al });
+  DB.numeri = (DB.numeri || []).filter(x => !String(x.partner_id).startsWith("a1260000")).concat([
+    riga(11, "2026-11", 51.15, "2026-12-01T08:06:52.000Z"), riga(11, "2026-12", 0, "2026-12-04T07:22:06.000Z"),      // ordine a fine novembre
+    riga(12, "2026-11", 0, "2026-12-01T08:06:52.000Z"), riga(12, "2026-12", 15.17, "2026-12-04T07:22:06.000Z"),      // sotto i 50
+    riga(16, "2026-12", 30, "2026-12-03T08:00:00.000Z")]);                                                          // al giorno 40
+  ({ ctx, page } = await apri({ orologio:new Date("2026-12-04T10:00:00+01:00") }, "#chiave=" + chiave));
+  await page.locator(".testata h1").waitFor(); await page.waitForTimeout(300);
+  const esito = n => page.evaluate(pid => JSON.parse(JSON.stringify(GROWUP_TEST.esitoPrimoOrdine(pid))), id(n));
+  check(await page.evaluate(() => GROWUP_TEST.oggi()) === "2026-12-04", "126: il telefono è al 4 dicembre 2026");
+  let e = await esito(11);
+  check(e.stato === "promozione" && e.ordine.vp === 51.15 && e.ordine.mese === "2026-11" && e.ordine.giorno === "2026-11-30" && e.restano === 23,
+    "126: ordine a fine novembre nella mappa del 1° dicembre: promozione, anche se dicembre è a 0 (" + JSON.stringify(e) + ")");
+  check(await page.evaluate(() => GROWUP_TEST.giornoPrimoOrdine("2026-11-01", "2026-12-01T08:06:52.000Z")) === "2026-11-30"
+    && await page.evaluate(() => GROWUP_TEST.giornoPrimoOrdine("2026-12-01", "2026-12-04T07:22:06.000Z")) === "2026-12-04",
+    "126: la mappa del 1° del mese con i dati del mese prima conta nel suo mese; quella del mese in corso il giorno in cui è scaricata");
+  e = await esito(12);
+  check(e.stato === "sotto" && e.ordine.vp === 15.17 && e.ordine.giorno === "2026-12-04", "126: 15,17 VP entro i 30 giorni: sotto i 50 (" + JSON.stringify(e) + ")");
+  e = await esito(13);
+  check(e.stato === "attesa" && !e.ordine && e.giorno === 14 && e.restano === 16 && e.fine === "2026-12-20", "126: nessuna mappa con VP, giorno 14: in attesa, restano 16 giorni");
+  e = await esito(14);
+  check(e.stato === "attesa" && e.giorno === 30 && e.restano === 0 && e.finestra, "126: il giorno 30 si aspetta ancora (l'ultimo dei 30)");
+  e = await esito(15);
+  check(e.stato === "non_fatto" && !e.ordine && e.giorno === 31 && !e.finestra, "126: il giorno 31 senza mappa con VP: non fatto");
+  e = await esito(16);
+  check(e.stato === "non_fatto" && e.ordine && e.ordine.vp === 30 && e.giorno === 41, "126: il primo ordine al giorno 40: c'è, ma l'esito resta «non fatto»");
+  // più mappe nello stesso mese: la mappa di dicembre di Anna più recente con 60 VP non conta più
+  await mappaIn(page, id(12), 60, 60, { mese:"2026-12", dati_al:"2026-12-04T09:30:00.000Z" });
+  e = await esito(12);
+  check(e.stato === "sotto" && e.ordine.vp === 15.17 && await page.evaluate(id => GROWUP_TEST.st.riep.find(r => r.partner_id === id).vp_personali, id(12)) === 60,
+    "126: più mappe nello stesso mese: resta la prima vista (15,17, sotto i 50), anche se la nuova ha 60 VP");
+  // e una mappa del mese dopo sopra i 50 non cambia niente
+  await page.evaluate(id => { const db = window.__DB; db.numeri.push({ visto_da:"R", partner_id:id, mese:"2027-01", vpp:70, vpg:70, linee:[], dati_al:"2026-12-04T09:40:00.000Z" });
+    document.dispatchEvent(new Event("visibilitychange")); }, id(12));
+  await page.waitForTimeout(400);
+  check((await esito(12)).stato === "sotto", "126: una mappa successiva sopra i 50 non cambia l'esito");
+  // senza data di iscrizione nessun esito
+  check((await page.evaluate(() => JSON.parse(JSON.stringify(GROWUP_TEST.esitoPrimoOrdine("nessuno"))))).stato === null, "126: senza data di iscrizione nessun esito");
+  await ctx.close();
+  check(!errori.length, "126: nessun errore nella pagina");
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1260000"));
+  DB.numeri = DB.numeri.filter(x => !String(x.partner_id).startsWith("a1260000"));
+  delete DB.primi;
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }
