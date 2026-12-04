@@ -454,14 +454,14 @@ begin
   mese_prec := (date_trunc('month', current_date) - interval '1 day')::date;
   perform growup_test.ok(not public.mese_aperto(current_date - 70), 'mese_aperto: due mesi fa no');
   perform growup_test.ok(public.mese_aperto(current_date), 'mese_aperto: oggi sì');
-  -- 074: niente termine del giorno 5: il mese precedente resta aperto in qualsiasi giorno del mese in corso
+  -- 075: niente termine del giorno 5: il mese precedente resta aperto in qualsiasi giorno del mese in corso
   perform growup_test.ok(public.mese_aperto((date_trunc('month', current_date) - interval '1 month')::date)
                          and public.mese_aperto((date_trunc('month', current_date) - interval '1 day')::date),
-                         '074: mese_aperto: il mese precedente sì, dal 1° all''ultimo giorno');
+                         '075: mese_aperto: il mese precedente sì, dal 1° all''ultimo giorno');
   perform growup_test.ok(not public.mese_aperto((date_trunc('month', current_date) - interval '1 month' - interval '1 day')::date),
-                         '074: mese_aperto: due mesi fa no');
+                         '075: mese_aperto: due mesi fa no');
   perform growup_test.ok(not exists (select 1 from public.settings where chiave = 'chiusura_mese_giorno'),
-                         '074: l''impostazione del giorno di chiusura non c''è più');
+                         '075: l''impostazione del giorno di chiusura non c''è più');
   execute 'reset role';
   -- 063: si congelano solo i numeri di chi ha la mappa del mese (qui solo A)
   insert into public.numeri_mese (partner_id, mese, vpp, vpg, dati_al) values (a, date_trunc('month', mese_prec)::date, 55, 155, now());
@@ -1008,6 +1008,8 @@ begin
   perform growup_test.ok(not exists (select 1 from public.ordini_in_attesa()), '064: quando la mappa mostra il primo ordine non è più in attesa');
   perform growup_test.ok((select pz.vp_dal_ingresso from public.partenze() pz where pz.nome = 'Nuovo Guida') = 30,
                          '063: il primo ordine del nuovo dalla prima mappa che ne mostra (30 VP), non dagli ordini scritti');
+  perform growup_test.ok((select not pz.altra_linea from public.partenze() pz where pz.nome = 'Nuovo Guida'),
+                         '074: chi l''ha invitato ed è sopra di lui lo segue (non è «altra linea»)');
   insert into public.partenza_tolti (nuovo_id, fase) select pz.id, 2 from public.partenze() pz where pz.nome = 'Nuovo Guida';
   perform growup_test.ok((select count(*) from public.partenza_tolti) = 1, '060: A toglie il suo nuovo con la ×');
   select pz.id into pq from public.partenze() pz where pz.nome = 'Nuovo Guida';
@@ -1193,7 +1195,7 @@ begin
     perform growup_test.ok(corpo39 like '3 persone da risentire · 1 cliente da sentire%', '039: alle 8:30 il riepilogo di B, senza nomi');
     perform growup_test.ok(fuori39 = 0, '039: fuori dalle 8:30 niente riepilogo');
     perform growup_test.ok(dopo39 = 0, '039: il riepilogo non si manda due volte');
-    -- 074: nei primi giorni del mese nessuna frase sulla chiusura del mese; il Seguimi resta
+    -- 075: nei primi giorni del mese nessuna frase sulla chiusura del mese; il Seguimi resta
     declare
       g74 date := (date_trunc('month', oggi39) + interval '2 days')::date;
       alle74 timestamptz := (g74 + time '08:31') at time zone 'Europe/Rome';
@@ -1206,7 +1208,7 @@ begin
       c74 := (select corpo from public.notifiche_da_inviare(alle74) where partner_id = b and chiave like 'mattino-%');
       execute 'reset role';
       perform growup_test.ok(c74 like '%le azioni del Seguimi sono pronte%' and c74 not like '%si chiude%' and c74 not like '%chiusura%',
-                             '074: il 3 del mese «Growup · oggi» con il Seguimi e senza la chiusura del mese (' || coalesce(c74, 'niente') || ')');
+                             '075: il 3 del mese «Growup · oggi» con il Seguimi e senza la chiusura del mese (' || coalesce(c74, 'niente') || ')');
       delete from public.notifiche_previste where partner_id = b and giorno = g74 and giorno <> oggi39;
     end;
     -- 063: «mancano X VP» negli ultimi giorni del mese, dalla mappa del mese (con la sua data), mai dai numeri del telefono
@@ -2859,6 +2861,47 @@ begin
     perform growup_test.come(u5);
     perform growup_test.ok((select vp_dal_ingresso from public.partenze() where id = nn) = 15,
                            '073: partenze() dà i VP del primo ordine salvato (15), non della mappa più recente (60)');
+  end;
+
+  -- ---- 074: il primo ordine lo vedono la persona e la sua upline nella mappa, mai chi l'ha invitata da un'altra linea ----
+  declare
+    xl uuid;
+  begin
+    execute 'reset role';
+    -- una persona entrata con il link di C e messa dalla mappa sotto A (un'altra linea): codice inventato
+    insert into public.partners (nome, sponsor_id, stato, creato_da, codice_amway, data_iscrizione, invitato_da, privacy_accettata_il, confermato_il)
+      values ('Invitato Altra Linea', c, 'attivo', c, '9107401', current_date - 3, c, now(), now()) returning id into xl;
+    update public.partners set sponsor_id = a where id = xl;   -- l'import della mappa la mette sotto A
+    perform growup_test.ok((select invitato_da from public.partners where id = xl) = c, '074: resta segnato chi l''ha invitata');
+    -- prima della mappa: l'ordine confermato in attesa lo sa solo la sua upline
+    insert into public.ordini_personali (proprietario, stato, data, vp, confermato_il) values (xl, 'confermato', current_date, 20, now());
+    perform growup_test.come(u4);   -- C
+    perform growup_test.ok(not exists (select 1 from public.ordini_in_attesa() oa where oa.id = xl),
+                           '074: C non sa dell''ordine in attesa di chi è in un''altra linea');
+    perform growup_test.come(u5);   -- A
+    perform growup_test.ok(exists (select 1 from public.ordini_in_attesa(xl)), '074: A, sopra di lei, sa dell''ordine in attesa');
+    execute 'reset role';
+    insert into public.numeri_mese (partner_id, mese, vpp, vpg, dati_al) values (xl, date_trunc('month', current_date)::date, 20, 20, now());
+    perform growup_test.ok(exists (select 1 from public.primi_ordini where partner_id = xl), '074: il primo ordine si salva');
+    perform public.avvisa_primi_ordini();
+    perform growup_test.ok(not exists (select 1 from public.notifiche_eventi where partner_id = c and chiave = 'fase3-' || xl),
+                           '074: chi ha invitato da un''altra linea non riceve l''avviso del primo ordine');
+    perform growup_test.ok(exists (select 1 from public.notifiche_eventi where partner_id = a and chiave = 'fase3-' || xl),
+                           '074: lo sponsor nella mappa riceve l''avviso del primo ordine');
+    perform growup_test.come(u4);   -- C
+    perform growup_test.ok(not exists (select 1 from public.primi_ordini where partner_id = xl),
+                           '074: C, che l''ha invitata ma è in un''altra linea, non vede il primo ordine');
+    perform growup_test.ok((select vp_dal_ingresso is null and altra_linea from public.partenze() where id = xl),
+                           '074: partenze() a C: niente VP del primo ordine, «altra linea»');
+    perform growup_test.come(u5);   -- A, lo sponsor nella mappa
+    perform growup_test.ok(exists (select 1 from public.primi_ordini where partner_id = xl), '074: A, sopra di lei nella mappa, vede il primo ordine');
+    perform growup_test.ok((select vp_dal_ingresso = 20 and not altra_linea from public.partenze(xl)), '074: partenze() ad A: i VP del primo ordine');
+    perform growup_test.come(u1);   -- R, più su
+    perform growup_test.ok(exists (select 1 from public.primi_ordini where partner_id = xl), '074: R, più su nella upline, vede il primo ordine');
+    perform growup_test.come(u3);   -- B: sotto A, ma non sopra di lei
+    perform growup_test.ok(not exists (select 1 from public.primi_ordini where partner_id = xl), '074: chi non è sopra di lei nella mappa non vede il primo ordine');
+    perform growup_test.come(null);
+    perform growup_test.deve_fallire(format('select public.vedo_primo_ordine(%L)', xl), '074: anon non chiede');
   end;
 
   -- ---- Nessuna tabella senza RLS ----

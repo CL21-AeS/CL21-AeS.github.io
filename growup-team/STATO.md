@@ -3,23 +3,38 @@
 Ultimo aggiornamento: 4 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
-## Niente più termine del giorno 5 (4 dicembre 2026, punto 2 di Stefano, app v154, migrazioni 074 e 074b da applicare)
+## Niente più termine del giorno 5 (4 dicembre 2026, punto 2 di Stefano, app v155, migrazioni 075 e 075b da applicare)
 
 - **Perché**: Stefano ha verificato che Amway non permette a nessuno di modificare le mappe di un mese chiuso; una mappa del mese
   precedente importata dopo la chiusura è identica a quella già presente. Il mese di una mappa lo decide solo il «Mese di
   competenza» del report (046): il 5 non entrava in nessun calcolo dell'import (diagnosi del 4 dicembre).
 - **Registrazioni** (contatti, inviti, piani, clienti…): il mese in corso e il mese precedente, **in qualsiasi giorno** (prima il
-  precedente solo fino al giorno 5). Mai nel futuro, mai due mesi fa. Database: `mese_aperto` (074); app: `primaDataAperta()`
+  precedente solo fino al giorno 5). Mai nel futuro, mai due mesi fa. Database: `mese_aperto` (075); app: `primaDataAperta()`
   (le attività della scheda partner dal 1° del mese prima) e il messaggio `mese_chiuso` senza «fino al giorno 5».
 - **Notifica «Growup · oggi»**: tolta solo la frase «il mese di … si chiude il 5»; le altre parti restano.
 - **Profilo** (copia dei dati, solo admin): «Una volta al mese.» al posto di «… dopo la chiusura del giorno 5».
 - Tolta l'impostazione `chiusura_mese_giorno` (database e versione di prova). Lo storico congelato (`monthly_totals`) dalla 063
-  non lo legge più l'app: tabella e dati restano, si ferma solo l'attività pianificata del giorno 5 (`074b`, solo su Supabase).
-  Per toglierla: `074_senza_termine_togli.sql` (e `006b` per rimettere l'attività pianificata).
-- **Da applicare al database vero dopo l'unione della PR, con l'ok di Stefano**: 074, poi 074b.
+  non lo legge più l'app: tabella e dati restano, si ferma solo l'attività pianificata del giorno 5 (`075b`, solo su Supabase).
+  Per toglierla: `075_senza_termine_togli.sql` (e `006b` per rimettere l'attività pianificata).
+- **Da applicare al database vero dopo l'unione della PR, con l'ok di Stefano**: 075, poi 075b.
 Test: database (il mese precedente aperto dal 1° all'ultimo giorno, due mesi fa no, impostazione tolta, il 3 del mese la notifica
-con il Seguimi e senza la chiusura); interfaccia sezione 131 (3 e 10 dicembre: mese precedente aperto, nessun testo sul giorno 5
-in Io, Gruppo, Obiettivo e Profilo, 360 px; anteprime `design/anteprime/131-senza-termine-light/dark.png`).
+con il Seguimi e senza la chiusura); interfaccia sezione 132 (3 e 10 dicembre: mese precedente aperto, nessun testo sul giorno 5
+in Io, Gruppo, Obiettivo e Profilo, 360 px; anteprime `design/anteprime/132-senza-termine-light/dark.png`).
+## Il primo ordine lo vedono la persona e la sua upline (4 dicembre 2026, punto 2 di Stefano, app v154, migrazione 074)
+
+- La regola dell'app vale anche per il primo ordine: lo vedono **la persona e tutta la sua upline secondo la mappa, mai
+  un'altra linea**. Prima (073) lo vedeva anche chi aveva invitato la persona, pure se la mappa l'aveva messa in un'altra linea.
+- **Database (074, `074_primo_ordine_upline.sql`)**: una funzione sola, `vedo_primo_ordine`: la persona, chi la vede nel
+  gruppo (`vedo`) e chi l'ha invitata solo se la mappa l'ha messa sotto di lui (o non l'ha ancora messa in nessuna linea).
+  La seguono la lettura di `primi_ordini`, i VP del primo ordine in `partenze()`, `ordini_in_attesa()` («ordine confermato,
+  in attesa della mappa») e l'avviso della fase 3 a chi ha invitato. `partenze()` ha in più `altra_linea`. Nessun dato
+  cambiato. Per toglierla: `074_primo_ordine_upline_togli.sql`. **Da applicare al database vero.**
+- **App**: in «I tuoi nuovi in partenza» una persona invitata e finita in un'altra linea compare senza la fase del primo
+  ordine («Fase N di 4»); niente pillola, card, complimento o «Da seguire oggi» sul suo primo ordine. Oggi nei dati veri
+  nessuna persona è in questa situazione.
+Test: `sh test/db.sh` (controlli 074: chi invita da un'altra linea non legge, non riceve l'avviso, non sa dell'ordine in
+attesa; lo sponsor nella mappa e R sì; B, sotto A ma non sopra la persona, no; anon no); interfaccia sezione 131 (anteprime
+`design/anteprime/131-altra-linea-light/dark.png`).
 
 ## La tappa «Primo ordine» della pagina Obiettivo e il Gruppo (4 dicembre 2026, scelte di Stefano, app v153, database non toccato)
 
@@ -2336,14 +2351,14 @@ già applicate; attività pianificata `growup-chiusura-mese` attiva):
 
 - soglie delle percentuali in `percent_levels` (3% = 200 … 21% = 10.000);
 - `riepilogo_mese(mese)`: VP personali e di gruppo, linee attive, percentuale e qualifica di me e della mia downline;
-- storico in `monthly_totals`, congelato da `chiudi_mese` il giorno 5 alle 23:30 UTC (dal 4 dicembre 2026, 074b, l'attività
+- storico in `monthly_totals`, congelato da `chiudi_mese` il giorno 5 alle 23:30 UTC (dal 4 dicembre 2026, 075b, l'attività
   pianificata è ferma: lo storico viene dalle mappe);
 - il database accetta registrazioni solo nel mese in corso e nel precedente (`mese_chiuso`; fino al 4 dicembre 2026 il
-  precedente solo fino al giorno 5, poi 074 in qualsiasi giorno);
+  precedente solo fino al giorno 5, poi 075 in qualsiasi giorno);
 - pagina Io: requisiti veri di linee e VP di gruppo, "X% questo mese" separato dalla qualifica
   ("9% raggiunto · Bronze Foundation 9% non qualificato: …"), linee frontali con i loro VP,
   "Linee attive: 2 su 3. Manca 1 linea…" (era "Costruisci la terza linea", tolto il 16 ottobre), pagamenti Foundation/Builder contati dallo storico, Storico,
-  "Aggiorna il totale" anche per il mese precedente (allora fino al giorno 5, termine tolto dalla 074).
+  "Aggiorna il totale" anche per il mese precedente (allora fino al giorno 5, termine tolto dalla 075).
 
 **Fase 2, blocco 2 — struttura, partner senza app, conferme** (migrazione `007_fase2_gestiti.sql` già applicata):
 
