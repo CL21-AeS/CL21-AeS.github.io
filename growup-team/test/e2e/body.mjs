@@ -3949,8 +3949,8 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.getByText("Ciao Stefano e Alessia").waitFor();
   if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
   await page.click("button[data-act=vista-gruppo]");
-  check((await page.locator(".albero.struttura").first().locator("li", { hasText:"Sara Nuova" }).locator(".pill.nuovo").innerText()).trim() === "Nuovo · ordine ✓",
-    "063: struttura: il primo ordine dalla mappa (anche sotto i 50) → «Nuovo · ordine ✓»");
+  check((await page.locator(".albero.struttura").first().locator("li", { hasText:"Sara Nuova" }).locator(".pill.nuovo").innerText()).trim() === "Nuovo · sotto i 50",
+    "063: struttura: il primo ordine dalla mappa sotto i 50 → «Nuovo · sotto i 50», senza ✓ (4 dicembre 2026)");
   await page.locator(".card.nuovi-partenza button[data-act=apri-scheda][data-id=sp8n]").click();
   await page.locator(".card.partenza-scheda").waitFor();
   check((await page.locator(".percorso-scheda li", { hasText:"Il primo ordine" }).innerText()).includes("fatto · 30 VP, sotto i 50 VP della promozione")
