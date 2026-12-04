@@ -13,8 +13,11 @@ Il quadro completo dopo i punti 2, 3 e 4 (PR #278, #279, #280 e #281):
   novembre già presente: nessuna novità», nessun avviso, complimento o festa.
 - **Il promemoria** «! Manca la mappa di chiusura di novembre: importala quando puoi» lo vede solo l'admin, finché quella mappa
   manca; nessun altro partner vede promemoria di import (077).
-- **Migrazioni da applicare, in ordine, dopo l'unione delle PR e con l'ok di Stefano:** (074 del primo ordine, se non è già
-  applicata), 075, 075b (solo su Supabase: ferma il lavoro del giorno 5), 076, 077.
+- **Migrazioni applicate al database vero il 4 dicembre 2026** (PR unite su richiesta di Stefano), in ordine: 074 del primo
+  ordine, 075, 075b (fermato il lavoro del giorno 5), 076, 077. Prima della 076 controllato che `importa_mappa`,
+  `salva_mese_passato` e `salva_numero` sul database vero fossero identiche a quelle della 072 e della 051.
+- **La regola di Amway, confermata da Stefano**: le mappe si bloccano alle 23:59 dell'ultimo giorno del mese; tutto quello che
+  si scarica dopo (dal 1° del mese dopo, ora italiana) è definitivo e sempre uguale. È la «mappa di chiusura» dell'app.
 
 Test aggiunti (punto 5), tutti con il 10 dicembre 2026 come giorno di prova:
 - interfaccia sezione 135: l'admin con la sola mappa di metà novembre vede il promemoria; importa la mappa di novembre scaricata il
@@ -28,7 +31,7 @@ Test aggiunti (punto 5), tutti con il 10 dicembre 2026 come giorno di prova:
 - Restano i casi già coperti: sezioni 45 e 84 dell'interfaccia (promemoria admin; chi inizia), 132 e 133, e i blocchi 075, 076,
   077 dei test del database.
 
-## Il promemoria dell'import solo per l'admin (4 dicembre 2026, punto 4 di Stefano, app v157, migrazione 077 da applicare)
+## Il promemoria dell'import solo per l'admin (4 dicembre 2026, punto 4 di Stefano, app v157, migrazione 077 applicata)
 
 - **Solo l'admin**, in «Il mio giorno» (dove c'era il promemoria dell'import), se per il mese appena chiuso manca la mappa di
   chiusura (`mappaChiusura`: una mappa di quel mese scaricata dal 1° del mese dopo): in ambra «! Manca la mappa di chiusura di
@@ -38,13 +41,12 @@ Test aggiunti (punto 5), tutti con il 10 dicembre 2026 come giorno di prova:
   chi aveva un gruppo e aveva già importato, dopo 7 giorni) e, dalla notifica «Growup · oggi», la frase «il report mappe ha N
   giorni» (077, per tutti). Il passo «Importa la tua mappa» del percorso di partenza resta: non è un promemoria.
 - Resta la regola della Verifica com'è oggi (punto 7 della diagnosi): niente cambiato.
-- Per togliere la 077: `077_niente_promemoria_import_togli.sql`. **Da applicare al database vero dopo l'unione della PR (dopo la
-  075 e la 076), con l'ok di Stefano.**
+- Per togliere la 077: `077_niente_promemoria_import_togli.sql`. **Applicata al database vero il 4 dicembre 2026.**
 Test: database (nella notifica del mattino nessun promemoria di import); interfaccia sezione 45 aggiornata (admin senza mappa di
 chiusura: il promemoria in ambra, con il «!» ambra, senza date; con la mappa di chiusura sparisce; 360 px) e sezione 84 (chi inizia:
 nessun promemoria); anteprime `design/anteprime/134-promemoria-chiusura-light/dark.png`.
 
-## La mappa di un mese chiuso già presente non cambia niente (4 dicembre 2026, punto 3 di Stefano, app v156, migrazione 076 da applicare)
+## La mappa di un mese chiuso già presente non cambia niente (4 dicembre 2026, punto 3 di Stefano, app v156, migrazione 076 applicata)
 
 - **La mappa di chiusura** di un mese: i numeri di quel mese di chi importa vengono da un file **scaricato** dal 1° del mese dopo
   in poi (data e ora del file, ora italiana; non l'ora dell'import). La scrive l'import della propria mappa o di quella della
@@ -58,15 +60,14 @@ nessun promemoria); anteprime `design/anteprime/134-promemoria-chiusura-light/da
   propri e solo se non li ha scritti un admin (`salva_numero`). «Già presente» vale solo per una mappa di chiusura importata dalla
   persona stessa o da un admin: una data di scaricamento finta di un altro partner non blocca mai i numeri di nessuno. L'app salta
   la chiamata al database solo se la mappa di chiusura l'ha importata la persona stessa; negli altri casi decide il database.
-- Per toglierla: `076_mappa_gia_presente_togli.sql`. **Da applicare al database vero dopo l'unione della PR (dopo la 075), con
-  l'ok di Stefano.**
+- Per toglierla: `076_mappa_gia_presente_togli.sql`. **Applicata al database vero il 4 dicembre 2026.**
 Test: database (metà mese poi chiusura; stessa mappa due volte, file diverso dello stesso mese, `importa_mappa`, il downline:
 sempre «già presente», niente cambiato e nessun avviso in più; i test della 046 e della 072 ora usano mappe di metà mese per i
 casi dello stesso mese); interfaccia sezione 133 (il 10 dicembre la mappa di novembre accettata su novembre, ripetuta: messaggio,
 nessuna chiamata, nessun dato cambiato; con i dati del telefono vecchi risponde il database; anteprime
 `design/anteprime/133-mappa-gia-presente-light/dark.png`).
 
-## Niente più termine del giorno 5 (4 dicembre 2026, punto 2 di Stefano, app v155, migrazioni 075 e 075b da applicare)
+## Niente più termine del giorno 5 (4 dicembre 2026, punto 2 di Stefano, app v155, migrazioni 075 e 075b applicate)
 
 - **Perché**: Stefano ha verificato che Amway non permette a nessuno di modificare le mappe di un mese chiuso; una mappa del mese
   precedente importata dopo la chiusura è identica a quella già presente. Il mese di una mappa lo decide solo il «Mese di
@@ -79,12 +80,12 @@ nessuna chiamata, nessun dato cambiato; con i dati del telefono vecchi risponde 
 - Tolta l'impostazione `chiusura_mese_giorno` (database e versione di prova). Lo storico congelato (`monthly_totals`) dalla 063
   non lo legge più l'app: tabella e dati restano, si ferma solo l'attività pianificata del giorno 5 (`075b`, solo su Supabase).
   Per toglierla: `075_senza_termine_togli.sql` (e `006b` per rimettere l'attività pianificata).
-- **Da applicare al database vero dopo l'unione della PR, con l'ok di Stefano**: 075, poi 075b.
+- **Applicate al database vero il 4 dicembre 2026**: 075, poi 075b.
 Test: database (il mese precedente aperto dal 1° all'ultimo giorno, due mesi fa no, impostazione tolta, il 3 del mese la notifica
 con il Seguimi e senza la chiusura); interfaccia sezione 132 (3 e 10 dicembre: mese precedente aperto, nessun testo sul giorno 5
 in Io, Gruppo, Obiettivo e Profilo, 360 px; anteprime `design/anteprime/132-senza-termine-light/dark.png`).
 
-## Il primo ordine lo vedono la persona e la sua upline (4 dicembre 2026, punto 2 di Stefano, app v154, migrazione 074)
+## Il primo ordine lo vedono la persona e la sua upline (4 dicembre 2026, punto 2 di Stefano, app v154, migrazione 074 applicata)
 
 - La regola dell'app vale anche per il primo ordine: lo vedono **la persona e tutta la sua upline secondo la mappa, mai
   un'altra linea**. Prima (073) lo vedeva anche chi aveva invitato la persona, pure se la mappa l'aveva messa in un'altra linea.
@@ -92,7 +93,7 @@ in Io, Gruppo, Obiettivo e Profilo, 360 px; anteprime `design/anteprime/132-senz
   gruppo (`vedo`) e chi l'ha invitata solo se la mappa l'ha messa sotto di lui (o non l'ha ancora messa in nessuna linea).
   La seguono la lettura di `primi_ordini`, i VP del primo ordine in `partenze()`, `ordini_in_attesa()` («ordine confermato,
   in attesa della mappa») e l'avviso della fase 3 a chi ha invitato. `partenze()` ha in più `altra_linea`. Nessun dato
-  cambiato. Per toglierla: `074_primo_ordine_upline_togli.sql`. **Da applicare al database vero.**
+  cambiato. Per toglierla: `074_primo_ordine_upline_togli.sql`. **Applicata al database vero il 4 dicembre 2026.**
 - **App**: in «I tuoi nuovi in partenza» una persona invitata e finita in un'altra linea compare senza la fase del primo
   ordine («Fase N di 4»); niente pillola, card, complimento o «Da seguire oggi» sul suo primo ordine. Oggi nei dati veri
   nessuna persona è in questa situazione.
