@@ -3611,7 +3611,9 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
     { id:"ag1", proprietario:"R", nome:"Agenda Prova", fase:"lista", esito:null, creato_il:"2026-01-01T10:00:00Z" },
     { id:"ag2", proprietario:"R", nome:"Agenda Seconda", fase:"lista", esito:null, creato_il:"2026-01-02T10:00:00Z" }]);
   DB.passi = (DB.passi || []).filter(x => x.proprietario !== "R");
-  ({ ctx, page } = await apri({}, "#chiave=" + "a".repeat(32)));
+  /* 136: alle 20:45 l'appuntamento delle 21 è nel suo promemoria, quindi in cima con «Fatto» (prima del promemoria sarebbe la
+     riga grigia): il telefono parte alle 20:45 di oggi, così il test non dipende dall'ora in cui gira */
+  ({ ctx, page } = await apri({ orologio:new Date(`${oggiG}T20:45:00+01:00`) }, "#chiave=" + "a".repeat(32)));
   await page.getByText("Ciao Stefano e Alessia").waitFor(); await apriTappa(page);
   check(!(await page.locator(".oggi-lista", { hasText:"Agenda Prova" }).count()), "agenda: chi è solo in lista non è in Io");
   await page.click("button[data-act=vista-persone]");
@@ -3640,8 +3642,8 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.click("button[data-act=vista-io]");
   const card = page.locator(".card.oggi-lista");
   await card.waitFor();
-  check((await card.locator(".prossima-titolo").innerText()).startsWith("Agenda Prova") && await card.locator("button[data-act=agenda-fatto]").count() === 1,
-    "Io: chi è in agenda oggi è la prossima cosa, con «Fatto»");
+  check(/chiama Agenda/i.test(await card.locator(".appuntamento-cima .prossima-titolo").innerText()) && await card.locator("button[data-act=agenda-fatto]").count() === 1,
+    "Io: chi è in agenda oggi alle 21 è in cima alle 20:45 («Alle 21 chiama Agenda»), con «Fatto»");
   await card.locator("button[data-act=agenda-fatto]").click();
   await page.locator(".sheet h2", { hasText:"Com'è andata con Agenda" }).waitFor();
   check((await page.locator(".sheet .risposte-agenda button").allInnerTexts()).join("|") === "Piano fissato|Non ora|Non risponde", "Fatto: le risposte di «Fissare il piano»");
@@ -5345,7 +5347,10 @@ for(const tema of ["light", "dark"]){
       check(await motivo("c82d") === `Domani · telefono · contatto`, "contatto in agenda: solo l'appuntamento, non da quanto è in lista (" + await motivo("c82d") + ")");
       check(await motivo("c82b") === null, "contatto già fatto (non più «In lista»): solo il nome");
       check(await motivo("f82a") === `In ritardo dal ${it(giorno(-2))} · Follow-up`, "follow-up in ritardo: lo stesso testo della lista di oggi (" + await motivo("f82a") + ")");
-      check(await motivo("f82b") === `Oggi · 18:30 · telefono · piano`, "follow-up in agenda: il suo «per cosa» (" + await motivo("f82b") + ")");
+      /* 136: un appuntamento di oggi con l'ora sta in cima o nella riga grigia di «Da fare oggi», non anche nella sua riga */
+      check(await motivo("f82b") === null && !(await dfo.locator(":scope > ul button[data-id=f82b]").count())
+        && /chiama Gino/i.test(await dfo.locator(".appuntamento-cima, .riga-appuntamento").first().textContent()),
+        "follow-up in agenda oggi alle 18:30: in cima o nella riga grigia, non ripetuto nelle azioni");
       check(await motivo("f82c") === `${it(giorno(5))} · Chiusura`, "follow-up spostato: si vede la data di adesso (" + await motivo("f82c") + ")");
       check(/^Compleanno il \d+ \w+$/.test(await motivo("k82a") || ""), "cliente: il motivo dei clienti da sentire (" + await motivo("k82a") + ")");
       check(await motivo("k82b") === null, "cliente che non è più da sentire: solo il nome");
