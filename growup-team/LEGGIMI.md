@@ -165,9 +165,13 @@ Nel progetto: **SQL Editor → New query**. Incolla e lancia, **in quest'ordine*
      (`vedo_primo_ordine`): chi ha invitato la persona non lo vede più se la mappa l'ha messa in un'altra linea (lettura,
      `partenze()` con `altra_linea`, `ordini_in_attesa()`, avviso della fase 3). Per toglierla:
      `supabase/074_primo_ordine_upline_togli.sql`
+41w. `supabase/075_senza_termine.sql` — niente più termine del giorno 5: si registra nel mese in corso e nel precedente in
+     qualsiasi giorno, la notifica del mattino senza «il mese di … si chiude il 5», tolta l'impostazione `chiusura_mese_giorno`.
+     Per toglierla: `supabase/075_senza_termine_togli.sql`; poi `supabase/075b_senza_chiusura_cron.sql` (solo su Supabase:
+     ferma l'attività pianificata della chiusura del giorno 5)
 41n. `supabase/055b_contatti_cron.sql` — l'attività pianificata della cancellazione, ogni notte (solo su Supabase, come la 050b)
 42. `supabase/010_etichette.sql` — le soglie delle etichette del gruppo (Non aggiorna, Contatti / Piani / VP sotto soglia)
-20. `supabase/006b_chiusura_pianificata.sql` — l'attività pianificata che il giorno 5 chiude il mese precedente
+20. `supabase/006b_chiusura_pianificata.sql` — non serve più: dal 4 dicembre 2026 non c'è un termine del giorno 5 (075b la ferma)
 21. `supabase/tests_rls.sql` — controlla i permessi. Deve finire con **TUTTI I CONTROLLI SUPERATI**
    e non lascia dati di prova.
 
@@ -279,8 +283,8 @@ Il file si sceglie sempre a mano: una pagina web non può leggere da sola la car
    - chi si aggiorna (io e le mie persone importate);
    - **non più nel report**: nessuno si cancella; restano con il segno "non più nel report" e vanno tra le nascoste;
    - **usano l'app**: non vengono toccati; se il report dice che il loro sponsor è un altro, vanno sotto di lui.
-3. **Importa**. Si importa il mese scritto nel file: quello in corso (anche più volte, i valori si sostituiscono) o il
-   precedente fino al giorno 5. Il file resta sul telefono: si salvano solo nome, codice e VPP di chi si importa.
+3. **Importa**. Si importa il mese scritto nel file: quello in corso (anche più volte, i valori si sostituiscono) o la mappa
+   di un mese chiuso, in qualsiasi giorno (si salvano i numeri di quel mese). Il file resta sul telefono: si salvano solo nome, codice e VPP di chi si importa.
 
 Con l'import l'app salva anche i **numeri ufficiali** del report (VPP, VPG, percentuale e i VPG delle linee frontali)
 di chi importa e delle persone del report che ha nell'app: pagina Io, struttura, scheda e storico usano quelli, e la

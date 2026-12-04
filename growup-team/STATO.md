@@ -3,6 +3,24 @@
 Ultimo aggiornamento: 4 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+## Niente più termine del giorno 5 (4 dicembre 2026, punto 2 di Stefano, app v155, migrazioni 075 e 075b da applicare)
+
+- **Perché**: Stefano ha verificato che Amway non permette a nessuno di modificare le mappe di un mese chiuso; una mappa del mese
+  precedente importata dopo la chiusura è identica a quella già presente. Il mese di una mappa lo decide solo il «Mese di
+  competenza» del report (046): il 5 non entrava in nessun calcolo dell'import (diagnosi del 4 dicembre).
+- **Registrazioni** (contatti, inviti, piani, clienti…): il mese in corso e il mese precedente, **in qualsiasi giorno** (prima il
+  precedente solo fino al giorno 5). Mai nel futuro, mai due mesi fa. Database: `mese_aperto` (075); app: `primaDataAperta()`
+  (le attività della scheda partner dal 1° del mese prima) e il messaggio `mese_chiuso` senza «fino al giorno 5».
+- **Notifica «Growup · oggi»**: tolta solo la frase «il mese di … si chiude il 5»; le altre parti restano.
+- **Profilo** (copia dei dati, solo admin): «Una volta al mese.» al posto di «… dopo la chiusura del giorno 5».
+- Tolta l'impostazione `chiusura_mese_giorno` (database e versione di prova). Lo storico congelato (`monthly_totals`) dalla 063
+  non lo legge più l'app: tabella e dati restano, si ferma solo l'attività pianificata del giorno 5 (`075b`, solo su Supabase).
+  Per toglierla: `075_senza_termine_togli.sql` (e `006b` per rimettere l'attività pianificata).
+- **Da applicare al database vero dopo l'unione della PR, con l'ok di Stefano**: 075, poi 075b.
+Test: database (il mese precedente aperto dal 1° all'ultimo giorno, due mesi fa no, impostazione tolta, il 3 del mese la notifica
+con il Seguimi e senza la chiusura); interfaccia sezione 132 (3 e 10 dicembre: mese precedente aperto, nessun testo sul giorno 5
+in Io, Gruppo, Obiettivo e Profilo, 360 px; anteprime `design/anteprime/132-senza-termine-light/dark.png`).
+
 ## Il primo ordine lo vedono la persona e la sua upline (4 dicembre 2026, punto 2 di Stefano, app v154, migrazione 074)
 
 - La regola dell'app vale anche per il primo ordine: lo vedono **la persona e tutta la sua upline secondo la mappa, mai
@@ -2334,12 +2352,14 @@ già applicate; attività pianificata `growup-chiusura-mese` attiva):
 
 - soglie delle percentuali in `percent_levels` (3% = 200 … 21% = 10.000);
 - `riepilogo_mese(mese)`: VP personali e di gruppo, linee attive, percentuale e qualifica di me e della mia downline;
-- storico in `monthly_totals`, congelato da `chiudi_mese` il giorno 5 alle 23:30 UTC;
-- il database accetta registrazioni solo nel mese in corso e, fino al giorno 5, nel precedente (`mese_chiuso`);
+- storico in `monthly_totals`, congelato da `chiudi_mese` il giorno 5 alle 23:30 UTC (dal 4 dicembre 2026, 075b, l'attività
+  pianificata è ferma: lo storico viene dalle mappe);
+- il database accetta registrazioni solo nel mese in corso e nel precedente (`mese_chiuso`; fino al 4 dicembre 2026 il
+  precedente solo fino al giorno 5, poi 075 in qualsiasi giorno);
 - pagina Io: requisiti veri di linee e VP di gruppo, "X% questo mese" separato dalla qualifica
   ("9% raggiunto · Bronze Foundation 9% non qualificato: …"), linee frontali con i loro VP,
   "Linee attive: 2 su 3. Manca 1 linea…" (era "Costruisci la terza linea", tolto il 16 ottobre), pagamenti Foundation/Builder contati dallo storico, Storico,
-  "Aggiorna il totale" anche per il mese precedente fino al giorno 5.
+  "Aggiorna il totale" anche per il mese precedente (allora fino al giorno 5, termine tolto dalla 075).
 
 **Fase 2, blocco 2 — struttura, partner senza app, conferme** (migrazione `007_fase2_gestiti.sql` già applicata):
 

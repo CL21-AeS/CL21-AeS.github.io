@@ -65,7 +65,6 @@ window.GROWUP_PROVA_DATI = function(opz){
     T(19, "diamante_fondatore", "Diamante Fondatore", { guadagno_mese:18000, struttura_calcolo:"6 linee al 21%" + ALTRE, descrizione:"Da Smeraldo: 6 linee frontali al 21% per tutti i 12 mesi del Performance Year" })];
   const settings = [
     { chiave:"avviso_guadagni", valore:"Cifre indicative: i risultati dipendono dall'impegno di ciascuno e non sono garantiti." },
-    { chiave:"chiusura_mese_giorno", valore:5 },
     { chiave:"fonte_guadagni", valore:"Simulatore di reddito ufficiale Amway, ottobre 2026" },
     { chiave:"giorni_presa_in_carico", valore:14 },
     { chiave:"obiettivi_proposti", valore:{ piani:3, vp_mese:100, contatti:10 } },

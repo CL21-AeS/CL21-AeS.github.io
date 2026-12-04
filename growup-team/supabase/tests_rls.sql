@@ -454,6 +454,14 @@ begin
   mese_prec := (date_trunc('month', current_date) - interval '1 day')::date;
   perform growup_test.ok(not public.mese_aperto(current_date - 70), 'mese_aperto: due mesi fa no');
   perform growup_test.ok(public.mese_aperto(current_date), 'mese_aperto: oggi sì');
+  -- 075: niente termine del giorno 5: il mese precedente resta aperto in qualsiasi giorno del mese in corso
+  perform growup_test.ok(public.mese_aperto((date_trunc('month', current_date) - interval '1 month')::date)
+                         and public.mese_aperto((date_trunc('month', current_date) - interval '1 day')::date),
+                         '075: mese_aperto: il mese precedente sì, dal 1° all''ultimo giorno');
+  perform growup_test.ok(not public.mese_aperto((date_trunc('month', current_date) - interval '1 month' - interval '1 day')::date),
+                         '075: mese_aperto: due mesi fa no');
+  perform growup_test.ok(not exists (select 1 from public.settings where chiave = 'chiusura_mese_giorno'),
+                         '075: l''impostazione del giorno di chiusura non c''è più');
   execute 'reset role';
   -- 063: si congelano solo i numeri di chi ha la mappa del mese (qui solo A)
   insert into public.numeri_mese (partner_id, mese, vpp, vpg, dati_al) values (a, date_trunc('month', mese_prec)::date, 55, 155, now());
@@ -1187,6 +1195,22 @@ begin
     perform growup_test.ok(corpo39 like '3 persone da risentire · 1 cliente da sentire%', '039: alle 8:30 il riepilogo di B, senza nomi');
     perform growup_test.ok(fuori39 = 0, '039: fuori dalle 8:30 niente riepilogo');
     perform growup_test.ok(dopo39 = 0, '039: il riepilogo non si manda due volte');
+    -- 075: nei primi giorni del mese nessuna frase sulla chiusura del mese; il Seguimi resta
+    declare
+      g74 date := (date_trunc('month', oggi39) + interval '2 days')::date;
+      alle74 timestamptz := (g74 + time '08:31') at time zone 'Europe/Rome';
+      c74 text;
+    begin
+      delete from public.notifiche_inviate where partner_id = b;
+      insert into public.notifiche_previste (partner_id, giorno, seguimi) values (b, g74, true)
+        on conflict (partner_id, giorno) do update set seguimi = true;
+      execute 'set local role service_role';
+      c74 := (select corpo from public.notifiche_da_inviare(alle74) where partner_id = b and chiave like 'mattino-%');
+      execute 'reset role';
+      perform growup_test.ok(c74 like '%le azioni del Seguimi sono pronte%' and c74 not like '%si chiude%' and c74 not like '%chiusura%',
+                             '075: il 3 del mese «Growup · oggi» con il Seguimi e senza la chiusura del mese (' || coalesce(c74, 'niente') || ')');
+      delete from public.notifiche_previste where partner_id = b and giorno = g74 and giorno <> oggi39;
+    end;
     -- 063: «mancano X VP» negli ultimi giorni del mese, dalla mappa del mese (con la sua data), mai dai numeri del telefono
     declare
       fine63 date := (date_trunc('month', oggi39) + interval '1 month - 2 days')::date;

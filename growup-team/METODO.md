@@ -62,8 +62,8 @@ dice diversamente. Gli esempi concreti stanno nei file di `growup-team/` citati 
   `installa_tutto.sql` che le contiene tutte per installare da zero, e `LEGGIMI.md` con l'ordine.
 - Claude le applica con il connettore Supabase. Le istruzioni con `delete`/`drop` dal connettore chiedono una
   conferma che scade: quelle parti le incolla Stefano nell'SQL Editor.
-- Calcoli del mese nel database (`riepilogo_mese`, `calcola_mese`), storico congelato da un'attività pianificata
-  (pg_cron) il giorno 5.
+- Calcoli del mese nel database (`riepilogo_mese`, `calcola_mese`); lo storico viene dalle mappe importate. Nessun termine
+  per importare la mappa di un mese chiuso: Amway non la cambia più dopo la chiusura (075).
 
 ### Controlli prima di ogni PR
 - **Permessi**: `tests_rls.sql` è un unico blocco che crea dati di prova, controlla tutto e annulla alla fine
