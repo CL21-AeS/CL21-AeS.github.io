@@ -10257,7 +10257,7 @@ const controllaModello = async (pg, chi, vp) => {
   const id = n => "a1300000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
   const ora = "2026-12-04T08:00:00.000Z", orologio = new Date("2026-12-04T10:00:00+01:00");
   DB.traguardiAperti = true;
-  const partner = (n, nome, isc, ingresso) => DB.partners.push({ id:id(n), nome, sponsor_id:"R", invitato_da:"R", stato:"attivo", chiave:("b" + (n - 10)).repeat(16),
+  const partner = (n, nome, isc, ingresso) => DB.partners.push({ id:id(n), nome, sponsor_id:"R", invitato_da:"R", stato:"attivo", chiave:("9d" + (n - 10)).repeat(16).slice(0, 32),
     codice_invito:"TO" + n + "XX", codice_amway:"79300" + String(n).padStart(2, "0"), data_iscrizione:isc, privacy_accettata_il:ingresso + "T10:00:00.000Z",
     confermato_il:ora, partenza_confermata_il:ora, creato_il:ingresso + "T10:00:00.000Z", ultimo_aggiornamento:ora });
   partner(11, "Ada Promo", "2026-11-20", "2026-11-20");
@@ -10268,7 +10268,7 @@ const controllaModello = async (pg, chi, vp) => {
   const testoFesta = async () => (await tr().innerText()).replace(/\s+/g, " ").trim();
   const chiudi = async () => { await tr().locator("button[data-act=traguardo-chiudi]").click(); await tr().waitFor({ state:"detached" }); };
   const entra = async (n, nome) => {
-    ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio }, "#chiave=" + ("b" + (n - 10)).repeat(16)));
+    ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio }, "#chiave=" + ("9d" + (n - 10)).repeat(16).slice(0, 32)));
     await page.getByText("Ciao " + nome).waitFor(); await page.waitForTimeout(400);
     while(await tr().count()) await chiudi();
     if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
