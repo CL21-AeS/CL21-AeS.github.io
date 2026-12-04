@@ -10350,6 +10350,38 @@ const controllaModello = async (pg, chi, vp) => {
   delete DB.primi;
 }
 
+// 131. Niente più termine del giorno 5 (4 dicembre 2026, scelte di Stefano): Amway non cambia le mappe di un mese chiuso, quindi
+//      nessun testo, scadenza o conto alla rovescia sul giorno 5. Il mese precedente resta aperto in qualsiasi giorno (le attività
+//      della scheda partner si caricano dal 1° del mese prima), e la copia dei dati nel Profilo dice solo «Una volta al mese.».
+{
+  const ritagli = { light:[], dark:[] };
+  for(const giorno of ["2026-12-03", "2026-12-10"]){
+    ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio:new Date(giorno + "T10:00:00+01:00") }, "#chiave=" + "a".repeat(32)));
+    await page.getByText("Ciao Stefano e Alessia").waitFor(); await page.waitForTimeout(300);
+    if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+    check(await page.evaluate(() => GROWUP_TEST.primaDataAperta()) === "2026-11-01", `131: il ${giorno} il mese precedente è aperto dal 1° novembre`);
+    const testi = [];
+    for(const vista of ["io", "gruppo", "obiettivo", "profilo"]){
+      await page.click(`button[data-act=vista-${vista}]`); await page.waitForTimeout(250);
+      testi.push(await page.locator("#app").innerText());
+    }
+    const tutto = testi.join("\n");
+    check(!/giorno 5|si chiude il 5|entro il 5|fino al 5|primi giorni del mese/i.test(tutto), `131: il ${giorno} nessun testo sul giorno 5`);
+    const nota = (await page.locator(".copia-dati .nota").innerText()).replace(/\s+/g, " ").trim();
+    check(/Una volta al mese\.$/.test(nota) && !/giorno 5|chiusura/.test(nota), `131: copia dei dati «Una volta al mese.» (${nota})`);
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), `131: il ${giorno} a 360 px niente scorrimento di lato`);
+    if(giorno === "2026-12-03"){
+      const box = page.locator(".copia-dati"); await box.scrollIntoViewIfNeeded();
+      for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(80);
+        ritagli[tema].push({ titolo:"3 dicembre · Profilo: copia dei dati", png:await box.screenshot() }); }
+      await page.emulateMedia({ colorScheme:"light" });
+    }
+    check(!errori.length, `131: il ${giorno} nessun errore nella pagina`);
+    await ctx.close();
+  }
+  await tavola(S + "/e2e/131-senza-termine-light.png", ritagli.light); await tavola(S + "/e2e/131-senza-termine-dark.png", ritagli.dark, true);
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }

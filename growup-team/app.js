@@ -351,7 +351,7 @@ const MESSAGGI_ERRORE = {
   non_gestito: "Questa persona usa già l'app: entra con il suo link personale.",
   non_autorizzato: "Non puoi farlo per questa persona.",
   partner_inesistente: "Questa persona non c'è più nella struttura.",
-  mese_chiuso: "Quel mese è già chiuso: si registrano il mese in corso e, fino al giorno 5, il mese precedente.",
+  mese_chiuso: "Quel mese è già chiuso: si registrano il mese in corso e il mese precedente.",
   codice_amway_usato: "Questo codice Amway è già di un'altra persona nell'app.",
   codice_amway_non_valido: "Il codice Amway è fatto di sole cifre (es. 1234567).",
   codice_amway_mancante: "Scrivi il codice Amway Partner della persona.",
@@ -447,10 +447,10 @@ function clientiTotali(){ return somma(attivita("cliente"), "quantita"); }
    Il database dà i numeri della mappa di ogni persona (riepilogo_mese): VP personali e di gruppo, linee, percentuale.
    Senza la mappa del mese: null (nessun numero, mai uno zero). */
 function soglia(){ return Number(cfg("soglia_linea_attiva")) || 100; }
-function giornoChiusura(){ return Number(cfg("chiusura_mese_giorno")) || 5; }
 function mesePrecedente(){ return meseDi(piuGiorni(primoDelMese(), -1)); }
-function precedenteAperto(){ return Number(oggi().slice(8, 10)) <= giornoChiusura(); }
-function primaDataAperta(){ return precedenteAperto() ? mesePrecedente() + "-01" : primoDelMese(); }
+/* 074: si registra nel mese in corso e nel precedente, in qualsiasi giorno (niente più termine del giorno 5) */
+function primaDataAperta(){ return mesePrecedente() + "-01"; }
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { primaDataAperta });
 function rigaDi(righe, id){ return righe.find(r => r.partner_id === id); }
 function nomeDi(id){ const p = st.struttura.find(x => x.id === id); return p ? p.nome : ""; }
 /* { personali, gruppo, linee:[{ id, nome, vp }], attive, percentuale } per un mese (m) */
@@ -1544,7 +1544,7 @@ function vCopiaDati(){
   return `<div class="copia-dati">
     ${soloAdmin(`<button class="btn small" data-act="copia-dati">Scarica la copia dei dati</button>`)}
     <p class="nota" style="margin:6px 0 0">${ultima ? `Ultima copia da questo telefono: ${dataIt(ultima)}${giorni > 35 ? " · è passato più di un mese" : ""}.`
-      : "Nessuna copia scaricata da questo telefono."} Una volta al mese, dopo la chiusura del giorno 5.</p>
+      : "Nessuna copia scaricata da questo telefono."} Una volta al mese.</p>
   </div>`;
 }
 /* L'omino in alto a destra (ottimizzazione 3, come nell'app Amway): apre «Il mio profilo» */
