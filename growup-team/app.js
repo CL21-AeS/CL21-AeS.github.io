@@ -566,19 +566,24 @@ function esitoPrimoOrdine(pid, giorno){
     : g > R.giorni || ordine ? "non_fatto" : "attesa";
   return { stato, ordine, min:R.min, giorni:R.giorni, iscrizione:isc, fine, giorno:g, restano:R.giorni - g, finestra:g >= 0 && g <= R.giorni };
 }
-if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { esitoPrimoOrdine, giornoPrimoOrdine });
-/* Il primo ordine (063): dalle mappe. La prima mappa, dal mese di iscrizione, che mostra dei VP personali. */
-function primoOrdineMappa(){
-  const m0 = meseDi(String(st.profilo.data_iscrizione || "2000-01-01"));
-  const m = [...(st.mioReport || new Map()).keys()].filter(x => x >= m0 && Number(reportMio(x).vpp) > 0).sort()[0];
-  return m ? { mese:m, vp:Number(reportMio(m).vpp) || 0, mappa:reportMio(m) } : null;
-}
-function finestraPrimoOrdine(tappa){
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { esitoPrimoOrdine, giornoPrimoOrdine, percorso, tappePercorso, requisiti });
+/* La tappa «Primo ordine» della pagina Obiettivo (4 dicembre 2026, scelte di Stefano), con la regola unica:
+   - resta aperta finché non c'è un primo ordine nella mappa: un primo ordine qualsiasi, anche di pochi VP e anche dopo i
+     30 giorni, la chiude e il percorso va avanti;
+   - ✓ verde e festa «Tappa raggiunta» solo con la promozione (almeno 50 VP entro i 30 giorni); sotto i 50 o dopo i 30
+     giorni la tappa si chiude senza ✓ e senza festa;
+   - chi entra nell'app già iscritto da più di 30 giorni non ha questa tappa: non compare (tappePercorso). */
+function senzaTappaOrdine(){
   const p = st.profilo;
-  if(!p.data_iscrizione || !tappa.giorni_scadenza) return null;
-  const fine = piuGiorni(p.data_iscrizione, tappa.giorni_scadenza), o = primoOrdineMappa();
-  return { fine, vp:o ? o.vp : 0, ordine:o, restano: giorniTra(oggi(), fine) };
+  if(!p || !p.data_iscrizione) return false;
+  const ingresso = String(p.privacy_accettata_il || p.creato_il || oggi()).slice(0, 10);
+  return giorniTra(String(p.data_iscrizione).slice(0, 10), ingresso) > GIORNI_NUOVO;
 }
+/* le tappe del mio percorso: tutte, senza «Primo ordine» per chi è entrato già iscritto da più di 30 giorni */
+function tappePercorso(){ return senzaTappaOrdine() ? st.stages.filter(s => s.chiave !== "primo_ordine") : st.stages; }
+function totTappe(){ const S = tappePercorso(); return (S.findIndex(s => s.chiave === "platino") + 1) || S.length; }
+/* la tappa «Primo ordine» chiusa senza la promozione: niente ✓ verde, niente festa */
+function ordineSenzaPromozione(){ const e = esitoPrimoOrdine(st.profilo.id); return !!e.ordine && e.stato !== "promozione"; }
 
 /* Una tappa è fatta se la qualifica dichiarata la comprende, oppure se i numeri lo dicono. */
 function tappaFatta(t){
@@ -586,11 +591,7 @@ function tappaFatta(t){
   if(oltreArgento(t)) return tappaAnnualeFatta(t, st.mesiReport);
   /* Argento: anche un mese al 21% in un report mappe importato (anche di un mese passato) */
   if(t.chiave === "argento" && st.mesiReport.some(daArgento)) return true;
-  if(t.chiave === "primo_ordine"){
-    const f = finestraPrimoOrdine(t);
-    if(f && f.vp >= t.vp_personali) return true;
-    return [...(st.mioReport || new Map()).values()].some(r => Number(r.vpp) >= t.vp_personali);
-  }
+  if(t.chiave === "primo_ordine") return senzaTappaOrdine() || !!esitoPrimoOrdine(st.profilo.id).ordine;
   /* i PRIMI 3 clienti, in totale: chi si iscrive il 29 non ha il tempo di farli nel mese */
   if(t.chiave === "primi_clienti") return clientiTotali() >= (t.clienti || 0);
   /* il Path to Bronze è alle spalle di chi ha già fatto il 9% con 3 linee in un mese delle mappe (ptbObiettivo) */
@@ -621,7 +622,7 @@ function storicoMappe(){
 }
 
 function percorso(){
-  const S = st.stages;
+  const S = tappePercorso();
   let fatte = st.profilo ? S.findIndex(s => s.chiave === st.profilo.qualifica_iniziale) : -1;
   /* un pin senza qualifica Bronze: primo ordine e primi clienti sono alle spalle */
   if(fatte < 0 && st.profilo && st.profilo.percentuale_iniziale) fatte = S.findIndex(s => s.chiave === "primi_clienti");
@@ -640,11 +641,13 @@ function requisiti(t){
     return out;
   }
   if(t.chiave === "primo_ordine"){
-    const f = finestraPrimoOrdine(t);
-    const vp = f ? f.vp : vpMese(m);
-    out.push({ ok: vp != null && vp >= t.vp_personali,
-      txt: `Almeno ${num(t.vp_personali)} VP personali${f ? " entro il " + dataIt(f.fine) : " nel mese"}`,
-      val: vp == null ? "—" : `${num(vp)} / ${num(t.vp_personali)}` });
+    const e = esitoPrimoOrdine(st.profilo.id);
+    /* dopo i 30 giorni senza ordine: la tappa aspetta il primo ordine, senza giorni */
+    if(e.stato === "non_fatto") out.push({ ok:false, txt:"Primo ordine non fatto nei 30 giorni", val:"" });
+    else { const vp = e.stato ? (e.ordine ? e.ordine.vp : 0) : vpMese(m);
+      out.push({ ok: vp != null && vp >= t.vp_personali,
+        txt: `Almeno ${num(t.vp_personali)} VP personali${e.stato ? " entro il " + dataIt(e.fine) : " nel mese"}`,
+        val: vp == null ? "—" : `${num(vp)} / ${num(t.vp_personali)}` }); }
     return out;
   }
   if(t.clienti){
@@ -808,8 +811,8 @@ function situazione(pid){
     if(!a) return null;
     if(oltreArgento(a)) return situazioneArgento(pid, a, st.mesiReport);
     if(a.chiave === "primo_ordine"){
-      const f = finestraPrimoOrdine(a), vp = f ? f.vp : vpMese(meseDi(oggi()));
-      return { chiave:"primo_ordine", tappa:a, linee:[], dati:{ manca:num(Math.max(0, a.vp_personali - (vp || 0))), entro:f ? dataIt(f.fine) : "fine mese" },
+      const e = esitoPrimoOrdine(pid), vp = e.stato ? (e.ordine ? e.ordine.vp : 0) : vpMese(meseDi(oggi()));
+      return { chiave:"primo_ordine", tappa:a, linee:[], dati:{ manca:num(Math.max(0, a.vp_personali - (vp || 0))), entro:e.stato && e.restano >= 0 ? dataIt(e.fine) : "fine mese" },
         sintesi:vp == null ? testoMappa(meseDi(oggi()), null) : `${num(vp)} VP personali su ${num(a.vp_personali)}` };
     }
     if(a.chiave === "primi_clienti"){
@@ -1981,7 +1984,7 @@ function vObiettivo(){
     <button class="btn primary wide" style="margin-top:8px" data-act="obiettivo-modifica">Scrivi il tuo obiettivo</button>
   </div>${versioneSemplice() ? `${vProssimaTappa()}${vModelloDuplicare()}${vVediTutto(vComeArrivarci(st.profilo.id, "io"))}`
     : `${vModelloDuplicare()}${vProssimaQualifica()}${vReportDaImportare()}${vComeArrivarci(st.profilo.id, "io")}`}`;
-  const t = tappaPerCifra(o.cifra_mese), S = st.stages, { indice, attuale } = percorso();
+  const t = tappaPerCifra(o.cifra_mese), S = tappePercorso(), { indice, attuale } = percorso();
   const fino = t ? S.findIndex(s => s.chiave === t.tappa.chiave) : -1;
   const giaFatto = fino >= 0 && indice > fino;
   const mancano = fino >= indice ? fino - indice + 1 : 0;
@@ -2032,7 +2035,7 @@ function vModelloDuplicare(){
 }
 /* «Il tuo percorso fino a Diamante», con la tappa dell'obiettivo evidenziata (t = tappaPerCifra) */
 function vPercorsoDiamante(t){
-  const S = st.stages, { indice, attuale } = percorso();
+  const S = tappePercorso(), { indice, attuale } = percorso();
   const fino = S.findIndex(s => s.chiave === t.tappa.chiave);
   /* il percorso si vede tutto, fino a Diamante (le qualifiche «Fondatore» valgono come la stessa senza) */
   const finoDiamante = Math.max(fino, S.findIndex(s => s.chiave === "diamante") >= 0 ? S.findIndex(s => s.chiave === "diamante") : S.length - 1);
@@ -2043,8 +2046,10 @@ function vPercorsoDiamante(t){
       /* oltre Platino non c'è una tappa "attuale": le qualifiche si dichiarano */
       const stato = i < indice ? "fatta" : i === indice && attuale ? "attuale" : "dopo";
       const req = stato === "attuale" ? requisiti(s) : [];
-      return `<li class="${stato}${i === fino ? " meta" : ""}">
-        <span class="mark">${stato === "fatta" ? "✓" : n + 1}</span>
+      /* il primo ordine senza la promozione: la tappa è chiusa, ma senza ✓ verde */
+      const neutra = stato === "fatta" && s.chiave === "primo_ordine" && ordineSenzaPromozione();
+      return `<li class="${stato}${neutra ? " neutra" : ""}${i === fino ? " meta" : ""}">
+        <span class="mark">${stato === "fatta" && !neutra ? "✓" : n + 1}</span>
         <div class="grow"><b>${esc(s.nome)}</b>${i === fino ? ` <span class="pill s">obiettivo</span>` : ""}
           ${stato === "attuale" ? `<span class="pill">tappa attuale</span>` : ""}
           ${s.guadagno_mese ? `<span class="small"> · ${euro(s.guadagno_mese)}/mese*</span>` : ""}
@@ -2059,7 +2064,7 @@ function vPercorsoDiamante(t){
 function vProssimaTappa(){
   const { attuale, indice } = percorso();
   if(!attuale) return "";
-  const tot = (st.stages.findIndex(s => s.chiave === "platino") + 1) || st.stages.length, req = requisiti(attuale);
+  const tot = totTappe(), req = requisiti(attuale);
   return `<div class="card prossima-tappa">
     <div class="spread"><span class="eyebrow">La prossima tappa</span><span class="small">Tappa ${indice + 1} di ${tot}</span></div>
     <h2 style="margin-top:4px">${esc(attuale.nome)}</h2>
@@ -2274,8 +2279,8 @@ function datiTappa(){
   const req = requisiti(attuale);
   let scadenza = "";
   if(attuale.chiave === "primo_ordine"){
-    const f = finestraPrimoOrdine(attuale);
-    if(f && f.restano >= 0 && !f.ordine) scadenza = `<p class="pill g" style="margin:8px 0 0">${f.restano === 0 ? "Ultimo giorno" : `Mancano ${plur(f.restano, "giorno", "giorni")}`} per non pagare i 40 € di iscrizione</p>`;
+    const e = esitoPrimoOrdine(st.profilo.id);
+    if(e.stato === "attesa" && e.restano >= 0) scadenza = `<p class="pill g" style="margin:8px 0 0">${e.restano === 0 ? "Ultimo giorno" : `Mancano ${plur(e.restano, "giorno", "giorni")}`} per non pagare i 40 € di iscrizione</p>`;
     else if(!st.profilo.data_iscrizione) scadenza = `<p class="small">Aggiungi la data di iscrizione per vedere il conto alla rovescia dei 30 giorni.</p>`;
   }
   const nelMese = Number(attuale.vp_personali) > 0 && attuale.chiave !== "primo_ordine";
@@ -2295,13 +2300,13 @@ function datiTappa(){
         <span class="num ${l.vp >= soglia() ? "" : "faint"}">${num(l.vp)} VP</span></li>`).join("")}</ul>
        <p class="nota" style="margin-top:4px">Le tue linee frontali questo mese, con i VP di tutto il loro gruppo. Attiva da ${num(soglia())} VP.</p>` : "";
   const fatti = req.filter(r => r.ok).length;
-  return { riga:`Tappa ${indice + 1} di ${(st.stages.findIndex(s => s.chiave === "platino") + 1) || st.stages.length} · <b>${esc(attuale.nome)}</b>
+  return { riga:`Tappa ${indice + 1} di ${totTappe()} · <b>${esc(attuale.nome)}</b>
       <span class="small">· ${fatti} su ${req.length} requisiti</span>`, sempre:scadenza, corpo:`
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">
       ${n.percentuale ? `<span class="pill s">${n.percentuale}% questo mese</span>` : ""}
       <span class="pill">${esc(testoMappa(meseDi(oggi()), n.mappa))}</span>
       ${pinMax && pinMax > (n.percentuale || 0) ? `<span class="pill">${pinMax}% raggiunto</span>` : ""}
-      ${raggiunta ? `<span class="pill v">✓ ${esc(raggiunta.nome)}</span>` : ""}</div>
+      ${raggiunta && !(raggiunta.chiave === "primo_ordine" && ordineSenzaPromozione()) ? `<span class="pill v">✓ ${esc(raggiunta.nome)}</span>` : ""}</div>
     ${attuale.guadagno_mese ? `<p class="small" style="margin:6px 0 0">Circa ${euro(attuale.guadagno_mese)} al mese* con ${esc(attuale.struttura_calcolo || "")}</p>` : ""}
     <ul class="req">${req.map(r => `<li class="${r.ok ? "ok" : ""} ${r.attesa ? "attesa" : ""}">
       <span class="mark">${r.ok ? "✓" : r.attesa ? "·" : "○"}</span>
@@ -2542,7 +2547,7 @@ function vCruscotto(){
   const pct = obj && fatto != null ? pctOk(Math.round(fatto / obj * 100)) : 0;
   const [aa, mm] = m.split("-").map(Number), giorni = new Date(aa, mm, 0).getDate();
   const { attuale, indice } = percorso();
-  const tot = (st.stages.findIndex(s => s.chiave === "platino") + 1) || st.stages.length;
+  const tot = totTappe();
   const req = attuale ? requisiti(attuale) : [];
   const riga = attuale ? `<span class="small">Tappa ${indice + 1} di ${tot}</span><b>${esc(attuale.nome)}</b>
       <span class="small">${req.filter(r => r.ok).length} su ${req.length} ${req.length === 1 ? "requisito" : "requisiti"}</span>` : t.riga;
@@ -3084,15 +3089,15 @@ function nuovoDa(id){
   if(!d) return null;
   const g = giorniTra(String(d).slice(0, 10), oggi());
   if(g < 0 || g >= GIORNI_NUOVO) return null;
-  const x = (st.partenze || []).find(y => y.id === id), r = rigaDi(st.riep, id) || {};
-  /* 063: il primo ordine dalla mappa: c'è appena una mappa lo mostra (anche sotto i 50 VP) */
-  const vp = x ? Number(x.vp_dal_ingresso) || 0 : Number(r.vp_personali) || 0;
-  return { restano:GIORNI_NUOVO - g, ordine:vp > 0, vp };
+  const x = (st.partenze || []).find(y => y.id === id), r = rigaDi(st.riep, id) || {}, e = esitoPrimoOrdine(id);
+  /* il primo ordine salvato (regola unica), anche del mese prima; «sotto i 50» senza la ✓ (scelta di Stefano) */
+  const vp = e.ordine ? e.ordine.vp : x ? Number(x.vp_dal_ingresso) || 0 : Number(r.vp_personali) || 0;
+  return { restano:GIORNI_NUOVO - g, ordine:vp > 0, sotto:vp > 0 && (e.ordine ? e.stato !== "promozione" : vp < e.min), vp };
 }
 const PRIMO_ORDINE_VP = 50;
 function etichettaNuovo(id){
   const n = nuovoDa(id);
-  return n ? `<span class="pill nuovo">${n.ordine ? "Nuovo · ordine ✓" : `Nuovo · ${n.restano} gg`}</span>` : "";
+  return n ? `<span class="pill nuovo">${n.sotto ? `Nuovo · sotto i ${num(regolaPrimoOrdine().min)}` : n.ordine ? "Nuovo · ordine ✓" : `Nuovo · ${n.restano} gg`}</span>` : "";
 }
 /* le fasi di una partenza vista dallo sponsor: dai soli numeri */
 function partenzaDi(x){
@@ -8807,6 +8812,7 @@ function valoriTraguardi(){
   const p = percorso(), m = meseDi(oggi());
   const sr = serie();
   return { fila:sr.fila, recordPrima:sr.recordPrima, contatti:fattoSettimana("contatto"), piani:fattoSettimana("piano"), vp:vpMese(m) || 0, tappa:p.indice, nomeTappa:(p.raggiunta || {}).nome,
+    tappaSenzaFesta:!!p.raggiunta && p.raggiunta.chiave === "primo_ordine" && ordineSenzaPromozione(),
     clienti:st.persone.filter(x => x.esito === "cliente").length, partner:st.persone.filter(x => x.esito === "partner").length,
     obContatti:Number(st.goal.obiettivo_contatti) || 0, obPiani:Number(st.goal.obiettivo_piani) || 0, obVp:Number(st.goalMese.obiettivo_vp) || 0, settimana:settimana(), mese:m };
 }
@@ -8832,7 +8838,7 @@ function controllaTraguardi(){
   const nuovoDi = esito => st.persone.filter(x => x.esito === esito).sort((x, y) => String(x.creato_il) < String(y.creato_il) ? 1 : -1)[0];
   if(ff) return;
   if(passato(a.vp, v.vp, v.obVp) && a.mese === v.mese) grande(`vp.${v.mese}`, { tipo:"vp", v });
-  else if(v.tappa > a.tappa && v.nomeTappa) grande(`tappa.${v.tappa}`, { tipo:"tappa", v });
+  else if(v.tappa > a.tappa && v.nomeTappa && !v.tappaSenzaFesta) grande(`tappa.${v.tappa}`, { tipo:"tappa", v });
   else if(a.clienti === 0 && v.clienti > 0) grande("primo-cliente", { tipo:"cliente", p:nuovoDi("cliente") });
   else if(a.partner === 0 && v.partner > 0) grande("primo-partner", { tipo:"partner", p:nuovoDi("partner") });
   /* la serie: a 4, 8, 12, 26 e 52 settimane di fila a tutto schermo; gli altri record e l'inizio con l'annuncio */
@@ -8939,7 +8945,7 @@ function htmlTraguardo(t){
   if(t.tipo === "ptb") return htmlTraguardoPtb(t);
   const nome = esc(nomeSaluto(st.profilo.nome)), m = meseDi(oggi());
   if(t.tipo === "tappa"){
-    const S = st.stages, { indice, attuale } = percorso(), tot = (S.findIndex(x => x.chiave === "platino") + 1) || S.length, n = numeriMese(m);
+    const { indice, attuale } = percorso(), tot = totTappe(), n = numeriMese(m);
     return `<span class="eyebrow">Tappa raggiunta · ${indice} di ${tot}</span>
       <h1 id="traguardo-titolo">${esc(t.v.nomeTappa)}</h1>
       <p>Il tuo percorso va avanti, ${nome}.</p>
