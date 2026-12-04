@@ -34,10 +34,10 @@ mancanze di quello che viene fatto; come muoversi lo decide ogni partner, da sol
    - Tappe dal Path to Bronze in su riconosciute dai numeri; percentuale e qualifica mostrate separate
      ("9% raggiunto · Bronze Foundation non qualificato: manca la terza linea"); "Linee attive: 2 su 3. Manca 1 linea".
    - Storico mensile: tabella `monthly_totals` congelata il giorno 5 da un'attività pianificata (pg_cron; ferma dal 4 dicembre
-     2026, 074b: lo storico viene dalle mappe);
+     2026, 075b: lo storico viene dalle mappe);
      il mese in corso e quello non ancora chiuso si calcolano dal vivo.
    - Pagamenti Foundation/Builder contati in automatico dai mesi qualificati (12 entro 18 mesi).
-   - "Aggiorna il totale" anche per il mese precedente (fino al giorno 5, termine tolto il 4 dicembre 2026 con la 074); il
+   - "Aggiorna il totale" anche per il mese precedente (fino al giorno 5, termine tolto il 4 dicembre 2026 con la 075); il
      database rifiuta registrazioni nei mesi chiusi.
 2. **Struttura con i numeri e partner senza app**
    - Accanto a ogni nome: stato attivo / rallenta / fermo (7 / 14 giorni), VP del mese, VP di gruppo, linee attive.

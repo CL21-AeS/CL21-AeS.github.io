@@ -449,7 +449,7 @@ function clientiTotali(){ return somma(attivita("cliente"), "quantita"); }
    Senza la mappa del mese: null (nessun numero, mai uno zero). */
 function soglia(){ return Number(cfg("soglia_linea_attiva")) || 100; }
 function mesePrecedente(){ return meseDi(piuGiorni(primoDelMese(), -1)); }
-/* 074: si registra nel mese in corso e nel precedente, in qualsiasi giorno (niente più termine del giorno 5) */
+/* 075: si registra nel mese in corso e nel precedente, in qualsiasi giorno (niente più termine del giorno 5) */
 function primaDataAperta(){ return mesePrecedente() + "-01"; }
 if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { primaDataAperta });
 function rigaDi(righe, id){ return righe.find(r => r.partner_id === id); }
@@ -3122,11 +3122,13 @@ function partenzaDi(x){
       { nome:"I due binari", fatto:Number(x.piani) > 0 && Number(x.clienti) > 0,
         sotto:`${Number(x.piani) > 0 ? "primo piano fatto" : "primo piano"} · ${Number(x.clienti) > 0 ? "primo cliente fatto" : "primo cliente"}` },
       { nome:"Partenza completata", fatto:false, sotto:"poi il Seguimi" }];
+    /* 074: se la mappa l'ha messo in un'altra linea, il primo ordine lo segue la sua upline: qui non compare */
+    if(x.altra_linea) fasi.splice(2, 1);
     const qui = faseInCorso(fasi);
-    const manca = fasi.slice(0, 4).filter(f => !f.fatto && !f.attesa);
-    return { tipo:"nuovo", fase:qui + 1, tot:5, fasi, qui, attesa,
+    const manca = fasi.slice(0, -1).filter(f => !f.fatto && !f.attesa);
+    return { tipo:"nuovo", fase:qui + 1, tot:fasi.length, fasi, qui, attesa,
       manca:!manca.length && attesa ? SOLO_MAPPA : manca.length ? `Manca: ${manca[0].nome === "Partenza con te" ? (x.incontro_sponsor ? "" : "la data del vostro primo incontro · ") + `Lista ${num(Math.min(nomi, NOMI_PARTENZA))} / ${NOMI_PARTENZA}`
-        : manca[0].nome === "I due binari" ? fasi[3].sotto : manca[0].sotto}` : "" };
+        : manca[0].nome === "I due binari" ? fasi.find(f => f.nome === "I due binari").sotto : manca[0].sotto}` : "" };
   }
   /* avviato: «Per iniziare» (il perché e la mappa se ha un gruppo; il punto con l'upline non c'è più) */
   const fasi = [{ nome:"Il suo perché", fatto:!!x.ha_perche, sotto:"" }];
@@ -4170,7 +4172,7 @@ async function attesaNelReport(rep){
   if(!rep || rep.errore || !(st.inAttesa || []).length) return;
   try{ st.attesaReport = await api.attesaNelReport(rep.righe.map(r => r.codice)) || []; }catch(e){ st.attesaReport = []; }
 }
-/* 075: la mappa di chiusura di un mese chiuso: la mia mappa di quel mese scaricata dal 1° del mese dopo (anche importata dalla
+/* 076: la mappa di chiusura di un mese chiuso: la mia mappa di quel mese scaricata dal 1° del mese dopo (anche importata dalla
    mia upline). Amway non cambia le mappe dopo la chiusura: un mese chiuso con la mappa di chiusura non cambia più. */
 function mappaChiusura(m){
   const r = reportMio(m);
@@ -4291,7 +4293,7 @@ function vRiepilogoImport(e){
     ${a.fuoriPerimetro ? `<p class="avviso imp-ignorate">${plur(a.fuoriPerimetro, "riga ignorata", "righe ignorate")}: non risal${a.fuoriPerimetro > 1 ? "gono" : "e"} a te di sponsor in sponsor, quindi non ${a.fuoriPerimetro > 1 ? "sono" : "è"} nella tua downline.</p>` : ""}`
     : `<h2>${e.numeri.length ? "Numeri salvati" : (e.giaPresenti || []).length === 1 ? esc(testoGiaPresente(e.giaPresenti[0]))
       : (e.giaPresenti || []).length ? "Nessuna novità" : "Import non fatto"}</h2>`;
-  /* 075: i mesi chiusi già presenti (con un solo mese e nient'altro il messaggio è il titolo) */
+  /* 076: i mesi chiusi già presenti (con un solo mese e nient'altro il messaggio è il titolo) */
   const gia = e.giaPresenti || [];
   if(gia.length && (a || e.numeri.length || gia.length > 1))
     h += gia.map(m => `<p class="small imp-gia-presente">${esc(testoGiaPresente(m))}</p>`).join("");
@@ -4403,7 +4405,7 @@ async function leggiFileReport(files, erroriPrima){
   const errore = (file, testo) => esito.errori.push(uno ? testo : `${file.name}: ${testo.charAt(0).toLowerCase() + testo.slice(1)}`);
   for(const { file, rep } of letti){
     let a = rep;
-    /* 075: la mappa di un mese chiuso già presente: niente da salvare, nessun avviso */
+    /* 076: la mappa di un mese chiuso già presente: niente da salvare, nessun avviso */
     if(!rep.errore && chiusuraPresente(rep.mese)){ gia(rep.mese); continue; }
     if(!rep.errore) try{ await attesaNelReport(rep); a = conData(analizzaReport(rep, piuRecente), file); }
       catch(e){ a = { errore:"Non riesco a leggere il file: scaricalo di nuovo dal sito Amway." }; }
