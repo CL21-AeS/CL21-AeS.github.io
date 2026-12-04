@@ -3,6 +3,27 @@
 Ultimo aggiornamento: 4 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+## La fase 3 «Ordine» del percorso (4 dicembre 2026, punto 6 di Stefano, app v152, database: l'avviso è nella 073)
+
+- Il percorso del nuovo usa la regola unica (`esitoPrimoOrdine`, in `primoOrdinePercorso`):
+  - **promozione** e **sotto i 50**: la fase 3 si chiude con la festa di sempre («Fase 3 completata! Il tuo primo ordine è
+    nella mappa.»). Nei due binari «✓ primo ordine · 15 VP» e, su una riga sua, «sotto i 50 VP della promozione» (tolta la
+    frase «iscrizione a pagamento»). Una mappa dopo con più VP non cambia niente;
+  - **non fatto** (30 giorni senza mappa con VP): resta nella fase 3, «Primo ordine non fatto nei 30 giorni», niente conto
+    alla rovescia; «La prossima cosa» è «Il tuo primo ordine · Non fatto nei 30 giorni · il percorso lo aspetta». Alla prima
+    mappa con VP, anche dopo i 30 giorni, la fase 3 si chiude con la festa; l'esito resta non fatto (nei due binari «dopo i 30
+    giorni», niente complimento allo sponsor);
+  - «Ordine confermato · in attesa della mappa» con «!» resta com'era.
+- **Lo sponsor** (scheda del nuovo, «Il primo ordine») vede lo stesso stato: «fatto · 62 VP», «fatto · 15 VP, sotto i 50 VP
+  della promozione», «fatto · 40 VP, dopo i 30 giorni», «non fatto nei 30 giorni».
+- **L'avviso allo sponsor** alla chiusura della fase 3 (database, migrazione 073): con la promozione il testo di prima, sotto
+  i 50 o dopo i 30 giorni «… ha fatto il primo ordine.», anche per lo sponsor reale.
+- Non toccati (domanda aperta a Stefano): la tappa «Primo ordine» della pagina Obiettivo, che ha ancora la sua regola (50 VP
+  in una mappa: con 15 e poi 60 VP compare «Tappa raggiunta · Primo ordine»), e la pillola «Nuovo · ordine ✓» del Gruppo.
+Test: interfaccia sezione 129 (promozione, 15 poi 60 VP, giorno 31 senza ordine, ordine al giorno 31 e al giorno 40, lo
+sponsor, il complimento solo con la promozione; anteprime `design/anteprime/129-fase-ordine-light/dark.png`); sezione 61
+aggiornata alla nuova nota.
+
 ## Il primo ordine in Io → «Da seguire oggi» (4 dicembre 2026, punto 5 di Stefano, app v151, database non toccato)
 
 - Stesse persone di prima (prima linea, chi ho invitato, più in profondità solo sotto uno sponsor non attivo), ma il primo
