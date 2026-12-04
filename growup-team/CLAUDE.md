@@ -47,6 +47,6 @@
 - **Le mappe dei mesi chiusi** (4 dicembre 2026): Amway non le cambia più, quindi il mese di una mappa lo decide solo il report
   («Mese di competenza») e **non esiste nessun termine del giorno 5**: niente testi, scadenze o conti alla rovescia sul giorno 5.
   La mappa di chiusura (di quel mese, scaricata dal 1° del mese dopo) si importa in qualsiasi giorno; se c'è già, un nuovo import
-  non cambia niente e non ripete avvisi: «Mappa di novembre già presente: nessuna novità» (`mappa_chiusura_presente`, 075). Il
+  non cambia niente e non ripete avvisi: «Mappa di novembre già presente: nessuna novità» (`mappa_chiusura_presente`, 076). Il
   promemoria «! Manca la mappa di chiusura di …: importala quando puoi» lo vede **solo l'admin** (`vPromemoriaChiusura`), senza
   date; gli altri partner non vedono promemoria di import.

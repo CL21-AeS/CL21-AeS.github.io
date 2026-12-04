@@ -1,8 +1,13 @@
 -- ============================================================
--- Growup Team — per TOGLIERE la 076. Si incolla nell'SQL Editor di Supabase.
--- La notifica del mattino torna quella della 074, con «il report mappe ha N giorni» per chi ha un gruppo e ha già importato.
+-- Growup Team — 077: nessun promemoria di import nella notifica del mattino (4 dicembre 2026, punto 4 di Stefano)
+-- Il promemoria dell'import ora è uno solo e lo vede solo l'admin, nell'app: «! Manca la mappa di chiusura di …: importala
+-- quando puoi», finché per il mese appena chiuso manca la mappa di chiusura (076). Gli altri partner non vedono nessun
+-- promemoria di import. Quindi dalla notifica «Growup · oggi» si toglie la frase «il report mappe ha N giorni» (039), per
+-- tutti; le altre parti restano come nella 075 (persone e clienti da sentire, Seguimi, VP che mancano all'obiettivo).
+-- Solo «create or replace» con la stessa firma. Per toglierla: rilanciare la parte della notifica di 075_senza_termine.sql.
 -- ============================================================
 
+-- ---- Cosa inviare (solo per il server): il riepilogo del mattino, gli avvisi degli appuntamenti, gli eventi ----
 create or replace function public.notifiche_da_inviare(p_ora timestamptz default now())
 returns table (telefono_id uuid, partner_id uuid, chiave text, endpoint text, p256dh text, auth text,
                titolo text, corpo text, url text)
@@ -49,13 +54,7 @@ begin
                          || ' VP al tuo obiettivo (mappa '
                          || case extract(day from v.mappa_del)::int when 1 then 'del 1°' when 8 then 'dell''8' when 11 then 'dell''11'
                                  else 'del ' || extract(day from v.mappa_del)::int end
-                         || ' ' || mesi[extract(month from v.mappa_del)::int] || ')' end,
-               case when exists (select 1 from public.partners f where f.sponsor_id = c.id)
-                     and exists (select 1 from public.numeri_mese n where n.importato_da = c.id)
-                     and (select max(n.dati_al) from public.numeri_mese n where n.partner_id = c.id)
-                         < p_ora - interval '7 days'
-                    then 'il report mappe ha ' || (oggi - (select max(n.dati_al) from public.numeri_mese n
-                                                             where n.partner_id = c.id)::date) || ' giorni' end
+                         || ' ' || mesi[extract(month from v.mappa_del)::int] || ')' end
              ], null) as p
         from chi c
         left join public.notifiche_previste pv on pv.partner_id = c.id and pv.giorno = oggi

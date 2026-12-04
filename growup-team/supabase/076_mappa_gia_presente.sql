@@ -1,5 +1,5 @@
 -- ============================================================
--- Growup Team — 075: la mappa di un mese chiuso già presente non cambia niente (4 dicembre 2026, punto 3 di Stefano)
+-- Growup Team — 076: la mappa di un mese chiuso già presente non cambia niente (4 dicembre 2026, punto 3 di Stefano)
 -- Amway non permette a nessuno di modificare le mappe di un mese chiuso: una mappa di quel mese scaricata dopo la fine del
 -- mese (la «mappa di chiusura») è quella definitiva, e ogni altra mappa dello stesso mese importata dopo è identica.
 -- * mappa_chiusura_presente(partner, mese): c'è una mappa di chiusura di quel mese per quella persona, cioè i suoi numeri
@@ -15,7 +15,7 @@
 -- * salva_numero: i numeri di una mappa di chiusura li sostituisce l'import di un admin (che fa sempre fede, 051); un partner
 --   solo i propri, e solo se non li ha scritti un admin. Mai quelli di un altro, anche con un file che dice di essere più recente.
 -- Solo una funzione nuova e «create or replace» con la stessa firma (il resto come nella 051 e nella 072).
--- Per toglierla: 075_mappa_gia_presente_togli.sql.
+-- Per toglierla: 076_mappa_gia_presente_togli.sql.
 -- ============================================================
 
 create or replace function public.mappa_chiusura_presente(p_partner uuid, p_mese date)
@@ -34,7 +34,7 @@ as $$
 $$;
 revoke execute on function public.mappa_chiusura_presente(uuid, date) from public, anon, authenticated;
 
--- ---- 075: i numeri di una mappa di chiusura li cambia l'admin; un partner solo i propri, se non li ha scritti un admin ----
+-- ---- 076: i numeri di una mappa di chiusura li cambia l'admin; un partner solo i propri, se non li ha scritti un admin ----
 -- La data di scaricamento la manda il telefono: senza questa regola chi sta sopra potrebbe salvare su un downline numeri di un
 -- mese chiuso con una data finta dopo la fine del mese, e bloccarli per sempre. L'import dell'admin rimette sempre a posto.
 create or replace function public.salva_numero(p_chi uuid, p_partner uuid, p_mese date, r jsonb, p_dati_al timestamptz)
@@ -64,7 +64,7 @@ begin
         aggiornato_il = now()
     where admin
        or (public.numeri_mese.dati_al <= excluded.dati_al
-           -- 075: la mappa di chiusura di un mese chiuso la sostituisce l'import di un admin; un partner solo se sono i suoi
+           -- 076: la mappa di chiusura di un mese chiuso la sostituisce l'import di un admin; un partner solo se sono i suoi
            -- numeri e non li ha scritti un admin (così corregge una mappa di chiusura salvata su di lui da un altro partner)
            and not (m < date_trunc('month', (now() at time zone 'Europe/Rome')::date)::date
                     and (public.numeri_mese.dati_al at time zone 'Europe/Rome') >= m + interval '1 month'
@@ -106,7 +106,7 @@ begin
   if io is null then
     raise exception 'non_autenticato';
   end if;
-  -- 075: un mese chiuso con la mappa di chiusura già presente non cambia più (Amway non cambia le mappe dopo la
+  -- 076: un mese chiuso con la mappa di chiusura già presente non cambia più (Amway non cambia le mappe dopo la
   -- chiusura): nessuna scrittura, nessun avviso
   if m < date_trunc('month', (now() at time zone 'Europe/Rome')::date)::date and public.mappa_chiusura_presente(io, m) then
     raise exception 'mappa_gia_presente';
@@ -300,7 +300,7 @@ begin
   if io is null then
     raise exception 'non_autenticato';
   end if;
-  -- 075: un mese chiuso con la mappa di chiusura già presente non cambia più (Amway non cambia le mappe dopo la
+  -- 076: un mese chiuso con la mappa di chiusura già presente non cambia più (Amway non cambia le mappe dopo la
   -- chiusura): nessuna scrittura, nessun avviso
   if m < date_trunc('month', (now() at time zone 'Europe/Rome')::date)::date and public.mappa_chiusura_presente(io, m) then
     raise exception 'mappa_gia_presente';

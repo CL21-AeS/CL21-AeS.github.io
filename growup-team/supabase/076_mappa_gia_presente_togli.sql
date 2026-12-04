@@ -1,5 +1,5 @@
 -- ============================================================
--- Growup Team — per TOGLIERE la 075 (la mappa di un mese chiuso già presente non cambia niente).
+-- Growup Team — per TOGLIERE la 076 (la mappa di un mese chiuso già presente non cambia niente).
 -- Si incolla nell'SQL Editor di Supabase. importa_mappa e salva_mese_passato tornano quelle della 072: una mappa dello
 -- stesso mese scaricata dopo, o importata dall'admin, sostituisce di nuovo i numeri; salva_numero torna quella della 051.
 -- ============================================================

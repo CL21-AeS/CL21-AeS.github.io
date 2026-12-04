@@ -1,31 +1,8 @@
 -- ============================================================
--- Growup Team — per TOGLIERE la 074 (niente più termine del giorno 5). Si incolla nell'SQL Editor di Supabase.
--- Torna il termine: il mese precedente si registra solo fino al giorno 5 e la notifica del mattino dice di nuovo
--- «il mese di … si chiude il 5» (quella della 069). Per rimettere anche l'attività pianificata: 006b_chiusura_pianificata.sql.
+-- Growup Team — per TOGLIERE la 077. Si incolla nell'SQL Editor di Supabase.
+-- La notifica del mattino torna quella della 075, con «il report mappe ha N giorni» per chi ha un gruppo e ha già importato.
 -- ============================================================
 
-insert into public.settings (chiave, valore, nota) values
-  ('chiusura_mese_giorno', '5',
-   'Fino a questo giorno del mese si possono ancora correggere i numeri del mese precedente; poi il mese viene congelato')
-on conflict (chiave) do nothing;
-
-create or replace function public.mese_aperto(p_data date)
-returns boolean
-language sql
-stable
-set search_path = public
-as $$
-  with oggi as (select (now() at time zone 'Europe/Rome')::date as d),
-       giorno as (select coalesce((select (valore #>> '{}')::int from public.settings
-                                    where chiave = 'chiusura_mese_giorno'), 5) as g)
-  select p_data <= oggi.d
-     and (date_trunc('month', p_data) = date_trunc('month', oggi.d)
-          or (date_trunc('month', p_data) = date_trunc('month', oggi.d) - interval '1 month'
-              and extract(day from oggi.d) <= giorno.g))
-  from oggi, giorno
-$$;
-
--- ---- Cosa inviare (solo per il server): il riepilogo del mattino, gli avvisi degli appuntamenti, gli eventi ----
 create or replace function public.notifiche_da_inviare(p_ora timestamptz default now())
 returns table (telefono_id uuid, partner_id uuid, chiave text, endpoint text, p256dh text, auth text,
                titolo text, corpo text, url text)
@@ -38,7 +15,6 @@ as $$
 declare
   locale    timestamp := p_ora at time zone 'Europe/Rome';
   oggi      date := locale::date;
-  chiusura  int := coalesce((select (valore #>> '{}')::int from public.settings where chiave = 'chiusura_mese_giorno'), 5);
   mesi      text[] := array['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre',
                             'novembre','dicembre'];
   fine_mese date := (date_trunc('month', oggi) + interval '1 month - 1 day')::date;
@@ -79,10 +55,7 @@ begin
                      and (select max(n.dati_al) from public.numeri_mese n where n.partner_id = c.id)
                          < p_ora - interval '7 days'
                     then 'il report mappe ha ' || (oggi - (select max(n.dati_al) from public.numeri_mese n
-                                                             where n.partner_id = c.id)::date) || ' giorni' end,
-               case when extract(day from oggi) <= chiusura
-                    then 'il mese di ' || mesi[extract(month from oggi - interval '1 month')::int]
-                         || ' si chiude il ' || chiusura end
+                                                             where n.partner_id = c.id)::date) || ' giorni' end
              ], null) as p
         from chi c
         left join public.notifiche_previste pv on pv.partner_id = c.id and pv.giorno = oggi
