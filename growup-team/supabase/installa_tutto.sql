@@ -11565,15 +11565,16 @@ grant execute on function public.notifiche_da_inviare(timestamptz) to service_ro
 -- mese (la «mappa di chiusura») è quella definitiva, e ogni altra mappa dello stesso mese importata dopo è identica.
 -- * mappa_chiusura_presente(partner, mese): c'è una mappa di chiusura di quel mese per quella persona, cioè i suoi numeri
 --   del mese vengono da un file SCARICATO dal 1° del mese dopo in poi (data e ora del file, ora italiana; non l'ora
---   dell'import). La sua riga la scrive chi importa la propria mappa o la mappa di chi gli sta sopra (l'admin la copre tutta).
+--   dell'import), importato da lei stessa o da un admin (l'admin copre tutto il gruppo). Una mappa di chiusura salvata su di
+--   lei da un altro partner non la blocca: la sua mappa la può sostituire.
 -- * importa_mappa e salva_mese_passato: se per quel mese chiuso la mappa di chiusura di chi importa c'è già, si fermano
 --   subito con «mappa_gia_presente», prima di scrivere qualsiasi cosa: niente doppioni, nessun dato cambiato (numeri,
 --   posizioni, fotografia), nessun avviso (allo sponsor, complimenti, «è al suo posto nella mappa»), nessuna festa.
 --   L'app mostra «Mappa di novembre già presente: nessuna novità».
 -- * La prima mappa di chiusura di un mese si importa come sempre, in qualsiasi giorno (anche se c'era già una mappa di
 --   metà mese): è l'aggiornamento vero.
--- * salva_numero: i numeri di una mappa di chiusura li sostituisce solo l'import di un admin (che fa sempre fede, 051), mai
---   quello di un partner, anche con un file che dice di essere più recente.
+-- * salva_numero: i numeri di una mappa di chiusura li sostituisce l'import di un admin (che fa sempre fede, 051); un partner
+--   solo i propri, e solo se non li ha scritti un admin. Mai quelli di un altro, anche con un file che dice di essere più recente.
 -- Solo una funzione nuova e «create or replace» con la stessa firma (il resto come nella 051 e nella 072).
 -- Per toglierla: 075_mappa_gia_presente_togli.sql.
 -- ============================================================
@@ -11587,11 +11588,14 @@ set search_path = public
 as $$
   select exists (select 1 from public.numeri_mese n
                   where n.partner_id = p_partner and n.mese = date_trunc('month', p_mese)::date
-                    and (n.dati_al at time zone 'Europe/Rome') >= date_trunc('month', p_mese)::date + interval '1 month')
+                    and (n.dati_al at time zone 'Europe/Rome') >= date_trunc('month', p_mese)::date + interval '1 month'
+                    -- vale come «già presente» solo se l'ha importata la persona stessa o un admin (o una riga di prima della 048)
+                    and (n.importato_da is null or n.importato_da = p_partner
+                         or exists (select 1 from public.partners x where x.id = n.importato_da and x.is_admin)))
 $$;
 revoke execute on function public.mappa_chiusura_presente(uuid, date) from public, anon, authenticated;
 
--- ---- 075: i numeri di una mappa di chiusura non li cambia più nessun partner (solo l'import di un admin) ----
+-- ---- 075: i numeri di una mappa di chiusura li cambia l'admin; un partner solo i propri, se non li ha scritti un admin ----
 -- La data di scaricamento la manda il telefono: senza questa regola chi sta sopra potrebbe salvare su un downline numeri di un
 -- mese chiuso con una data finta dopo la fine del mese, e bloccarli per sempre. L'import dell'admin rimette sempre a posto.
 create or replace function public.salva_numero(p_chi uuid, p_partner uuid, p_mese date, r jsonb, p_dati_al timestamptz)
@@ -11621,9 +11625,12 @@ begin
         aggiornato_il = now()
     where admin
        or (public.numeri_mese.dati_al <= excluded.dati_al
-           -- 075: la mappa di chiusura di un mese chiuso la sostituisce solo l'import di un admin, mai quello di un partner
+           -- 075: la mappa di chiusura di un mese chiuso la sostituisce l'import di un admin; un partner solo se sono i suoi
+           -- numeri e non li ha scritti un admin (così corregge una mappa di chiusura salvata su di lui da un altro partner)
            and not (m < date_trunc('month', (now() at time zone 'Europe/Rome')::date)::date
-                    and (public.numeri_mese.dati_al at time zone 'Europe/Rome') >= m + interval '1 month'));
+                    and (public.numeri_mese.dati_al at time zone 'Europe/Rome') >= m + interval '1 month'
+                    and not (p_chi = p_partner and public.numeri_mese.importato_da is not null
+                             and not exists (select 1 from public.partners x where x.id = public.numeri_mese.importato_da and x.is_admin))));
   get diagnostics n = row_count;
   return n > 0;
 end;

@@ -2819,6 +2819,33 @@ begin
     perform growup_test.ok((select vpg from public.numeri_mese where partner_id = b and mese = mx) = 99
                            and (select importato_da from public.numeri_mese where partner_id = b and mese = mx) = r,
                            '075: un partner non cambia la mappa di chiusura di un downline, nemmeno con una data più recente');
+    -- una mappa di chiusura salvata su B da un altro partner (A, non admin): B non resta bloccato, la sua mappa la sostituisce;
+    -- dopo, A non la cambia più
+    update public.numeri_mese set vpp = 8, vpg = 88, importato_da = a where partner_id = b and mese = mx;
+    execute 'reset role';
+    perform growup_test.ok(not public.mappa_chiusura_presente(b, mx), '075: una chiusura scritta su B da un altro partner non blocca B');
+    perform growup_test.come(u1);   -- B era stato scollegato più su: l'admin gli dà una chiave nuova
+    e75 := public.nuova_chiave_per(b);
+    perform growup_test.come(u3);
+    perform public.entra_con_chiave(e75);
+    perform public.salva_mese_passato(mx, chiusura75 + interval '1 day', '{"codice":"2000002","nome":"Bruno Mappa","sponsor":"2000001","vpp":41,"vpg":401}', '[]');
+    execute 'reset role';
+    perform growup_test.ok((select vpg = 401 and importato_da = b from public.numeri_mese where partner_id = b and mese = mx),
+                           '075: B corregge la mappa di chiusura salvata su di lui da un altro partner');
+    perform growup_test.come(u5);   -- A ci riprova (la sua riga è già una sua mappa di chiusura: «già presente»)
+    begin
+      perform public.salva_mese_passato(mx, now(), '{"codice":"2000001","nome":"Anna Mappa","sponsor":"1000000","vpp":1,"vpg":1}',
+        '[{"codice":"2000002","nome":"Bruno Finto","sponsor":"2000001","vpp":1,"vpg":1}]');
+    exception when others then null;
+    end;
+    execute 'reset role';
+    -- anche togliendo il blocco della sua riga, salva_numero non lascia ad A i numeri di B
+    delete from public.numeri_mese where partner_id = a and mese = mx;
+    perform growup_test.come(u5);
+    perform public.salva_mese_passato(mx, now(), '{"codice":"2000001","nome":"Anna Mappa","sponsor":"1000000","vpp":1,"vpg":1}',
+      '[{"codice":"2000002","nome":"Bruno Finto","sponsor":"2000001","vpp":1,"vpg":1}]');
+    execute 'reset role';
+    perform growup_test.ok((select vpg from public.numeri_mese where partner_id = b and mese = mx) = 401, '075: dopo, A non cambia più i numeri di B');
     perform set_config('growup.fotografia', 'si', true);
     delete from public.fotografie_mesi where mese = mx;
     perform set_config('growup.fotografia', '', true);

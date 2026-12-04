@@ -24,8 +24,11 @@
   /* 075: la mappa di chiusura di un mese (scaricata dal 1° del mese dopo, ora italiana) c'è già: il mese non cambia più */
   const giornoRoma = iso => new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Rome", year:"numeric", month:"2-digit", day:"2-digit" }).format(new Date(iso));
   const meseDopo = m => { const [y, mm] = m.split("-").map(Number); return mm === 12 ? `${y + 1}-01` : `${y}-${String(mm + 1).padStart(2, "0")}`; };
-  const chiusuraPresente = (id, m) => m < giornoRoma(new Date().toISOString()).slice(0, 7)
-    && (db.numeri || []).some(x => x.partner_id === id && x.mese === m && x.dati_al && giornoRoma(x.dati_al) >= meseDopo(m) + "-01");
+  const eAdmin = id => !!db.partners.find(p => p.id === id && p.is_admin);
+  const chiusa = x => !!x && x.mese < giornoRoma(new Date().toISOString()).slice(0, 7) && !!x.dati_al && giornoRoma(x.dati_al) >= meseDopo(x.mese) + "-01";
+  /* già presente solo se l'ha importata la persona stessa o un admin (come mappa_chiusura_presente) */
+  const chiusuraPresente = (id, m) => (db.numeri || []).some(x => x.partner_id === id && x.mese === m && chiusa(x)
+    && (!x.importato_da || x.importato_da === id || eAdmin(x.importato_da)));
   const numeroDi = (id, m) => (db.numeri || []).filter(x => x.partner_id === id && x.mese === m)
     .sort((x, y) => String(x.dati_al || "") < String(y.dati_al || "") ? -1 : 1).pop();
   /* 073: il primo ordine, come primi_ordini nel database: la prima mappa con VP dal mese di iscrizione, fissata una volta
@@ -46,9 +49,11 @@
     if(r.vpg == null) return false;
     /* 051: i numeri dell'admin fanno sempre fede; quelli di un partner solo se il file è stato scaricato dopo */
     const ora = numeroDi(pid, m); if(ora && !io.is_admin && String(ora.dati_al || "") > al) return false;
+    /* 075: una mappa di chiusura la cambia l'admin; un partner solo la propria, se non l'ha scritta un admin */
+    if(ora && !io.is_admin && chiusa(ora) && !(io.id === pid && ora.importato_da && !eAdmin(ora.importato_da))) return false;
     primoOrdine(pid);   // 073: un primo ordine già nelle mappe resta quello
     db.numeri = (db.numeri || []).filter(x => !(x.partner_id === pid && x.mese === m))
-      .concat([{ visto_da:io.id, partner_id:pid, mese:m, vpp:r.vpp, vpg:r.vpg, percentuale:r.percentuale, linee:r.linee || [], nascoste:!!r.nascoste, dati_al:al }]);
+      .concat([{ visto_da:io.id, partner_id:pid, mese:m, vpp:r.vpp, vpg:r.vpg, percentuale:r.percentuale, linee:r.linee || [], nascoste:!!r.nascoste, dati_al:al, importato_da:io.id }]);
     primoOrdine(pid);
     return true; };
   const visibili = io => [io].concat(sotto(io.id).filter(p => vedo(io, p)));

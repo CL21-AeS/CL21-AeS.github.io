@@ -4170,12 +4170,15 @@ async function attesaNelReport(rep){
   if(!rep || rep.errore || !(st.inAttesa || []).length) return;
   try{ st.attesaReport = await api.attesaNelReport(rep.righe.map(r => r.codice)) || []; }catch(e){ st.attesaReport = []; }
 }
-/* 075: un mese chiuso con la mappa di chiusura già presente (la mia mappa di quel mese scaricata dal 1° del mese dopo, anche
-   importata dalla mia upline) non cambia più: Amway non cambia le mappe dopo la chiusura. Il database fa lo stesso. */
-function chiusuraPresente(m){
+/* 075: la mappa di chiusura di un mese chiuso: la mia mappa di quel mese scaricata dal 1° del mese dopo (anche importata dalla
+   mia upline). Amway non cambia le mappe dopo la chiusura: un mese chiuso con la mappa di chiusura non cambia più. */
+function mappaChiusura(m){
   const r = reportMio(m);
   return m < meseDi(oggi()) && !!r && !!r.dati_al && giornoDi(r.dati_al) >= spostaMese(m, 1) + "-01";
 }
+/* l'import non chiama nemmeno il database se la mappa di chiusura l'ho importata io; negli altri casi decide il database
+   (già presente se l'ha importata un admin; quella salvata su di me da un altro partner la posso sostituire) */
+function chiusuraPresente(m){ return mappaChiusura(m) && reportMio(m).importato_da === st.profilo.id; }
 function testoGiaPresente(m){ return `Mappa di ${MESI[Number(m.slice(5, 7)) - 1]} già presente: nessuna novità`; }
 const giaPresente = e => /mappa_gia_presente/.test(String((e && e.message) || e || ""));
 /* 046: rifà la struttura solo la mappa con il «Mese di competenza» più recente mai importato (il mio `mappa_mese`, o il
