@@ -10350,6 +10350,52 @@ const controllaModello = async (pg, chi, vp) => {
   delete DB.primi;
 }
 
+// 131. Il primo ordine lo vedono la persona e la sua upline nella mappa, mai un'altra linea (4 dicembre 2026, punto 2 di
+//      Stefano, migrazione 074). Carla ha invitato Xenia e Yuri; la mappa ha messo Yuri sotto di lei e Xenia in un'altra
+//      linea (sotto R). Yuri: il primo ordine come sempre. Xenia: Carla la segue nei nuovi in partenza, ma del primo ordine
+//      non vede niente (né VP, né la fase, né il complimento in «Da seguire oggi»).
+{
+  const id = n => "a1310000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const ora = "2026-12-04T08:00:00.000Z", chiave = "c3".repeat(16);
+  DB.partners.push({ id:id(10), nome:"Carla Invita", sponsor_id:"R", stato:"attivo", codice_invito:"CI10XX", codice_amway:"7931010", chiave,
+    privacy_accettata_il:"2025-01-01T10:00:00.000Z", confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-01T10:00:00.000Z",
+    ultimo_aggiornamento:ora, data_iscrizione:"2024-01-10" });
+  const nuovo = (n, nome, sponsor, k) => DB.partners.push({ id:id(n), nome, sponsor_id:sponsor, invitato_da:id(10), stato:"attivo", chiave:k,
+    codice_invito:"CI" + n + "XX", codice_amway:"79310" + n, privacy_accettata_il:"2026-11-28T10:00:00.000Z", confermato_il:ora,
+    creato_il:"2026-11-28T10:00:00.000Z", data_iscrizione:"2026-11-27", conPercorso:true, incontro_sponsor:"2026-12-01" });
+  nuovo(11, "Xenia Spostata", "R", "c4".repeat(16)); nuovo(12, "Yuri Sotto", id(10), "c5".repeat(16));
+  const riga = n => ({ visto_da:"R", partner_id:id(n), mese:"2026-12", vpp:60, vpg:60, percentuale:null, linee:[], nascoste:false, dati_al:"2026-12-03T08:00:00.000Z" });
+  DB.numeri = (DB.numeri || []).filter(x => !String(x.partner_id).startsWith("a1310000")).concat([riga(11), riga(12)]);
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio:new Date("2026-12-04T10:00:00+01:00") }, "#chiave=" + chiave));
+  await page.locator(".testata h1").waitFor(); await page.waitForTimeout(300);
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  const esito = n => page.evaluate(pid => GROWUP_TEST.esitoPrimoOrdine(pid), id(n));
+  const x = await esito(11), y = await esito(12);
+  check(!x.ordine && y.ordine && y.ordine.vp === 60 && y.stato === "promozione",
+    "131: il primo ordine di chi è sotto di me sì, di chi la mappa ha messo in un'altra linea no (" + JSON.stringify([x.ordine, y.stato]) + ")");
+  const ds = await page.evaluate(() => GROWUP_TEST.daSeguireOggi(null));
+  check(ds.some(r => r.nome === "Yuri Sotto" && r.tipo === "complimento") && !ds.some(r => r.nome === "Xenia Spostata"),
+    "131: «Da seguire oggi»: il complimento per Yuri, niente per Xenia (" + JSON.stringify(ds.map(r => r.nome + ":" + r.motivo)) + ")");
+  await page.click("button[data-act=vista-gruppo]"); await page.locator(".card.nuovi-partenza").waitFor();
+  const li = nome => page.locator(".nuovi-partenza li", { hasText:nome });
+  const tx = (await li("Xenia Spostata").innerText()), ty = (await li("Yuri Sotto").innerText());
+  check(/Fase 2 di 4/.test(tx) && !/ordine|VP/i.test(tx) && await li("Xenia Spostata").locator(".barre-partenza i").count() === 4,
+    "131: Xenia nei nuovi in partenza senza la fase del primo ordine (" + tx.replace(/\n/g, " ") + ")");
+  check(/Fase 2 di 5/.test(ty) && await li("Yuri Sotto").locator(".barre-partenza i").count() === 5, "131: Yuri con le 5 fasi come sempre (" + ty.replace(/\n/g, " ") + ")");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "131: a 360 px niente scorrimento di lato");
+  const card = page.locator(".card.nuovi-partenza"), ritagli = { light:[], dark:[] };
+  await card.scrollIntoViewIfNeeded(); await page.waitForTimeout(80);
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(80);
+    ritagli[tema].push({ titolo:"I tuoi nuovi in partenza", png:await card.screenshot() }); }
+  await page.emulateMedia({ colorScheme:"light" });
+  check(!errori.length, "131: nessun errore nella pagina");
+  await ctx.close();
+  await tavola(S + "/e2e/131-altra-linea-light.png", ritagli.light); await tavola(S + "/e2e/131-altra-linea-dark.png", ritagli.dark, true);
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1310000"));
+  DB.numeri = DB.numeri.filter(x => !String(x.partner_id).startsWith("a1310000"));
+  delete DB.primi;
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }

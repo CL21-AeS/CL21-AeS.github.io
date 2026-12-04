@@ -161,6 +161,10 @@ Nel progetto: **SQL Editor → New query**. Incolla e lancia, **in quest'ordine*
      la persona e da chi l'ha invitata), l'esito (`primo_ordine_esito`: promozione, sotto i 50, non fatto, in attesa),
      l'avviso della fase 3 con il complimento solo con la promozione, `partenze()` con i VP salvati; riempie i primi ordini
      di chi ha già delle mappe. Per toglierla: `supabase/073_primo_ordine_togli.sql`
+41v. `supabase/074_primo_ordine_upline.sql` — il primo ordine solo alla persona e alla sua upline nella mappa
+     (`vedo_primo_ordine`): chi ha invitato la persona non lo vede più se la mappa l'ha messa in un'altra linea (lettura,
+     `partenze()` con `altra_linea`, `ordini_in_attesa()`, avviso della fase 3). Per toglierla:
+     `supabase/074_primo_ordine_upline_togli.sql`
 41n. `supabase/055b_contatti_cron.sql` — l'attività pianificata della cancellazione, ogni notte (solo su Supabase, come la 050b)
 42. `supabase/010_etichette.sql` — le soglie delle etichette del gruppo (Non aggiorna, Contatti / Piani / VP sotto soglia)
 20. `supabase/006b_chiusura_pianificata.sql` — l'attività pianificata che il giorno 5 chiude il mese precedente

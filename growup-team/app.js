@@ -3121,11 +3121,13 @@ function partenzaDi(x){
       { nome:"I due binari", fatto:Number(x.piani) > 0 && Number(x.clienti) > 0,
         sotto:`${Number(x.piani) > 0 ? "primo piano fatto" : "primo piano"} · ${Number(x.clienti) > 0 ? "primo cliente fatto" : "primo cliente"}` },
       { nome:"Partenza completata", fatto:false, sotto:"poi il Seguimi" }];
+    /* 074: se la mappa l'ha messo in un'altra linea, il primo ordine lo segue la sua upline: qui non compare */
+    if(x.altra_linea) fasi.splice(2, 1);
     const qui = faseInCorso(fasi);
-    const manca = fasi.slice(0, 4).filter(f => !f.fatto && !f.attesa);
-    return { tipo:"nuovo", fase:qui + 1, tot:5, fasi, qui, attesa,
+    const manca = fasi.slice(0, -1).filter(f => !f.fatto && !f.attesa);
+    return { tipo:"nuovo", fase:qui + 1, tot:fasi.length, fasi, qui, attesa,
       manca:!manca.length && attesa ? SOLO_MAPPA : manca.length ? `Manca: ${manca[0].nome === "Partenza con te" ? (x.incontro_sponsor ? "" : "la data del vostro primo incontro · ") + `Lista ${num(Math.min(nomi, NOMI_PARTENZA))} / ${NOMI_PARTENZA}`
-        : manca[0].nome === "I due binari" ? fasi[3].sotto : manca[0].sotto}` : "" };
+        : manca[0].nome === "I due binari" ? fasi.find(f => f.nome === "I due binari").sotto : manca[0].sotto}` : "" };
   }
   /* avviato: «Per iniziare» (il perché e la mappa se ha un gruppo; il punto con l'upline non c'è più) */
   const fasi = [{ nome:"Il suo perché", fatto:!!x.ha_perche, sotto:"" }];
