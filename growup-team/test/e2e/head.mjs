@@ -47,8 +47,11 @@ const browser = await chromium.launch();
 /* i file dell'app devono arrivare tutti: un 404 sul nostro sito è un errore (la console dice solo "Failed to load resource") */
 const fileMancanti = pg => pg.on("response", r => { if(r.status() >= 400 && r.url().startsWith(BASE)) errori.push(`HTTP ${r.status()} ${r.url()}`); });
 async function apri(ctxOpts, hash){
+  /* 073: «orologio» (una data) fa partire il telefono in quel giorno, con l'ora che scorre */
+  const { orologio, ...opzioni } = ctxOpts || {};
   /* di base "riduci animazioni": i controlli non aspettano i movimenti; il movimento ha il suo test */
-  const ctx = await browser.newContext(Object.assign({ viewport:{width:390,height:844}, locale:"it-IT", timezoneId:"Europe/Rome", bypassCSP:true, reducedMotion:"reduce" }, ctxOpts));
+  const ctx = await browser.newContext(Object.assign({ viewport:{width:390,height:844}, locale:"it-IT", timezoneId:"Europe/Rome", bypassCSP:true, reducedMotion:"reduce" }, opzioni));
+  if(orologio) await ctx.clock.install({ time:orologio });
   await ctx.route(/cdn\.jsdelivr\.net/, r => r.abort());
   /* captcha finto: risponde subito con un gettone di prova (o con un errore se DB.captchaKo) */
   await ctx.route(/challenges\.cloudflare\.com/, r => r.fulfill({ contentType:"text/javascript", body:

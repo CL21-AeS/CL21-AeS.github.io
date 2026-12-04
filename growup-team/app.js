@@ -103,6 +103,8 @@ function creaApi(){
     mesiNove:     pct => q(sb.from("numeri_mese").select("partner_id,mese,vpp,vpg,percentuale,linee").gte("percentuale", pct)),
     /* 063: la data della mappa di ogni persona che vedo (solo date, per la scheda partner) */
     dateMappe:    dal => q(sb.from("numeri_mese").select("partner_id,mese,dati_al").gte("mese", dal)),
+    /* 073: il primo ordine salvato una volta sola (la prima mappa con VP dal mese di iscrizione), mio e di chi vedo */
+    primiOrdini:  () => q(sb.from("primi_ordini").select("partner_id,mese,vpp,dati_al")),
     /* 034 e 063: le bozze d'ordine (anche più di una, con un nome e un cliente) e lo storico dei miei ordini (solo miei, RLS) */
     ordiniMiei:   () => q(sb.from("ordini_personali").select("*").order("creato_il")),
     righeMie:     () => q(sb.from("righe_ordine_personale").select("*")),
@@ -235,6 +237,7 @@ const st = {
   filtroGruppo: "tutti",  // il filtro scelto nel Gruppo
   partenze: [], partenzaTolti: new Map(), partenzaScheda: {},   // consegna 8: i nuovi in partenza
   ordiniAttesa: new Set(),   // 064: i nuovi con il primo ordine confermato in attesa della mappa
+  primiOrdini: new Map(),    // 073: il primo ordine salvato di ognuno (la prima mappa con VP), per id
   linkGestito: null,      // { nome, chiave }: nuovo link personale creato dall'admin per chi l'ha perso
   nascosti: new Set(),    // persone nascoste dalla mia struttura (solo loro: chi sta sotto resta)
   persone: [], passi: [], // la mia lista (solo mia) e i suoi passi
@@ -526,6 +529,44 @@ function daPlatino(chiave){ return ordineDi("platino") > 0 && ordineDi(chiave) >
 const RUBINO_VP = 20000;   // Volume Rubino del mese: il VPG del report mappe (senza le linee al 21%)
 function nomeQualifica(chiave){ const t = st.stages.find(s => s.chiave === chiave); return t ? t.nome : ""; }
 
+/* ---- Il primo ordine: la regola unica (073, scelte di Stefano del 4 dicembre 2026) ----
+   Conta la PRIMA mappa importata, dal mese di iscrizione in poi, con VP personali maggiori di 0. Il database la salva una
+   volta sola (primi_ordini) e da lì nessuna mappa conta più per il primo ordine, nemmeno una più recente dello stesso mese
+   o il mese dopo che riparte da 0. Quattro stati, dallo storico delle mappe e non dall'ultima:
+   - «promozione»: la prima mappa con VP arriva entro i 30 giorni e ha almeno 50 VP;
+   - «sotto»: arriva entro i 30 giorni con meno di 50 VP (anche se le mappe dopo superano i 50);
+   - «non_fatto»: 30 giorni passati senza una mappa con VP (anche se il primo ordine arriva dopo: ordine c'è, esito no);
+   - «attesa»: nessuna mappa con VP, ancora dentro i 30 giorni (null senza data di iscrizione).
+   Il giorno della mappa è quello in cui è stata scaricata, al più tardi l'ultimo giorno del suo mese (la mappa di novembre
+   scaricata il 1° dicembre conta il 30 novembre). Il giorno dell'iscrizione è il giorno 0, il giorno 30 l'ultimo.
+   La usano scheda, fase 3 del percorso, «Da seguire oggi» e festa; nel database l'avviso allo sponsor (primo_ordine_esito).
+   L'ordine confermato in attesa della mappa (064) resta a parte: non è un esito. */
+function regolaPrimoOrdine(){
+  const t = (st.stages || []).find(x => x.chiave === "primo_ordine") || {};
+  return { min:Number(t.vp_personali) || PRIMO_ORDINE_VP, giorni:Number(t.giorni_scadenza) || GIORNI_NUOVO };
+}
+function giornoPrimoOrdine(mese, datiAl){
+  const fine = piuGiorni(spostaMese(meseDi(mese), 1) + "-01", -1), g = datiAl ? fmtGiorno.format(new Date(datiAl)) : fine;
+  return g < fine ? g : fine;
+}
+function dataIscrizioneDi(pid){
+  if(st.profilo && pid === st.profilo.id) return st.profilo.data_iscrizione || null;
+  const x = (st.partenze || []).find(y => y.id === pid);
+  return (st.ingressi && st.ingressi.get(pid)) || (x && x.data_iscrizione) || null;
+}
+/* { stato, ordine:{ mese, vp, dati_al, giorno }|null, min, giorni, iscrizione, fine, giorno (di oggi), restano, finestra } */
+function esitoPrimoOrdine(pid, giorno){
+  giorno = giorno || oggi();
+  const R = regolaPrimoOrdine(), r = st.primiOrdini && st.primiOrdini.get(pid);
+  const ordine = r ? { mese:meseDi(r.mese), vp:Number(r.vpp) || 0, dati_al:r.dati_al, giorno:giornoPrimoOrdine(r.mese, r.dati_al) } : null;
+  const isc = String(dataIscrizioneDi(pid) || "").slice(0, 10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(isc)) return { stato:null, ordine, min:R.min, giorni:R.giorni };
+  const g = giorniTra(isc, giorno), fine = piuGiorni(isc, R.giorni);
+  const stato = ordine && giorniTra(isc, ordine.giorno) <= R.giorni ? (ordine.vp >= R.min ? "promozione" : "sotto")
+    : g > R.giorni || ordine ? "non_fatto" : "attesa";
+  return { stato, ordine, min:R.min, giorni:R.giorni, iscrizione:isc, fine, giorno:g, restano:R.giorni - g, finestra:g >= 0 && g <= R.giorni };
+}
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { esitoPrimoOrdine, giornoPrimoOrdine });
 /* Il primo ordine (063): dalle mappe. La prima mappa, dal mese di iscrizione, che mostra dei VP personali. */
 function primoOrdineMappa(){
   const m0 = meseDi(String(st.profilo.data_iscrizione || "2000-01-01"));
@@ -907,6 +948,7 @@ async function caricaNumeri(){
   catch(e){ st.mioReport = new Map(); }
   try{ st.dateMappe = new Map((await api.dateMappe(mesePrecedente() + "-01") || []).map(r => [r.partner_id + "|" + meseDi(r.mese), r.dati_al])); }
   catch(e){ st.dateMappe = new Map(); }
+  try{ st.primiOrdini = new Map((await api.primiOrdini() || []).map(r => [r.partner_id, r])); }catch(e){ st.primiOrdini = new Map(); }
   st.storico = storicoMappe();
   /* i mesi al 9% o più di chi vedo: chi ha già fatto il 9% con 3 linee non ha più il Path to Bronze come obiettivo */
   try{ const f = primaFoundation(), m = new Map();

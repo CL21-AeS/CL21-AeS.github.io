@@ -1,7 +1,35 @@
 # Growup Team — a che punto siamo
 
-Ultimo aggiornamento: 2 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
+Ultimo aggiornamento: 4 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
+
+## Il primo ordine: la regola unica (4 dicembre 2026, punto 2 di Stefano, app v149, migrazione 073 da applicare)
+
+- **Il difetto** (diagnosi del 4 dicembre): ogni parte dell'app calcolava il primo ordine a modo suo. La scheda guardava solo la
+  mappa del mese in corso (un ordine a fine novembre, nella mappa di novembre scaricata il 1° dicembre, a dicembre risultava
+  «0 / 50 VP · restano 23 giorni»); «Da seguire oggi» dava il complimento con qualsiasi VP (anche 15); la fase 3, lo sponsor,
+  l'avviso e la festa prendevano il primo mese con VP, ma con la mappa più recente di quel mese (che cambia) e senza i 30 giorni.
+- **La regola** (scelte di Stefano): conta la **prima mappa importata**, dal mese di iscrizione, con VP personali maggiori di 0.
+  Appena c'è si salva e **da lì nessuna mappa conta più** per il primo ordine (né una più recente dello stesso mese, né i mesi
+  dopo). Esiti: **promozione** (entro i 30 giorni, almeno 50 VP), **sotto i 50** (entro i 30 giorni, meno di 50; resta così),
+  **non fatto** (30 giorni passati senza mappa con VP, anche se l'ordine arriva dopo), **in attesa** (prima). Il giorno della
+  mappa è quello di scaricamento, al più tardi l'ultimo giorno del suo mese (un mese conta fino al suo ultimo giorno); il
+  giorno dell'iscrizione è il giorno 0, il giorno 30 l'ultimo.
+- **Database (073, `073_primo_ordine.sql`)**: tabella `primi_ordini` (mese, VP, data della mappa; una riga per persona),
+  scritta solo dai trigger delle mappe (`numeri_mese`) e della data di iscrizione; letta da sé, da chi vede la persona e da chi
+  l'ha invitata. `primo_ordine_esito` dà l'esito. L'**avviso allo sponsor** della fase 3: con la promozione quello di prima
+  («… è il momento di un complimento.»), altrimenti «… ha fatto il primo ordine.». `partenze()` dà i VP salvati. Chi ha già delle
+  mappe si riempie con quello che c'è oggi. Per toglierla: `073_primo_ordine_togli.sql`. **Da applicare al database vero dopo
+  l'unione della PR, con l'ok di Stefano.**
+- **App**: una funzione sola, `esitoPrimoOrdine(pid)` (con `regolaPrimoOrdine`, `giornoPrimoOrdine`, `dataIscrizioneDi`), dai
+  primi ordini letti all'apertura e dopo ogni import (`st.primiOrdini`). In questa consegna non cambia ancora nessuna schermata:
+  scheda, «Da seguire oggi», percorso e festa passano a lei nelle prossime consegne (punti 4, 5 e 6). La versione di prova fa
+  lo stesso (`prova/api-prova.js`). Nei test il telefono può partire in un giorno preciso (`apri({ orologio })`).
+Test: `sh test/db.sh` (controlli 073: ordine a fine mese promozione anche con dicembre a 0; più mappe nello stesso mese resta la
+prima; sotto i 50 resta tale con 60 e 70 VP dopo; giorno 30 in attesa e giorno 31 non fatto; ordine al giorno 40 non fatto; la
+mappa del 1° del mese conta nel suo mese; data di iscrizione che arriva o si sposta; chi legge e chi no; nessuna scrittura
+dall'app; l'avviso sotto i 50 senza complimento; partenze() con i VP salvati); interfaccia sezione 126 (gli stessi casi con il
+telefono al 4 dicembre 2026).
 
 ## Confronta fino a 3 mesi chiusi (2 dicembre 2026, scelta di Stefano: proposta A della tavola, app v148, database non toccato)
 

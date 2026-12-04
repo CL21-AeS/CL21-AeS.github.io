@@ -156,6 +156,11 @@ Nel progetto: **SQL Editor → New query**. Incolla e lancia, **in quest'ordine*
 41t. `supabase/072_fotografia_mese.sql` — la fotografia dei mesi chiusi (tabella `fotografie_mesi`, solo dati della mappa
      Amway, scritta solo dall'import, bloccata, letta con `fotografia_mese`: sé e la parte sotto di sé). Per toglierla:
      `supabase/072_fotografia_mese_togli.sql`; poi `supabase/072b_fotografie_cron.sql` (la cancellazione dopo 12 mesi, ogni notte)
+41u. `supabase/073_primo_ordine.sql` — il primo ordine deciso una volta sola: la prima mappa con VP dal mese di iscrizione si
+     salva (tabella `primi_ordini`, scritta solo dai trigger delle mappe e della data di iscrizione, letta da sé, da chi vede
+     la persona e da chi l'ha invitata), l'esito (`primo_ordine_esito`: promozione, sotto i 50, non fatto, in attesa),
+     l'avviso della fase 3 con il complimento solo con la promozione, `partenze()` con i VP salvati; riempie i primi ordini
+     di chi ha già delle mappe. Per toglierla: `supabase/073_primo_ordine_togli.sql`
 41n. `supabase/055b_contatti_cron.sql` — l'attività pianificata della cancellazione, ogni notte (solo su Supabase, come la 050b)
 42. `supabase/010_etichette.sql` — le soglie delle etichette del gruppo (Non aggiorna, Contatti / Piani / VP sotto soglia)
 20. `supabase/006b_chiusura_pianificata.sql` — l'attività pianificata che il giorno 5 chiude il mese precedente
