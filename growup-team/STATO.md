@@ -3,6 +3,22 @@
 Ultimo aggiornamento: 4 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+## Il primo ordine lo vedono la persona e la sua upline (4 dicembre 2026, punto 2 di Stefano, app v154, migrazione 074)
+
+- La regola dell'app vale anche per il primo ordine: lo vedono **la persona e tutta la sua upline secondo la mappa, mai
+  un'altra linea**. Prima (073) lo vedeva anche chi aveva invitato la persona, pure se la mappa l'aveva messa in un'altra linea.
+- **Database (074, `074_primo_ordine_upline.sql`)**: una funzione sola, `vedo_primo_ordine`: la persona, chi la vede nel
+  gruppo (`vedo`) e chi l'ha invitata solo se la mappa l'ha messa sotto di lui (o non l'ha ancora messa in nessuna linea).
+  La seguono la lettura di `primi_ordini`, i VP del primo ordine in `partenze()`, `ordini_in_attesa()` («ordine confermato,
+  in attesa della mappa») e l'avviso della fase 3 a chi ha invitato. `partenze()` ha in più `altra_linea`. Nessun dato
+  cambiato. Per toglierla: `074_primo_ordine_upline_togli.sql`. **Da applicare al database vero.**
+- **App**: in «I tuoi nuovi in partenza» una persona invitata e finita in un'altra linea compare senza la fase del primo
+  ordine («Fase N di 4»); niente pillola, card, complimento o «Da seguire oggi» sul suo primo ordine. Oggi nei dati veri
+  nessuna persona è in questa situazione.
+Test: `sh test/db.sh` (controlli 074: chi invita da un'altra linea non legge, non riceve l'avviso, non sa dell'ordine in
+attesa; lo sponsor nella mappa e R sì; B, sotto A ma non sopra la persona, no; anon no); interfaccia sezione 131 (anteprime
+`design/anteprime/131-altra-linea-light/dark.png`).
+
 ## La tappa «Primo ordine» della pagina Obiettivo e il Gruppo (4 dicembre 2026, scelte di Stefano, app v153, database non toccato)
 
 - **La tappa** segue la regola unica (`tappaFatta`, `senzaTappaOrdine`, `tappePercorso`):

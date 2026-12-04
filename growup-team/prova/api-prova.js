@@ -47,6 +47,9 @@
     primoOrdine(pid);
     return true; };
   const visibili = io => [io].concat(sotto(io.id).filter(p => vedo(io, p)));
+  /* 074: il primo ordine lo vedono la persona e la sua upline; chi l'ha invitata solo se la mappa non l'ha messa altrove */
+  const altraLinea = (io, p) => !!p.sponsor_id && p.id !== io.id && !sotto(io.id).some(x => x.id === p.id);
+  const vedoPrimoOrdine = (io, p) => vedo(io, p) || (p.invitato_da === io.id && !altraLinea(io, p));
   /* 034: ordini e correzioni di chi ha l'app li legge solo lui (gli altri tipi e chi non ha l'app restano visibili) */
   const leggoAtt = (io, a) => { if(!["ordine", "rettifica"].includes(a.tipo) || a.partner_id === io.id) return true;
     const p = db.partners.find(x => x.id === a.partner_id); return !!p && p.stato === "gestito"; };
@@ -636,18 +639,18 @@
         punto_upline_fatto:p.punto_upline_fatto || null, ha_perche:(db.obiettivi || []).some(o => o.partner_id === p.id && String(o.perche || "").trim()),
         nomi_lista:(db.persone || []).filter(x => x.proprietario === p.id && x.esito !== "cliente").length,
         /* 073: i VP del primo ordine salvato (la prima mappa con VP dal mese di iscrizione) */
-        vp_dal_ingresso:(o => o ? Number(o.vpp) : null)(primoOrdine(p.id)), contatti:somma(p.id, ["contatto"], "quantita"),
+        vp_dal_ingresso:vedoPrimoOrdine(io, p) ? (o => o ? Number(o.vpp) : null)(primoOrdine(p.id)) : null, contatti:somma(p.id, ["contatto"], "quantita"),
         invitati:(db.passi || []).filter(x => x.proprietario === p.id && x.tipo === "invito").length, piani:somma(p.id, ["piano"], "quantita"),
         clienti:somma(p.id, ["cliente"], "quantita"), ha_gruppo:db.partners.some(f => f.sponsor_id === p.id),
-        mappa_importata:(db.numeri || []).some(n => n.visto_da === p.id), invitato_da_me:p.invitato_da === io.id })); },
-    /* 073: il primo ordine salvato: mio, di chi vedo e di chi ho invitato */
+        mappa_importata:(db.numeri || []).some(n => n.visto_da === p.id), invitato_da_me:p.invitato_da === io.id, altra_linea:altraLinea(io, p) })); },
+    /* 073/074: il primo ordine salvato: mio, di chi vedo e di chi ho invitato (se la mappa non l'ha messo in un'altra linea) */
     primiOrdini: async () => { const io = mio(); if(!io) return [];
-      const ids = new Set(visibili(io).map(p => p.id).concat(db.partners.filter(p => p.invitato_da === io.id).map(p => p.id)));
+      const ids = new Set(visibili(io).map(p => p.id).concat(db.partners.filter(p => p.invitato_da === io.id && vedoPrimoOrdine(io, p)).map(p => p.id)));
       const out = [...ids].map(primoOrdine).filter(Boolean).map(o => Object.assign({}, o)); salva(); return out; },
     /* 064: solo gli id dei nuovi con il primo ordine confermato che la mappa non mostra ancora */
     ordiniInAttesa: async pid => { const io = mio(); if(!io) throw new Error("non_autenticato");
       if(pid){ const t = db.partners.find(p => p.id === pid); if(!t || (!vedo(io, t) && t.invitato_da !== io.id)) throw new Error("non_autorizzato"); }
-      return db.partners.filter(p => p.stato !== "gestito" && (pid ? p.id === pid : p.invitato_da === io.id)).filter(p => {
+      return db.partners.filter(p => p.stato !== "gestito" && (pid ? p.id === pid : p.invitato_da === io.id) && vedoPrimoOrdine(io, p)).filter(p => {
         const dal = String(p.data_iscrizione || "2000-01-01").slice(0, 10);
         return (db.ordiniMiei || []).some(o => o.proprietario === p.id && o.stato === "confermato" && !o.persona_id && String(o.data || "") >= dal)
           && !(db.numeri || []).some(n => n.partner_id === p.id && n.mese >= dal.slice(0, 7) && Number(n.vpp) > 0); }).map(p => ({ id:p.id })); },
