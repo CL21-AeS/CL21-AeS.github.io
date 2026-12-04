@@ -21,6 +21,11 @@
   const vedo = (io, p) => p.id === io.id || (sotto(io.id).some(x => x.id === p.id) && !p.fuori_report_dal
     && (p.stato === "gestito" || p.confermato_il !== null || !!p.is_admin));
   /* i numeri ufficiali condivisi: per persona e mese vale il report più aggiornato */
+  /* 075: la mappa di chiusura di un mese (scaricata dal 1° del mese dopo, ora italiana) c'è già: il mese non cambia più */
+  const giornoRoma = iso => new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Rome", year:"numeric", month:"2-digit", day:"2-digit" }).format(new Date(iso));
+  const meseDopo = m => { const [y, mm] = m.split("-").map(Number); return mm === 12 ? `${y + 1}-01` : `${y}-${String(mm + 1).padStart(2, "0")}`; };
+  const chiusuraPresente = (id, m) => m < giornoRoma(new Date().toISOString()).slice(0, 7)
+    && (db.numeri || []).some(x => x.partner_id === id && x.mese === m && x.dati_al && giornoRoma(x.dati_al) >= meseDopo(m) + "-01");
   const numeroDi = (id, m) => (db.numeri || []).filter(x => x.partner_id === id && x.mese === m)
     .sort((x, y) => String(x.dati_al || "") < String(y.dati_al || "") ? -1 : 1).pop();
   /* 073: il primo ordine, come primi_ordini nel database: la prima mappa con VP dal mese di iscrizione, fissata una volta
@@ -401,6 +406,7 @@
       .filter(x => !(x.partner_id === io.id && x.chiave === chiave && x.giorno === giorno)); salva(); },
     datiAl: async (pid, mese) => { const n = numeroDi(pid, mese.slice(0, 7)); return n && n.dati_al ? [{ dati_al:n.dati_al }] : []; },
     salvaMesePassato: async a => { const io = mio(); db.ultimoImport = JSON.parse(JSON.stringify(a)); const m = a.p_mese.slice(0, 7), al = a.p_dati_al || new Date().toISOString();
+      if(chiusuraPresente(io.id, m)) throw new Error("mappa_gia_presente");
       if(io.confermato_il === null && !io.is_admin) throw new Error("in_attesa");
       if(!io.codice_amway) throw new Error("codice_mancante");
       if(a.p_io.codice !== io.codice_amway) throw new Error("import_di_altri");
@@ -410,6 +416,7 @@
       salva(); return n; },
     /* come importa_mappa (033): tutto il mio gruppo, vince il report più aggiornato */
     importaMappa: async a => { const io = mio(); if(!io) throw new Error("non_autenticato");
+      if(chiusuraPresente(io.id, a.p_mese.slice(0, 7))) throw new Error("mappa_gia_presente");
       db.ultimoImport = JSON.parse(JSON.stringify(a));   // per i controlli sulla privacy: cosa arriva al database
       if(io.confermato_il === null && !io.is_admin && !io.area_platino) throw new Error("in_attesa");
       const m = a.p_mese.slice(0, 7), al = a.p_dati_al && a.p_dati_al < new Date().toISOString() ? a.p_dati_al : new Date().toISOString();

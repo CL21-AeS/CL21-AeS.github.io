@@ -3,6 +3,24 @@
 Ultimo aggiornamento: 4 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+## La mappa di un mese chiuso già presente non cambia niente (4 dicembre 2026, punto 3 di Stefano, app v155, migrazione 075 da applicare)
+
+- **La mappa di chiusura** di un mese: i numeri di quel mese di chi importa vengono da un file **scaricato** dal 1° del mese dopo
+  in poi (data e ora del file, ora italiana; non l'ora dell'import). La scrive l'import della propria mappa o di quella della
+  upline (l'admin copre tutto il gruppo). Database: `mappa_chiusura_presente` (non si chiama dal telefono); app: `chiusuraPresente`.
+- **Import di un mese chiuso già presente**: l'app non chiama il database e mostra solo «Mappa di novembre già presente: nessuna
+  novità» nel foglio (niente toast che lo ripete). Se il telefono ha dati vecchi, `importa_mappa` e `salva_mese_passato` si
+  fermano lo stesso all'inizio con `mappa_gia_presente`, prima di scrivere: niente doppioni, nessun dato cambiato (numeri,
+  posizioni, fotografia), nessun avviso allo sponsor, complimento, festa o «è al suo posto nella mappa».
+- La prima mappa di chiusura si importa come sempre, in qualsiasi giorno, anche se c'era una mappa di metà mese.
+- Per toglierla: `075_mappa_gia_presente_togli.sql`. **Da applicare al database vero dopo l'unione della PR (dopo la 074), con
+  l'ok di Stefano.**
+Test: database (metà mese poi chiusura; stessa mappa due volte, file diverso dello stesso mese, `importa_mappa`, il downline:
+sempre «già presente», niente cambiato e nessun avviso in più; i test della 046 e della 072 ora usano mappe di metà mese per i
+casi dello stesso mese); interfaccia sezione 132 (il 10 dicembre la mappa di novembre accettata su novembre, ripetuta: messaggio,
+nessuna chiamata, nessun dato cambiato; con i dati del telefono vecchi risponde il database; anteprime
+`design/anteprime/132-mappa-gia-presente-light/dark.png`).
+
 ## Niente più termine del giorno 5 (4 dicembre 2026, punto 2 di Stefano, app v154, migrazioni 074 e 074b da applicare)
 
 - **Perché**: Stefano ha verificato che Amway non permette a nessuno di modificare le mappe di un mese chiuso; una mappa del mese

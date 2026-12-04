@@ -1862,13 +1862,17 @@ begin
     perform growup_test.ok((select fuori_report_dal is null and fuori_mappa_il is null from public.partners where id = ritorna)
                            and exists (select 1 from public.activities where partner_id = ritorna), '046: chi ricompare entro 12 mesi riprende i suoi dati');
     perform growup_test.ok((select nome from public.partners where id = ris) = 'Rita Vera', '046: «Utente riservato» prende il nome vero dal file');
-    -- una mappa di un mese precedente salva sempre i numeri di quel mese (anche se il file è più vecchio)
+    -- una mappa di un mese precedente salva i numeri di quel mese; la mappa di chiusura (scaricata dal 1° del mese dopo) li
+    -- sostituisce; dopo, il mese non cambia più (075)
     perform growup_test.come(u1);
-    perform public.salva_mese_passato((m0 - interval '1 month')::date, now(), '{"codice":"1000000","vpp":11,"vpg":111}', '[]');
-    perform public.salva_mese_passato((m0 - interval '1 month')::date, now() - interval '3 days', '{"codice":"1000000","vpp":22,"vpg":222}', '[]');
+    perform public.salva_mese_passato((m0 - interval '1 month')::date, ((m0 - interval '1 month')::date + 10 + time '12:00') at time zone 'Europe/Rome',
+                                      '{"codice":"1000000","vpp":11,"vpg":111}', '[]');
+    perform public.salva_mese_passato((m0 - interval '1 month')::date, (m0 + time '00:30') at time zone 'Europe/Rome', '{"codice":"1000000","vpp":22,"vpg":222}', '[]');
+    perform growup_test.deve_fallire(format($q$select public.salva_mese_passato(%L, now(), '{"codice":"1000000","vpp":33,"vpg":333}', '[]')$q$,
+                                     (m0 - interval '1 month')::date), '075: con la mappa di chiusura già presente il mese non cambia più');
     execute 'reset role';
     perform growup_test.ok((select vpg from public.numeri_mese where partner_id = r and mese = (m0 - interval '1 month')::date) = 222,
-                           '046: i numeri del mese sono quelli dell''ultimo file importato');
+                           '046: i numeri del mese sono quelli della mappa di chiusura');
     delete from public.numeri_mese where partner_id = r and mese = (m0 - interval '1 month')::date;
     delete from public.numeri_mese where partner_id in (select id from public.partners where codice_amway like '86000%');
     delete from public.activities where partner_id = ritorna;
@@ -2639,7 +2643,7 @@ begin
     -- R importa la mappa di due mesi fa (mese passato): la fotografia ha R e il suo gruppo, la riga staccata no
     perform growup_test.come(u1);
     perform growup_test.ok(public.my_partner_id() = r, '072: u1 è R');
-    perform public.salva_mese_passato(m72, now() - interval '3 days',
+    perform public.salva_mese_passato(m72, (m72 + 10 + time '12:00') at time zone 'Europe/Rome',
       '{"codice":"1000000","nome":"Radice Mappa","vpp":120,"vpg":900,"percentuale":6}',
       '[{"codice":"2000001","nome":"Anna Mappa","sponsor":"1000000","vpp":60,"vpg":500},
         {"codice":"2000002","nome":"Bruno Mappa","sponsor":"2000001","vpp":40,"vpg":200},
@@ -2696,7 +2700,7 @@ begin
                            '072: il mese in corso non si vede come fotografia');
     -- vale la mappa più recente: A importa lo stesso mese scaricato dopo; la sua parte si aggiorna (Gino non c'è più), il resto no
     perform growup_test.come(u5);
-    perform public.salva_mese_passato(m72, now() - interval '1 day', '{"codice":"2000001","nome":"Anna Mappa","sponsor":"1000000","vpp":61,"vpg":501}',
+    perform public.salva_mese_passato(m72, (m72 + 20 + time '12:00') at time zone 'Europe/Rome', '{"codice":"2000001","nome":"Anna Mappa","sponsor":"1000000","vpp":61,"vpg":501}',
       '[{"codice":"2000002","nome":"Bruno Mappa","sponsor":"2000001","vpp":41,"vpg":201}]');
     execute 'reset role';
     perform growup_test.ok((select vpp from public.fotografie_mesi where mese = m72 and codice = '2000001') = 61
@@ -2707,7 +2711,7 @@ begin
                            '072: la mappa più recente di A aggiorna la sua parte, e solo quella');
     -- una mappa scaricata prima non cambia niente
     perform growup_test.come(u1);
-    perform public.salva_mese_passato(m72, now() - interval '10 days', '{"codice":"1000000","nome":"Radice Mappa","vpp":1,"vpg":1}',
+    perform public.salva_mese_passato(m72, (m72 + 5 + time '12:00') at time zone 'Europe/Rome', '{"codice":"1000000","nome":"Radice Mappa","vpp":1,"vpg":1}',
       '[{"codice":"2000001","nome":"Anna Vecchia","sponsor":"1000000","vpp":1,"vpg":1},{"codice":"7700001","nome":"Gino Senza App","sponsor":"2000001","vpp":1,"vpg":1}]');
     execute 'reset role';
     perform growup_test.ok((select vpp from public.fotografie_mesi where mese = m72 and codice = '1000000') = 120
@@ -2740,6 +2744,73 @@ begin
     perform growup_test.ok((select prosrc from pg_proc where oid = 'public.importa_mappa(date, timestamptz, jsonb, jsonb, text[], uuid[], text[])'::regprocedure) ~ 'salva_fotografia'
                            and (select prosrc from pg_proc where oid = 'public.salva_mese_passato(date, timestamptz, jsonb, jsonb)'::regprocedure) ~ 'salva_fotografia',
                            '072: tutti e due gli import salvano la fotografia');
+  end;
+
+  -- ---- 075: la mappa di un mese chiuso già presente non cambia niente ----
+  declare
+    mx date := (date_trunc('month', (now() at time zone 'Europe/Rome')::date) - interval '3 months')::date;
+    chiusura75 timestamptz;
+    prima75 text; dopo75 text; e75 text; n75 int;
+    file75 constant jsonb := '[{"codice":"2000001","nome":"Anna Mappa","sponsor":"1000000","vpp":70,"vpg":700}]';
+  begin
+    chiusura75 := ((mx + interval '1 month')::date + 1 + time '09:00') at time zone 'Europe/Rome';   -- il 2 del mese dopo
+    perform growup_test.come(u1);   -- R, admin
+    -- una mappa di metà mese, poi la mappa di chiusura: si importa come sempre e sostituisce i numeri
+    perform public.salva_mese_passato(mx, (mx + 10 + time '12:00') at time zone 'Europe/Rome',
+      '{"codice":"1000000","nome":"Radice Mappa","vpp":10,"vpg":100}', '[{"codice":"2000001","nome":"Anna Mappa","sponsor":"1000000","vpp":5,"vpg":50}]');
+    execute 'reset role';
+    perform growup_test.ok(not public.mappa_chiusura_presente(r, mx), '075: una mappa di metà mese non è la mappa di chiusura');
+    perform growup_test.come(u1);
+    perform growup_test.ok(public.salva_mese_passato(mx, chiusura75, '{"codice":"1000000","nome":"Radice Mappa","vpp":20,"vpg":900}', file75) = 2,
+                           '075: la mappa di chiusura si importa in qualsiasi giorno dopo la fine del mese');
+    execute 'reset role';
+    perform growup_test.ok(public.mappa_chiusura_presente(r, mx) and public.mappa_chiusura_presente(a, mx)
+                           and (select vpg from public.numeri_mese where partner_id = a and mese = mx) = 700,
+                           '075: la mappa di chiusura vale per R e per il suo gruppo');
+    -- la fotografia (072), i numeri e gli avvisi prima del secondo import
+    prima75 := (select string_agg(concat_ws('|', partner_id, vpp, vpg, percentuale, linee, dati_al, importato_da, aggiornato_il), ',' order by partner_id)
+                  from public.numeri_mese where mese = mx)
+            || (select coalesce(string_agg(concat_ws('|', codice, nome, sponsor, vpp, vpg, dati_al), ',' order by codice), '') from public.fotografie_mesi where mese = mx)
+            || (select count(*) from public.notifiche_eventi)::text;
+    -- R importa di nuovo la stessa mappa di chiusura (o un'altra di quel mese): si ferma subito
+    perform growup_test.come(u1);
+    begin
+      perform public.salva_mese_passato(mx, chiusura75, '{"codice":"1000000","nome":"Radice Mappa","vpp":20,"vpg":900}', file75);
+      e75 := 'nessun errore';
+    exception when others then e75 := sqlerrm;
+    end;
+    perform growup_test.ok(e75 = 'mappa_gia_presente', '075: la stessa mappa di chiusura importata due volte: «già presente» (' || e75 || ')');
+    begin
+      perform public.salva_mese_passato(mx, now(), '{"codice":"1000000","nome":"Radice Mappa","vpp":1,"vpg":1}', '[{"codice":"2000001","nome":"Anna Altra","sponsor":"1000000","vpp":1,"vpg":1}]');
+      e75 := 'nessun errore';
+    exception when others then e75 := sqlerrm;
+    end;
+    perform growup_test.ok(e75 = 'mappa_gia_presente', '075: anche un file diverso dello stesso mese chiuso non cambia niente (' || e75 || ')');
+    begin
+      perform public.importa_mappa(mx, chiusura75, '{"codice":"1000000","nome":"Radice Mappa","vpp":20,"vpg":900}', file75, '{}', '{}');
+      e75 := 'nessun errore';
+    exception when others then e75 := sqlerrm;
+    end;
+    perform growup_test.ok(e75 = 'mappa_gia_presente', '075: anche importa_mappa si ferma con un mese chiuso già presente (' || e75 || ')');
+    -- A importa la sua mappa di chiusura: la sua parte c'è già (dall'import di R)
+    perform growup_test.come(u5);
+    begin
+      perform public.salva_mese_passato(mx, chiusura75 + interval '5 days', '{"codice":"2000001","nome":"Anna Mappa","sponsor":"1000000","vpp":70,"vpg":700}', '[]');
+      e75 := 'nessun errore';
+    exception when others then e75 := sqlerrm;
+    end;
+    perform growup_test.ok(e75 = 'mappa_gia_presente', '075: il downline A importa lo stesso mese chiuso: «già presente» (' || e75 || ')');
+    perform growup_test.deve_fallire(format('select public.mappa_chiusura_presente(%L, %L)', a, mx), '075: il controllo non si chiama dal telefono');
+    execute 'reset role';
+    dopo75 := (select string_agg(concat_ws('|', partner_id, vpp, vpg, percentuale, linee, dati_al, importato_da, aggiornato_il), ',' order by partner_id)
+                 from public.numeri_mese where mese = mx)
+           || (select coalesce(string_agg(concat_ws('|', codice, nome, sponsor, vpp, vpg, dati_al), ',' order by codice), '') from public.fotografie_mesi where mese = mx)
+           || (select count(*) from public.notifiche_eventi)::text;
+    perform growup_test.ok(dopo75 = prima75, '075: nessun dato cambiato (numeri, fotografia) e nessun avviso in più');
+    perform set_config('growup.fotografia', 'si', true);
+    delete from public.fotografie_mesi where mese = mx;
+    perform set_config('growup.fotografia', '', true);
+    delete from public.numeri_mese where mese = mx;
   end;
 
   -- ---- 073: il primo ordine, deciso una volta sola (la prima mappa con VP dal mese di iscrizione) ----
