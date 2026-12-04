@@ -161,18 +161,22 @@ Nel progetto: **SQL Editor → New query**. Incolla e lancia, **in quest'ordine*
      la persona e da chi l'ha invitata), l'esito (`primo_ordine_esito`: promozione, sotto i 50, non fatto, in attesa),
      l'avviso della fase 3 con il complimento solo con la promozione, `partenze()` con i VP salvati; riempie i primi ordini
      di chi ha già delle mappe. Per toglierla: `supabase/073_primo_ordine_togli.sql`
-41v. `supabase/074_senza_termine.sql` — niente più termine del giorno 5: si registra nel mese in corso e nel precedente in
+41v. `supabase/074_primo_ordine_upline.sql` — il primo ordine solo alla persona e alla sua upline nella mappa
+     (`vedo_primo_ordine`): chi ha invitato la persona non lo vede più se la mappa l'ha messa in un'altra linea (lettura,
+     `partenze()` con `altra_linea`, `ordini_in_attesa()`, avviso della fase 3). Per toglierla:
+     `supabase/074_primo_ordine_upline_togli.sql`
+41w. `supabase/075_senza_termine.sql` — niente più termine del giorno 5: si registra nel mese in corso e nel precedente in
      qualsiasi giorno, la notifica del mattino senza «il mese di … si chiude il 5», tolta l'impostazione `chiusura_mese_giorno`.
-     Per toglierla: `supabase/074_senza_termine_togli.sql`; poi `supabase/074b_senza_chiusura_cron.sql` (solo su Supabase:
+     Per toglierla: `supabase/075_senza_termine_togli.sql`; poi `supabase/075b_senza_chiusura_cron.sql` (solo su Supabase:
      ferma l'attività pianificata della chiusura del giorno 5)
-41w. `supabase/075_mappa_gia_presente.sql` — la mappa di un mese chiuso già presente non cambia niente: con la mappa di chiusura
+41x. `supabase/076_mappa_gia_presente.sql` — la mappa di un mese chiuso già presente non cambia niente: con la mappa di chiusura
      (scaricata dal 1° del mese dopo) già salvata, l'import di quel mese si ferma senza scrivere («mappa_gia_presente»).
-     Per toglierla: `supabase/075_mappa_gia_presente_togli.sql`
-41x. `supabase/076_niente_promemoria_import.sql` — la notifica del mattino senza «il report mappe ha N giorni»: il promemoria
-     dell'import ora lo vede solo l'admin, nell'app. Per toglierla: `supabase/076_niente_promemoria_import_togli.sql`
+     Per toglierla: `supabase/076_mappa_gia_presente_togli.sql`
+41y. `supabase/077_niente_promemoria_import.sql` — la notifica del mattino senza «il report mappe ha N giorni»: il promemoria
+     dell'import ora lo vede solo l'admin, nell'app. Per toglierla: `supabase/077_niente_promemoria_import_togli.sql`
 41n. `supabase/055b_contatti_cron.sql` — l'attività pianificata della cancellazione, ogni notte (solo su Supabase, come la 050b)
 42. `supabase/010_etichette.sql` — le soglie delle etichette del gruppo (Non aggiorna, Contatti / Piani / VP sotto soglia)
-20. `supabase/006b_chiusura_pianificata.sql` — non serve più: dal 4 dicembre 2026 non c'è un termine del giorno 5 (074b la ferma)
+20. `supabase/006b_chiusura_pianificata.sql` — non serve più: dal 4 dicembre 2026 non c'è un termine del giorno 5 (075b la ferma)
 21. `supabase/tests_rls.sql` — controlla i permessi. Deve finire con **TUTTI I CONTROLLI SUPERATI**
    e non lascia dati di prova.
 

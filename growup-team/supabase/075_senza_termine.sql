@@ -1,12 +1,34 @@
 -- ============================================================
--- Growup Team — 076: nessun promemoria di import nella notifica del mattino (4 dicembre 2026, punto 4 di Stefano)
--- Il promemoria dell'import ora è uno solo e lo vede solo l'admin, nell'app: «! Manca la mappa di chiusura di …: importala
--- quando puoi», finché per il mese appena chiuso manca la mappa di chiusura (075). Gli altri partner non vedono nessun
--- promemoria di import. Quindi dalla notifica «Growup · oggi» si toglie la frase «il report mappe ha N giorni» (039), per
--- tutti; le altre parti restano come nella 074 (persone e clienti da sentire, Seguimi, VP che mancano all'obiettivo).
--- Solo «create or replace» con la stessa firma. Per toglierla: rilanciare la parte della notifica di 074_senza_termine.sql.
+-- Growup Team — 075: niente più termine del giorno 5 (4 dicembre 2026, scelte di Stefano)
+-- Verificato da Stefano: Amway non permette a nessuno di modificare le mappe di un mese chiuso, quindi una mappa del mese
+-- precedente importata dopo la chiusura è identica a quella già presente. Il mese di una mappa lo decide solo il «Mese di
+-- competenza» del report (046): il termine del 5 per l'import non serviva e sparisce.
+-- * Le registrazioni (contatti, inviti, piani, clienti…) valgono nel mese in corso e nel mese precedente, in qualsiasi
+--   giorno (prima il mese precedente solo fino al giorno 5). Mai nel futuro, mai due mesi fa: come prima.
+-- * L'impostazione «chiusura_mese_giorno» si toglie: nessuno la legge più.
+-- * La notifica «Growup · oggi» non dice più «il mese di … si chiude il 5»; le altre parti restano come prima.
+-- * Lo storico congelato (monthly_totals, chiudi_mese) dalla 063 non lo legge più l'app: la tabella e i dati restano, si
+--   ferma solo l'attività pianificata del giorno 5 (075b, solo su Supabase).
+-- Solo «create or replace» con la stessa firma e la riga dell'impostazione tolta. Per toglierla: 075_senza_termine_togli.sql.
 -- ============================================================
 
+-- ---- Mese aperto: il mese in corso e il precedente, senza un giorno di chiusura ----
+create or replace function public.mese_aperto(p_data date)
+returns boolean
+language sql
+stable
+set search_path = public
+as $$
+  with oggi as (select (now() at time zone 'Europe/Rome')::date as d)
+  select p_data <= oggi.d
+     and date_trunc('month', p_data) >= date_trunc('month', oggi.d) - interval '1 month'
+  from oggi
+$$;
+
+-- ---- L'impostazione del giorno di chiusura non serve più ----
+delete from public.settings where chiave = 'chiusura_mese_giorno';
+
+-- ---- La notifica del mattino senza la frase sulla chiusura del mese (il resto come nella 069) ----
 -- ---- Cosa inviare (solo per il server): il riepilogo del mattino, gli avvisi degli appuntamenti, gli eventi ----
 create or replace function public.notifiche_da_inviare(p_ora timestamptz default now())
 returns table (telefono_id uuid, partner_id uuid, chiave text, endpoint text, p256dh text, auth text,
@@ -54,7 +76,13 @@ begin
                          || ' VP al tuo obiettivo (mappa '
                          || case extract(day from v.mappa_del)::int when 1 then 'del 1°' when 8 then 'dell''8' when 11 then 'dell''11'
                                  else 'del ' || extract(day from v.mappa_del)::int end
-                         || ' ' || mesi[extract(month from v.mappa_del)::int] || ')' end
+                         || ' ' || mesi[extract(month from v.mappa_del)::int] || ')' end,
+               case when exists (select 1 from public.partners f where f.sponsor_id = c.id)
+                     and exists (select 1 from public.numeri_mese n where n.importato_da = c.id)
+                     and (select max(n.dati_al) from public.numeri_mese n where n.partner_id = c.id)
+                         < p_ora - interval '7 days'
+                    then 'il report mappe ha ' || (oggi - (select max(n.dati_al) from public.numeri_mese n
+                                                             where n.partner_id = c.id)::date) || ' giorni' end
              ], null) as p
         from chi c
         left join public.notifiche_previste pv on pv.partner_id = c.id and pv.giorno = oggi
