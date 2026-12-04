@@ -10428,6 +10428,73 @@ const controllaModello = async (pg, chi, vp) => {
   await tavola(S + "/e2e/132-senza-termine-light.png", ritagli.light); await tavola(S + "/e2e/132-senza-termine-dark.png", ritagli.dark, true);
 }
 
+// 133. La mappa di un mese chiuso già presente non cambia niente (4 dicembre 2026, punto 3 di Stefano): il 10 dicembre la mappa
+//      di novembre scaricata dopo la fine del mese si importa (va su novembre); importata di nuovo, l'app non chiama il database,
+//      non cambia nessun dato e dice solo «Mappa di novembre già presente: nessuna novità». Senza termine del giorno 5.
+{
+  const id = n => "a1320000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const ora = "2026-12-01T08:00:00.000Z", orologio = new Date("2026-12-10T10:00:00+01:00");
+  DB.partners.push({ id:id(1), nome:"Xavier Chiuso", sponsor_id:"R", invitato_da:"R", stato:"attivo", chiave:"9e".repeat(16), codice_invito:"MC13XX",
+    codice_amway:"7913201", data_iscrizione:"2020-01-01", privacy_accettata_il:"2026-11-01T10:00:00.000Z", confermato_il:ora, partenza_confermata_il:ora,
+    creato_il:"2026-11-01T10:00:00.000Z", ultimo_aggiornamento:ora, mappa_mese:"2026-12-01" },
+    { id:id(2), nome:"Yuri Sotto", sponsor_id:id(1), stato:"gestito", codice_amway:"7913202", confermato_il:ora, creato_il:ora, mappa_mese:"2026-12-01" });
+  mappa(id(1), 30, 80, { mese:"2026-12", dati_al:"2026-12-09T08:00:00.000Z" });
+  mappa(id(1), 5, 50, { mese:"2026-11", dati_al:"2026-11-20T08:00:00.000Z" });   // la mappa di metà novembre
+  const file = creaCsv("202611", [persona(1, "1111111", "7913201", "CHIUSO, XAVIER", "40,00"), persona(2, "7913201", "7913202", "SOTTO, YURI", "12,00")]);
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio }, "#chiave=" + "9e".repeat(16)));
+  await page.getByText("Ciao Xavier").waitFor(); await page.waitForTimeout(300);
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  const conFile = async ms => { await page.click("button[data-act=vista-gruppo]"); await page.evaluate(([t, m]) => {
+    const f = new File([t], "novembre.csv", { type:"text/csv", lastModified:m }), dt = new DataTransfer(); dt.items.add(f);
+    const i = document.querySelector(".sheet #file-report") || document.querySelector("input.file-amway"); i.files = dt.files; i.dispatchEvent(new Event("change", { bubbles:true })); }, [file, ms]);
+    await page.locator(".sheet h2", { hasNotText:"Importo la mappa" }).first().waitFor(); await page.waitForTimeout(400); };
+  const dati = () => page.evaluate(() => { const d = window.__DBOUT || window.__DB;
+    return JSON.stringify({ numeri:(d.numeri || []).filter(x => x.mese === "2026-11"), partners:d.partners, foto:d.fotografie || null, eventi:d.eventi || null }); });
+  const novembre = () => page.evaluate(id => (window.__DBOUT || window.__DB).numeri.filter(x => x.partner_id === id && x.mese === "2026-11"), id(1));
+  // la mappa di novembre scaricata il 10 dicembre: accettata, va su novembre
+  await conFile(new Date("2026-12-10T09:00:00+01:00").getTime());
+  let n = await novembre();
+  check(n.length === 1 && Number(n[0].vpp) === 40 && n[0].dati_al.startsWith("2026-12-10"),
+    "133: la mappa di novembre importata il 10 dicembre è accettata e va su novembre (" + JSON.stringify(n) + ")");
+  check((await page.locator(".sheet h2").first().innerText()).trim() === "Numeri salvati", "133: il primo import salva i numeri di novembre");
+  await page.click(".sheet [data-act=chiudi]");
+  await page.locator(".toast").first().waitFor({ state:"detached" }).catch(() => {});
+  // la stessa mappa importata di nuovo: nessuna chiamata al database, nessun dato cambiato, il messaggio semplice
+  const prima = await dati();
+  await page.evaluate(() => { (window.__DBOUT || window.__DB).ultimoImport = "nessuno"; });
+  await conFile(new Date("2026-12-10T09:00:00+01:00").getTime());
+  const titolo = (await page.locator(".sheet h2").first().innerText()).trim();
+  check(titolo === "Mappa di novembre già presente: nessuna novità", "133: di nuovo: «Mappa di novembre già presente: nessuna novità» (" + titolo + ")");
+  check(!(await page.locator(".sheet .avviso, .sheet .errore").count()), "133: nessun errore e nessun avviso nel foglio");
+  check(!(await page.locator(".toast").count()), "133: niente toast: il messaggio è solo nel foglio");
+  check(await page.evaluate(() => (window.__DBOUT || window.__DB).ultimoImport) === "nessuno", "133: l'app non chiama nemmeno il database");
+  check(await dati() === prima, "133: nessun dato cambiato (numeri, persone, fotografia, avvisi)");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "133: a 360 px niente scorrimento di lato");
+  const ritagli = { light:[], dark:[] }, foglio = page.locator(".sheet .sheet-box").first();
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120);
+    ritagli[tema].push({ titolo:"Import di novembre ripetuto (10 dicembre)", png:await foglio.screenshot() }); }
+  await page.emulateMedia({ colorScheme:"light" });
+  await page.click(".sheet [data-act=chiudi]");
+  // anche se il telefono non lo sa ancora (la mappa di chiusura di ottobre l'ha appena importata la upline), il database risponde
+  // «già presente» e l'app dice lo stesso, senza cambiare niente
+  await page.evaluate(id => { const d = window.__DBOUT || window.__DB;
+    d.numeri.push({ visto_da:"R", partner_id:id, mese:"2026-10", vpp:7, vpg:70, percentuale:null, linee:[], nascoste:false, dati_al:"2026-11-02T08:00:00.000Z", importato_da:"R" }); }, id(1));
+  const primaOtt = await page.evaluate(() => JSON.stringify((window.__DBOUT || window.__DB).numeri));
+  await page.click("button[data-act=vista-gruppo]");
+  await page.evaluate(t => { const f = new File([t], "ottobre.csv", { type:"text/csv", lastModified:new Date("2026-12-10T09:00:00+01:00").getTime() }), dt = new DataTransfer(); dt.items.add(f);
+    const i = document.querySelector(".sheet #file-report") || document.querySelector("input.file-amway"); i.files = dt.files; i.dispatchEvent(new Event("change", { bubbles:true })); },
+    file.replace('"Mese di competenza","202611"', '"Mese di competenza","202610"'));
+  await page.locator(".sheet h2", { hasNotText:"Importo la mappa" }).first().waitFor(); await page.waitForTimeout(400);
+  check((await page.locator(".sheet h2").first().innerText()).trim() === "Mappa di ottobre già presente: nessuna novità"
+    && await page.evaluate(() => JSON.stringify((window.__DBOUT || window.__DB).numeri)) === primaOtt,
+    "133: con i dati del telefono vecchi risponde il database: «Mappa di ottobre già presente», nessun dato cambiato");
+  check(!errori.length, "133: nessun errore nella pagina");
+  await ctx.close();
+  await tavola(S + "/e2e/133-mappa-gia-presente-light.png", ritagli.light); await tavola(S + "/e2e/133-mappa-gia-presente-dark.png", ritagli.dark, true);
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1320000"));
+  DB.numeri = (DB.numeri || []).filter(x => !String(x.partner_id).startsWith("a1320000"));
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }

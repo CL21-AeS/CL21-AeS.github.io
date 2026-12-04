@@ -352,6 +352,7 @@ const MESSAGGI_ERRORE = {
   non_autorizzato: "Non puoi farlo per questa persona.",
   partner_inesistente: "Questa persona non c'è più nella struttura.",
   mese_chiuso: "Quel mese è già chiuso: si registrano il mese in corso e il mese precedente.",
+  mappa_gia_presente: "Mappa già presente: nessuna novità.",
   codice_amway_usato: "Questo codice Amway è già di un'altra persona nell'app.",
   codice_amway_non_valido: "Il codice Amway è fatto di sole cifre (es. 1234567).",
   codice_amway_mancante: "Scrivi il codice Amway Partner della persona.",
@@ -4171,6 +4172,17 @@ async function attesaNelReport(rep){
   if(!rep || rep.errore || !(st.inAttesa || []).length) return;
   try{ st.attesaReport = await api.attesaNelReport(rep.righe.map(r => r.codice)) || []; }catch(e){ st.attesaReport = []; }
 }
+/* 076: la mappa di chiusura di un mese chiuso: la mia mappa di quel mese scaricata dal 1° del mese dopo (anche importata dalla
+   mia upline). Amway non cambia le mappe dopo la chiusura: un mese chiuso con la mappa di chiusura non cambia più. */
+function mappaChiusura(m){
+  const r = reportMio(m);
+  return m < meseDi(oggi()) && !!r && !!r.dati_al && giornoDi(r.dati_al) >= spostaMese(m, 1) + "-01";
+}
+/* l'import non chiama nemmeno il database se la mappa di chiusura l'ho importata io; negli altri casi decide il database
+   (già presente se l'ha importata un admin; quella salvata su di me da un altro partner la posso sostituire) */
+function chiusuraPresente(m){ return mappaChiusura(m) && reportMio(m).importato_da === st.profilo.id; }
+function testoGiaPresente(m){ return `Mappa di ${MESI[Number(m.slice(5, 7)) - 1]} già presente: nessuna novità`; }
+const giaPresente = e => /mappa_gia_presente/.test(String((e && e.message) || e || ""));
 /* 046: rifà la struttura solo la mappa con il «Mese di competenza» più recente mai importato (il mio `mappa_mese`, o il
    mese più recente tra i file scelti insieme); una mappa di un mese precedente salva solo i numeri di quel mese */
 function analizzaReport(rep, piuRecente){
@@ -4279,7 +4291,12 @@ function vRiepilogoImport(e){
   let h = a ? `<h2>Mappa di ${nomeMese(a.mese)} importata</h2>${a.datiAl ? rigaDataReport(a) : ""}
     <p class="small">${plur(a.totale, "persona", "persone")} nel file${a.esteri.length ? ` (più ${a.esteri.length} di altri Paesi, che non si salvano)` : ""}.</p>
     ${a.fuoriPerimetro ? `<p class="avviso imp-ignorate">${plur(a.fuoriPerimetro, "riga ignorata", "righe ignorate")}: non risal${a.fuoriPerimetro > 1 ? "gono" : "e"} a te di sponsor in sponsor, quindi non ${a.fuoriPerimetro > 1 ? "sono" : "è"} nella tua downline.</p>` : ""}`
-    : `<h2>${e.numeri.length ? "Numeri salvati" : "Import non fatto"}</h2>`;
+    : `<h2>${e.numeri.length ? "Numeri salvati" : (e.giaPresenti || []).length === 1 ? esc(testoGiaPresente(e.giaPresenti[0]))
+      : (e.giaPresenti || []).length ? "Nessuna novità" : "Import non fatto"}</h2>`;
+  /* 076: i mesi chiusi già presenti (con un solo mese e nient'altro il messaggio è il titolo) */
+  const gia = e.giaPresenti || [];
+  if(gia.length && (a || e.numeri.length || gia.length > 1))
+    h += gia.map(m => `<p class="small imp-gia-presente">${esc(testoGiaPresente(m))}</p>`).join("");
   if(a){
     /* 051: nello stesso mese una mappa scaricata prima non cambia chi ha già i dati di una mappa scaricata dopo
        (quella dell'admin, invece, fa sempre fede) */
@@ -4382,11 +4399,14 @@ async function leggiFileReport(files, erroriPrima){
   /* la struttura la rifà solo la mappa del mese più recente tra quelle scelte (e mai più vecchia della mia ultima) */
   const piuRecente = letti.filter(x => !x.rep.errore).map(x => x.rep.mese).sort().pop();
   /* i file che non sono una mappa (scelti insieme) restano nel riepilogo */
-  const esito = { mappa:null, numeri:[], errori:(erroriPrima || []).slice() }, passati = [];
+  const esito = { mappa:null, numeri:[], giaPresenti:[], errori:(erroriPrima || []).slice() }, passati = [];
+  const gia = m => { if(!esito.giaPresenti.includes(m)) esito.giaPresenti.push(m); };
   let corrente = null;
   const errore = (file, testo) => esito.errori.push(uno ? testo : `${file.name}: ${testo.charAt(0).toLowerCase() + testo.slice(1)}`);
   for(const { file, rep } of letti){
     let a = rep;
+    /* 076: la mappa di un mese chiuso già presente: niente da salvare, nessun avviso */
+    if(!rep.errore && chiusuraPresente(rep.mese)){ gia(rep.mese); continue; }
     if(!rep.errore) try{ await attesaNelReport(rep); a = conData(analizzaReport(rep, piuRecente), file); }
       catch(e){ a = { errore:"Non riesco a leggere il file: scaricalo di nuovo dal sito Amway." }; }
     if(a.errore) errore(file, a.errore);
@@ -4397,13 +4417,14 @@ async function leggiFileReport(files, erroriPrima){
   passati.sort((x, y) => x.mese < y.mese ? -1 : 1);
   for(const a of passati){
     try{ await api.salvaMesePassato(argomentiPassato(a)); esito.numeri.push(a); }
-    catch(e){ esito.errori.push(`${nomeMese(a.mese)}: ${messaggio(e)}`); }
+    catch(e){ if(giaPresente(e)) gia(a.mese); else esito.errori.push(`${nomeMese(a.mese)}: ${messaggio(e)}`); }
   }
   if(corrente) try{ await importaMappa(corrente); esito.mappa = corrente; }
-    catch(e){ esito.errori.push(uno ? messaggio(e) : `${nomeMese(corrente.mese)}: ${messaggio(e)}`); try{ await caricaStruttura(); }catch(x){} }
+    catch(e){ if(giaPresente(e)) gia(corrente.mese);
+      else { esito.errori.push(uno ? messaggio(e) : `${nomeMese(corrente.mese)}: ${messaggio(e)}`); try{ await caricaStruttura(); }catch(x){} } }
   if(esito.numeri.length || esito.mappa) await caricaNumeri();
   /* un file solo con un errore: il foglio resta quello di partenza, con l'errore */
-  if(!esito.mappa && !esito.numeri.length && uno){ st.imp = { errore:esito.errori[0] }; render(); return; }
+  if(!esito.mappa && !esito.numeri.length && !esito.giaPresenti.length && uno){ st.imp = { errore:esito.errori[0] }; render(); return; }
   st.imp = { fatto:true, esito }; render();
   toastImport(esito);
   riconosciPlatino();
