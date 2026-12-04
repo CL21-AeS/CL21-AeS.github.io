@@ -2857,6 +2857,42 @@ begin
     delete from public.numeri_mese where mese = mx;
   end;
 
+  -- ---- punto 5 di Stefano: la mappa del mese appena chiuso importata il 10 del mese dopo, poi di nuovo ----
+  declare
+    mp date := (date_trunc('month', (now() at time zone 'Europe/Rome')::date) - interval '2 months')::date;   -- «novembre»
+    il10 timestamptz;
+    prima5 text; dopo5 text; e5 text;
+  begin
+    il10 := ((mp + interval '1 month')::date + 9 + time '10:00') at time zone 'Europe/Rome';   -- «il 10 dicembre»
+    perform growup_test.come(u1);   -- R, admin
+    perform public.salva_mese_passato(mp, (mp + 19 + time '10:00') at time zone 'Europe/Rome',
+      '{"codice":"1000000","nome":"Radice Mappa","vpp":5,"vpg":50}', '[]');   -- di quel mese c'è solo una mappa di metà mese
+    perform public.salva_mese_passato(mp, il10, '{"codice":"1000000","nome":"Radice Mappa","vpp":60,"vpg":600}', '[]');
+    execute 'reset role';
+    perform growup_test.ok((select vpp = 60 and vpg = 600 and dati_al = il10 from public.numeri_mese where partner_id = r and mese = mp),
+                           'punto 5: la mappa di novembre importata il 10 dicembre è accettata e va su novembre');
+    perform growup_test.ok(public.mappa_chiusura_presente(r, mp), 'punto 5: è la mappa di chiusura di novembre');
+    prima5 := (select string_agg(concat_ws('|', partner_id, mese, vpp, vpg, dati_al, importato_da, aggiornato_il), ',' order by partner_id, mese) from public.numeri_mese)
+           || (select coalesce(string_agg(concat_ws('|', codice, vpp, vpg, dati_al), ',' order by codice), '') from public.fotografie_mesi where mese = mp)
+           || (select count(*) from public.notifiche_eventi)::text;
+    perform growup_test.come(u1);
+    begin
+      perform public.salva_mese_passato(mp, il10, '{"codice":"1000000","nome":"Radice Mappa","vpp":60,"vpg":600}', '[]');
+      e5 := 'nessun errore';
+    exception when others then e5 := sqlerrm;
+    end;
+    execute 'reset role';
+    perform growup_test.ok(e5 = 'mappa_gia_presente', 'punto 5: la stessa mappa importata due volte: «già presente» (' || e5 || ')');
+    dopo5 := (select string_agg(concat_ws('|', partner_id, mese, vpp, vpg, dati_al, importato_da, aggiornato_il), ',' order by partner_id, mese) from public.numeri_mese)
+          || (select coalesce(string_agg(concat_ws('|', codice, vpp, vpg, dati_al), ',' order by codice), '') from public.fotografie_mesi where mese = mp)
+          || (select count(*) from public.notifiche_eventi)::text;
+    perform growup_test.ok(dopo5 = prima5, 'punto 5: la seconda volta nessuna modifica e nessun avviso ripetuto');
+    perform set_config('growup.fotografia', 'si', true);
+    delete from public.fotografie_mesi where mese = mp;
+    perform set_config('growup.fotografia', '', true);
+    delete from public.numeri_mese where mese = mp;
+  end;
+
   -- ---- 073: il primo ordine, deciso una volta sola (la prima mappa con VP dal mese di iscrizione) ----
   declare
     po1 uuid; po2 uuid; po3 uuid; po4 uuid; po5 uuid; po6 uuid;

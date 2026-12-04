@@ -3,6 +3,31 @@
 Ultimo aggiornamento: 4 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+## Le mappe dei mesi chiusi: le regole in breve e i test (4 dicembre 2026, punto 5 di Stefano, app v157, database non toccato)
+
+Il quadro completo dopo i punti 2, 3 e 4 (PR #278, #279, #280 e #281):
+- **Amway non cambia le mappe di un mese chiuso.** Il mese di una mappa lo decide solo il report («Mese di competenza»), mai il
+  giorno in cui la si importa. Nessun termine del giorno 5: la mappa di un mese chiuso si importa in qualsiasi giorno.
+- **La mappa di chiusura** di un mese è una mappa di quel mese scaricata dal 1° del mese dopo (`dati_al`), scritta dall'admin o da
+  chi è nella mappa (`mappa_chiusura_presente`, 076). Se c'è già, un nuovo import di quel mese non scrive niente: «Mappa di
+  novembre già presente: nessuna novità», nessun avviso, complimento o festa.
+- **Il promemoria** «! Manca la mappa di chiusura di novembre: importala quando puoi» lo vede solo l'admin, finché quella mappa
+  manca; nessun altro partner vede promemoria di import (077).
+- **Migrazioni da applicare, in ordine, dopo l'unione delle PR e con l'ok di Stefano:** (074 del primo ordine, se non è già
+  applicata), 075, 075b (solo su Supabase: ferma il lavoro del giorno 5), 076, 077.
+
+Test aggiunti (punto 5), tutti con il 10 dicembre 2026 come giorno di prova:
+- interfaccia sezione 135: l'admin con la sola mappa di metà novembre vede il promemoria; importa la mappa di novembre scaricata il
+  10 dicembre: accettata, va su novembre (dicembre non cambia) e il promemoria sparisce; la stessa mappa di nuovo: «Mappa di
+  novembre già presente: nessuna novità», un solo foglio, nessun avviso, toast, festa, «al suo posto» o complimento, nessuna
+  chiamata al database e nessun dato cambiato (nemmeno la memoria del telefono); un partner non admin in attività da anni (vede
+  tutta l'app) non vede il promemoria in nessuna pagina, né senza né con la mappa di chiusura. Anteprime a 360 px
+  `design/anteprime/135-punto5-light/dark.png`.
+- database «punto 5»: la mappa del mese chiuso importata il 10 del mese dopo va su quel mese ed è la mappa di chiusura; importata
+  di nuovo risponde «già presente», nessuna riga cambiata e nessun avviso in più (`notifiche_eventi`).
+- Restano i casi già coperti: sezioni 45 e 84 dell'interfaccia (promemoria admin; chi inizia), 132 e 133, e i blocchi 075, 076,
+  077 dei test del database.
+
 ## Il promemoria dell'import solo per l'admin (4 dicembre 2026, punto 4 di Stefano, app v157, migrazione 077 da applicare)
 
 - **Solo l'admin**, in «Il mio giorno» (dove c'era il promemoria dell'import), se per il mese appena chiuso manca la mappa di
