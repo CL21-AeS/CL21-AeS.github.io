@@ -49,7 +49,7 @@ check((await page.locator(".passo-ingresso .eyebrow").textContent()).trim() === 
 await page.screenshot({ path: S + "/e2e/1-ingresso.png", fullPage:true });
 await page.click("form button.primary");
 // il primo obiettivo, subito dopo l'ingresso
-await page.getByText("Da dove parti?").waitFor(); check(true, "dopo l'ingresso: «Da dove parti?»");
+await page.getByText("Dove vuoi arrivare?").waitFor(); check(true, "dopo l'ingresso: «Da dove parti?»");
 check(!(await page.locator("button[data-act=obiettivo-dopo]").count()) && await page.locator("form[data-form=obiettivo] button.primary").innerText() === "Inizia il mio percorso",
   "consegna 6: blocco vero, niente «Lo scrivo dopo»");
 check(await page.locator("form[data-form=obiettivo] .link-da-salvare").isVisible(), "consegna 6: sotto, il link personale da salvare");
@@ -203,7 +203,7 @@ const scegliFile = async (pg, nome, testo, daGruppo) => {
   await mettiFile(pg, { name:nome, mimeType:"text/csv", buffer:Buffer.from(testo) });
 };
 /* 033: chi è appena entrato è "in attesa della mappa" finché un report della upline non lo mostra */
-check(await page.locator(".primi-passi .stato-attesa").isVisible(), "chi è appena entrato è in attesa della mappa (riga in Primi passi)");
+check(await page.locator(".avviso-attesa .stato-attesa").isVisible(), "chi è appena entrato è in attesa della mappa (riga sotto «Per iniziare»)");
 /* come dopo l'import della sua upline: confermato e messo al suo posto dalla mappa del mese in corso (046: mappa_mese) */
 const confermaCodice = async (pg, codice) => pg.evaluate(([c, m]) => { const p = window.__DB.partners.find(x => x.codice_amway === c); p.confermato_il = new Date().toISOString();
   p.mappa_mese = m; }, [codice, new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Rome" }).format(new Date()).slice(0, 7) + "-01"]);
@@ -774,15 +774,14 @@ const PERM = ["clipboard-read", "clipboard-write"];
 await page.getByText("Ciao Stefano e Alessia").waitFor(); await apriTappa(page);
 await page.evaluate(() => localStorage.setItem("growup-team.chiave-salvata", "1"));
 await page.click("button[data-act=vista-gruppo]"); await page.click("button[data-act=vista-io]"); await page.getByText("Ciao Stefano e Alessia").waitFor(); await apriTappa(page);
-await page.click("button[data-act=passo-apri][data-k=installa]");
-check(await page.getByText("Aggiungi alla schermata Home").first().isVisible(), "iPhone: guida all'installazione (voce di Primi passi)");
+/* scheda Oggi semplice, punto 1: con il link salvato, «Installa l'app» è la prima domanda del giorno */
+check(await page.locator(".domanda-installa").getByText("Aggiungi alla schermata Home").first().isVisible(), "iPhone: guida all'installazione (prima domanda del giorno)");
 await page.screenshot({ path: S + "/e2e/18-installa-iphone.png" });
 await page.click("button[data-act=copia-chiave]");
 check((await page.evaluate(() => navigator.clipboard.readText())).endsWith("#chiave=" + "a".repeat(32)), "iPhone: link personale copiato");
 await page.click("button[data-act=installa-no]");
-// (12 novembre 2026: senza «Scrivi 30 nomi», con l'installazione fatta i Primi passi sono tutti fatti e il riquadro sparisce)
-check(!(await page.locator(".primi-passi").count()) && !(await page.getByText("Aggiungi alla schermata Home").count()),
-  "Non ora: la guida si chiude e la voce è fatta (tutto fatto: Primi passi sparisce)");
+check(!(await page.locator(".domanda-installa").count()) && !(await page.getByText("Aggiungi alla schermata Home").count())
+  && !(await page.locator(".domanda-notifiche").count()), "Non ora: la domanda si chiude e oggi non ne arriva un'altra");
 await page.click("button[data-act=vista-profilo]");
 await page.click("button[data-act=installa-si]");
 check(await page.getByText("Aggiungi alla schermata Home").first().isVisible(), "dal fondo pagina si riapre");
@@ -794,7 +793,6 @@ await ctx.close();
 await page.getByText("Ciao Stefano e Alessia").waitFor(); await apriTappa(page);
 await page.evaluate(() => localStorage.setItem("growup-team.chiave-salvata", "1"));
 await page.click("button[data-act=vista-gruppo]"); await page.click("button[data-act=vista-io]"); await page.getByText("Ciao Stefano e Alessia").waitFor(); await apriTappa(page);
-await page.click("button[data-act=passo-apri][data-k=installa]");
 check(await page.getByText("Sei dentro Telegram").isVisible() && await page.getByText("Apri in Safari").isVisible(), "iPhone dentro Telegram: avviso e passo Apri in Safari");
 await page.locator(".avviso-interno").screenshot({ path: S + "/e2e/18b-installa-telegram.png" });
 await ctx.close();
@@ -803,8 +801,7 @@ await ctx.close();
 await page.getByText("Ciao Stefano e Alessia").waitFor(); await apriTappa(page);
 await page.evaluate(() => localStorage.setItem("growup-team.chiave-salvata", "1"));
 await page.click("button[data-act=vista-gruppo]"); await page.click("button[data-act=vista-io]"); await page.getByText("Ciao Stefano e Alessia").waitFor(); await apriTappa(page);
-await page.click("button[data-act=passo-apri][data-k=installa]");
-check(await page.getByText("Installa app").isVisible(), "Android senza proposta del browser: istruzioni dal menu");
+check(await page.locator(".domanda-installa").getByText("Installa app").isVisible(), "Android senza proposta del browser: istruzioni dal menu (domanda del giorno)");
 await page.evaluate(() => { const e = new Event("beforeinstallprompt", { cancelable:true });
   e.prompt = () => { window.__promptato = true; }; e.userChoice = Promise.resolve({ outcome:"accepted" }); window.dispatchEvent(e); });
 await page.locator("button[data-act=installa]").waitFor();
@@ -812,7 +809,7 @@ await page.screenshot({ path: S + "/e2e/19-installa-android.png" });
 await page.click("button[data-act=installa]");
 await page.waitForFunction(() => !document.querySelector("button[data-act=installa]"));
 check(await page.evaluate(() => window.__promptato) === true, "Android: il pulsante Installa apre la proposta del browser");
-check(!(await page.locator(".primi-passi").count()), "installata: la voce è fatta (tutto fatto: Primi passi sparisce)");
+check(!(await page.locator(".domanda-installa").count()), "installata: la domanda sparisce");
 await ctx.close();
 
 // app installata (iPhone): ingresso con il link copiato
@@ -1047,7 +1044,7 @@ await ctx.close();
 ({ ctx, page } = await apri({}, invitoPer("R", "Nora Sotto", "4000002")));
 await page.getByText("Ti hanno invitato Stefano e Alessia").waitFor();
 await page.fill("input[name=data]", oggiStr); await page.check("input[name=privacy]"); await page.click("form button.primary");
-await page.getByText("Da dove parti?").waitFor();
+await page.getByText("Dove vuoi arrivare?").waitFor();
 await sync(page); await ctx.close();
 const nora = DB.partners.find(p => p.nome === "Nora Sotto");
 check(nora.sponsor_id === "R" && nora.stato === "attivo" && !nora.confermato_il, "041: Nora entra in attesa sotto chi l'ha invitata");
@@ -2221,7 +2218,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.check("input[name=privacy]"); await page.click("form button.primary");
   await perche(page);
   await page.getByText("Ciao Quinto").waitFor(); await apriTappa(page);
-  check(await page.locator(".primi-passi .stato-attesa").isVisible(), "Quinto: in attesa della mappa");
+  check(await page.locator(".avviso-attesa .stato-attesa").isVisible(), "Quinto: in attesa della mappa");
   await scegliFile(page, "quinto.csv", creaCsv(meseFile, [persona(1, "9", "7500001", "PROVA, QUINTO", "50,00")]));
   await page.locator(".sheet .errore").waitFor();
   check((await page.locator(".sheet .errore").innerText()).startsWith("Sei ancora in attesa della mappa"), "chi è in attesa non cambia la struttura degli altri");
@@ -2773,7 +2770,8 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   DB.persone = DB.persone.filter(x => !String(x.id).startsWith("p45"));
 }
 
-// 46. Ottimizzazione 2: «Primi passi» (30 nomi, × per nasconderlo) e le spiegazioni dietro il «?»
+// 46. Ottimizzazione 2, poi scheda Oggi semplice (punto 1, 5 dicembre 2026): al posto di «Primi passi» un solo «Per iniziare»
+//     (link, mappa, strategia), senza × e senza «Scrivi 30 nomi»; e le spiegazioni dietro il «?»
 {
   const oggiG = new Date().toISOString().slice(0, 10);
   const nomi46 = n => Array.from({ length:n }, (_, i) => ({ id:"n46" + i, proprietario:"R", nome:"Nome " + (i + 1), fase:"lista", esito:null, creato_il:oggiG + "T09:00:00Z" }));
@@ -2782,16 +2780,14 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   DB.seguimi = (DB.seguimi || []).filter(x => x.partner_id !== "R");
   ({ ctx, page } = await apri({}, "#chiave=" + "a".repeat(32)));
   await page.getByText("Ciao Stefano e Alessia").waitFor();
-  const pp = page.locator(".primi-passi");
-  check(await pp.isVisible() && await pp.getByText("Fatto, l'ho salvato").isVisible(), "Primi passi: il link da salvare è aperto");
-  check(!(await pp.locator("button[data-act=primi-passi-no]").count()), "finché il link non è salvato, niente ×");
-  check(!(await pp.locator("li", { hasText:"nomi nella tua Lista" }).count()) && !(await pp.locator("button[data-act=passo-apri][data-k=lista]").count()),
-    "12 nomi nella Lista: in Primi passi niente più «Scrivi 30 nomi nella tua Lista» (12 novembre 2026)");
-  check(await pp.locator("li.fatta", { hasText:"Scrivi il tuo obiettivo" }).isVisible() && (await pp.locator(".pill").innerText()).startsWith("2 su 3"),
-    "obiettivo scritto: voce fatta, 2 su 3 (link, obiettivo, import)");
+  const pp = page.locator(".per-iniziare");
+  check(await pp.isVisible() && await pp.getByText("Fatto, l'ho salvato").isVisible(), "Per iniziare: il link da salvare è aperto");
+  check(!(await page.locator("button[data-act=primi-passi-no], .primi-passi").count()), "niente × e niente «Primi passi»");
+  check(!(await pp.locator("li", { hasText:"nomi nella tua Lista" }).count()) && !(await pp.locator("li", { hasText:"obiettivo" }).count())
+    && !(await pp.locator("li", { hasText:"perché" }).count()), "12 nomi nella Lista: niente «Scrivi 30 nomi», niente obiettivo o perché (si scrivono all'ingresso)");
   await page.screenshot({ path: S + "/e2e/46-primi-passi.png", fullPage:true });
   await pp.getByText("Fatto, l'ho salvato").click();
-  check(!(await page.locator(".primi-passi").count()), "salvato il link, tutto fatto con 12 nomi: Primi passi sparisce");
+  check(!(await page.locator("[data-act=chiave-salvata], .per-iniziare li[data-k=link]").count()), "salvato il link: la voce sparisce");
   // il «?»: si apre e si richiude
   await page.click("button[data-act=vista-gruppo]");
   check(!(await page.getByText("Il numero a sinistra è il livello").count()), "Struttura: la spiegazione è chiusa");
@@ -2817,15 +2813,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
       && !!(t.compareDocumentPosition(righe[0]) & Node.DOCUMENT_POSITION_FOLLOWING); });
   check(sopra, "abitudini: la spiegazione si apre sotto il titolo, sopra le righe");
   await ctx.close();
-  // senza nomi nella Lista e tutto il resto fatto, il riquadro non c'è (i 30 nomi non contano più)
-  DB.persone = DB.persone.filter(x => x.proprietario !== "R");
-  ({ ctx, page } = await apri({}, "#chiave=" + "a".repeat(32)));
-  await page.getByText("Ciao Stefano e Alessia").waitFor();
-  await page.evaluate(() => localStorage.setItem("growup-team.chiave-salvata", "1"));
-  await page.click("button[data-act=vista-gruppo]"); await page.click("button[data-act=vista-io]"); await page.getByText("Ciao Stefano e Alessia").waitFor();
-  check(!(await page.locator(".primi-passi").count()), "tutto fatto (obiettivo, link, import) con 0 nomi: Primi passi sparisce");
-  await ctx.close();
-  // la × di Primi passi: un avviato con un gruppo e la mappa non ancora importata
+  // un avviato con un gruppo e la mappa non ancora importata: «Importa la tua mappa» in «Per iniziare», senza ×
   { const ora = new Date().toISOString(), gfa = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
     DB.partners.push({ id:"pp46", nome:"Pina Passi", sponsor_id:"R", stato:"attivo", chiave:"4b".repeat(16), codice_invito:"PP46PP", codice_amway:"7946001",
       data_iscrizione:gfa(90), privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora, conPercorso:true });
@@ -2833,16 +2821,15 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
       data_iscrizione:gfa(400), creato_il:ora });
     ({ ctx, page } = await apri({}, "#chiave=" + "4b".repeat(16)));
     await page.getByText("Ciao Pina").waitFor();
-    const pq = page.locator(".primi-passi");
+    const pq = page.locator(".per-iniziare");
     await pq.getByText("Fatto, l'ho salvato").click();
-    check((await pq.locator(".pill").innerText()).startsWith("2 su 3") && !(await pq.locator("li", { hasText:"nomi nella tua Lista" }).count()),
-      "avviata con gruppo: 2 su 3 (link, obiettivo, import), senza i 30 nomi");
-    await pq.locator("button[data-act=primi-passi-no]").click();
-    check(!(await page.locator(".primi-passi").count()), "× nasconde Primi passi");
+    /* oggi la domanda del giorno l'ha già avuta: torna «Per iniziare» */
+    await page.evaluate(() => localStorage.setItem("growup-team.domanda-giorno.pp46", new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Rome" }).format(new Date())));
     await page.click("button[data-act=vista-gruppo]"); await page.click("button[data-act=vista-io]"); await page.getByText("Ciao Pina").waitFor();
-    check(!(await page.locator(".primi-passi").count()) && await page.evaluate(() => localStorage.getItem("growup-team.primi-passi-no.pp46")) === "1",
-      "resta nascosto (salvato su questo telefono)");
-    check(!errori.length, "Primi passi: nessun errore nella pagina");
+    check((await pq.locator(".eyebrow").innerText()).replace(/\s+/g, " ").toUpperCase().startsWith("PER INIZIARE · 1 DI 3") && await pq.locator("li[data-k=mappa]:not(.fatto)").isVisible()
+      && !(await pq.locator("li", { hasText:"nomi nella tua Lista" }).count()), "avviata con gruppo: 1 di 3 (link fatto, mappa e strategia da fare)");
+    check(!(await pq.locator("button.x").count()), "«Per iniziare» non si nasconde: sparisce quando è fatto");
+    check(!errori.length, "Per iniziare: nessun errore nella pagina");
     await ctx.close();
     DB.partners = DB.partners.filter(p => !["pp46", "pp46u"].includes(p.id)); }
   DB.persone = DB.persone.filter(x => !String(x.id).startsWith("n46"));
@@ -2920,6 +2907,8 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
       subscribe:async () => (window.GROWUP_PUSH.sub = { endpoint:"https://push.esempio.test/telefono1", keys:{ p256dh:"pk", auth:"au" },
         toJSON(){ return { endpoint:this.endpoint, keys:this.keys }; }, unsubscribe:async () => { window.GROWUP_PUSH.sub = null; } }) } }; });
   const ridisegna = async () => { await page.click("button[data-act=vista-gruppo]"); await page.click("button[data-act=vista-io]"); };
+  /* scheda Oggi semplice: le domande arrivano dopo il link salvato, una al giorno */
+  await page.evaluate(() => localStorage.setItem("growup-team.chiave-salvata", "1"));
   await ridisegna();
   const dom = page.locator(".domanda-notifiche");
   check(await dom.isVisible() && await dom.getByText("Vuoi un promemoria ogni mattina?").isVisible(), "la domanda delle notifiche in Io");
@@ -2927,7 +2916,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await dom.locator("button[data-act=notifiche-no]").click();
   await ridisegna();
   check(!(await page.locator(".domanda-notifiche").count()), "«Non ora»: la domanda non ricompare");
-  await page.evaluate(() => localStorage.removeItem("growup-team.notifiche-chiesto.R"));
+  await page.evaluate(() => { localStorage.removeItem("growup-team.notifiche-chiesto.R"); localStorage.removeItem("growup-team.domanda-giorno.R"); });
   await ridisegna();
   await page.locator(".domanda-notifiche button[data-act=notifiche-si]").click();
   await page.getByText("Notifiche attive: ogni mattina alle 8:30").waitFor();
@@ -3260,7 +3249,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await sync(page);
   const xena = DB.partners.find(p => p.codice_amway === "7600061");
   check(xena.sponsor_id === "pl52" && xena.area_platino === "pl52" && !xena.confermato_il, "052: Xena entra sotto il Platino, in attesa");
-  check(await page.locator(".primi-passi .stato-attesa").getByText("importa la tua mappa").isVisible(), "052: in attesa, ma le si dice di importare la sua mappa");
+  check(await page.locator(".avviso-attesa .stato-attesa").getByText("importa la tua mappa").isVisible(), "052: in attesa, ma le si dice di importare la sua mappa");
   await scegliFile(page, "xena.csv", creaCsv(meseFile, [persona(1, "7600060", "7600061", "SOTTO, XENA", "60,00"),
     persona(2, "7600061", "7600062", "GRUPPO, YARA", "20,00")]));
   await page.locator(".sheet h2", { hasText:"importata" }).waitFor();
@@ -3268,7 +3257,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await sync(page);
   check(!!DB.partners.find(p => p.codice_amway === "7600061").confermato_il && DB.partners.find(p => p.codice_amway === "7600062").sponsor_id === xena.id,
     "052: chi è sotto un Platino senza app importa subito la sua mappa: confermata, con il suo gruppo sotto di lei");
-  check(!(await page.locator(".primi-passi .stato-attesa").count()), "052: dopo l'import non è più in attesa");
+  check(!(await page.locator(".avviso-attesa .stato-attesa").count()), "052: dopo l'import non è più in attesa");
   await ctx.close();
   // l'admin inserisce uno sponsor tra Xena (usa l'app) e il Platino
   ({ ctx, page } = await apri({}, "#chiave=" + "d1".repeat(16)));
@@ -3296,7 +3285,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.getByText("Ciao Walter,").waitFor();
   await page.selectOption("select[name=qualifica]", "pin:3");
   await page.check("input[name=privacy]"); await page.click("form button.primary");
-  await page.getByText("Da dove parti?").waitFor();
+  await page.getByText("Dove vuoi arrivare?").waitFor();
   await sync(page);
   const walter = DB.partners.find(p => p.codice_amway === "7600063");
   check(walter.sponsor_id === "pl52" && DB.partners.find(p => p.codice_amway === "7600061").sponsor_id === walter.id,
@@ -3737,7 +3726,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   DB.obiettivi = (DB.obiettivi || []).filter(o => o.partner_id !== "pe6").concat([{ partner_id:"pe6", cifra_mese:500, entro:(new Date().getFullYear() + 1) + "-03-01", perche:"" }]);
   // chi è già nell'app con l'obiettivo ma senza perché vede «Da dove parti?» una volta, con i suoi numeri già scritti
   ({ ctx, page } = await apri({}, "#chiave=" + "c6".repeat(16)));
-  await page.getByText("Da dove parti?").waitFor();
+  await page.getByText("Dove vuoi arrivare?").waitFor();
   check(await page.locator("form[data-form=obiettivo] input[name=entro]").inputValue() === (new Date().getFullYear() + 1) + "-03", "senza perché: «Da dove parti?» con il suo obiettivo già scritto");
   await page.fill("form[data-form=obiettivo] input[name=cifra]", "500");
   await page.fill("form[data-form=obiettivo] textarea[name=perche]", "Per i miei figli");
@@ -3750,7 +3739,10 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   ({ ctx, page } = await apri({}, "#chiave=" + "a6".repeat(16)));
   await page.getByText("Ciao Ada").waitFor();
   if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
-  check(!(await page.locator(".card.per-iniziare").count()), "avviata senza gruppo: niente «Per iniziare» (resta solo il perché, già fatto)");
+  // (5 dicembre 2026) «Per iniziare» per chi è già in attività: il link personale e la strategia; la mappa solo con un gruppo
+  check(await page.locator(".card.per-iniziare li", { hasText:"Salva il tuo link personale" }).count() === 1
+    && await page.locator(".card.per-iniziare li", { hasText:"Scegli come lavorare" }).count() === 1
+    && !(await page.locator(".card.per-iniziare li", { hasText:"Importa la tua mappa" }).count()), "avviata senza gruppo: «Per iniziare» con il link e la strategia, senza la mappa");
   check(!/punto con la tua upline/i.test(await page.locator("#app").innerText()) && !(await page.locator("[data-act=punto-fissa], [data-act=punto-fatto]").count()),
     "avviata senza gruppo: il punto con l'upline non c'è né in «Per iniziare» né in «La prossima cosa» (anche con un giorno salvato per oggi)");
   check(!(await page.locator(".oggi-lista .prossima-titolo", { hasText:"upline" }).count()), "avviata: «La prossima cosa» non è il punto con l'upline");
@@ -3778,9 +3770,9 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.getByText("Ciao Gea").waitFor();
   if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
   const pi = page.locator(".card.per-iniziare");
-  check(await pi.isVisible() && (await pi.locator(".eyebrow").textContent()).trim() === "Per iniziare · 1 di 2", "avviata con gruppo: «Per iniziare · 1 di 2» (perché fatto, mappa da importare)");
-  check(await pi.locator("li.fatto", { hasText:"Il mio perché" }).count() === 1 && await pi.locator("li:not(.fatto)", { hasText:"Importa la tua mappa" }).count() === 1
-    && await pi.locator("li").count() === 2, "avviata con gruppo: solo il perché e la mappa");
+  check(await pi.isVisible() && (await pi.locator(".eyebrow").textContent()).trim() === "Per iniziare · 0 di 3", "avviata con gruppo: «Per iniziare · 0 di 3» (link, mappa, strategia)");
+  check(await pi.locator("li[data-k=mappa]:not(.fatto)").count() === 1 && !(await pi.locator("li", { hasText:"Il mio perché" }).count()),
+    "avviata con gruppo: la mappa da importare, niente perché");
   check(!/punto con la tua upline/i.test(await page.locator("#app").innerText()) && !(await page.locator("[data-act=punto-fissa], [data-act=punto-fatto]").count()),
     "avviata con gruppo: niente punto con l'upline (anche con un giorno passato salvato)");
   check(!errori.length, "avviata con gruppo: nessun errore nella pagina");
@@ -4298,8 +4290,10 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await perche(pg);
   await pg.locator(".card.per-iniziare").waitFor();
   const pi = (await pg.locator(".card.per-iniziare").innerText()).replace(/\s+/g, " ");
-  check(pi.includes("Importa la tua mappa") && /Per iniziare · 1 di 2/i.test(pi), "prova Giulia: «Per iniziare» con «Importa la tua mappa» (" + pi.slice(0, 60) + ")");
-  check(await pg.locator(".domanda-condividi").isVisible() && !(await pg.locator(".card.percorso-partenza").count()), "prova Giulia: avviata, la domanda sulla condivisione, niente percorso");
+  check(pi.includes("Salva il tuo link personale") && pi.includes("Importa la tua mappa") && pi.includes("Scegli come lavorare") && /Per iniziare · 0 di 3/i.test(pi),
+    "prova Giulia: «Per iniziare» con link, mappa e strategia (" + pi.slice(0, 60) + ")");
+  check(!(await pg.locator(".domanda-condividi, .domanda-notifiche").count()) && !(await pg.locator(".card.percorso-partenza").count()),
+    "prova Giulia: avviata, prima il link (nessuna domanda insieme), niente percorso");
   check(await pg.locator("button[data-act=sez-io][data-sez=guida]").isVisible(), "prova Giulia: l'app completa (la Verifica c'è)");
   const dg = await pg.evaluate(() => { const d = window.__DB; return { seg:d.seguimi.find(x => x.partner_id === "G"), persone:d.persone.filter(x => x.proprietario === "G").length,
     q:d.partners.find(p => p.id === "G").percentuale_iniziale }; });
@@ -4327,7 +4321,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await pg.locator(".sheet h2", { hasText:"importata" }).waitFor();
   check((await pg.locator(".sheet").innerText()).includes("Nuove nella tua struttura · 2"), "prova Giulia: la mappa si importa da «Per iniziare», con due iscritti nuovi");
   await pg.locator(".sheet [data-act=chiudi]").first().click();
-  check(!(await pg.locator(".card.per-iniziare").count()), "prova Giulia: dopo l'import «Per iniziare» sparisce");
+  check(await pg.locator(".card.per-iniziare li[data-k=mappa].fatto").count() === 1, "prova Giulia: dopo l'import la mappa in «Per iniziare» è fatta");
   await pg.locator("button[data-act=vista-gruppo]").first().click();
   check((await gr()).includes("Lia Conte") && (await gr()).includes("Elio Fanti"), "prova Giulia: il Gruppo si riempie, con i due iscritti nuovi");
   check(await pg.evaluate(() => { const d = window.__DB, l = d.partners.find(p => p.codice_amway === d._prova.codiceLuca); return !!l.confermato_il; }),
@@ -5273,7 +5267,7 @@ for(const tema of ["light", "dark"]){
     ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + "c1".repeat(16)));
     await page.getByText("Ciao Pio").waitFor();
     if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
-    check(!(await page.locator(".card.per-iniziare").count()) && !/punto con la tua upline/i.test(await page.locator("#app").innerText())
+    check(!(await page.locator(".card.per-iniziare li", { hasText:"upline" }).count()) && !/punto con la tua upline/i.test(await page.locator("#app").innerText())
       && !(await page.locator("[data-act=punto-fissa], [data-act=punto-fatto]").count()), `punto con l'upline ${n < 0 ? "passato" : "nel futuro"}: non c'è più (né «Per iniziare» né «La prossima cosa»)`);
     await ctx.close();
   }
@@ -5295,7 +5289,7 @@ for(const tema of ["light", "dark"]){
     DB.partners.push({ id, nome, sponsor_id:"R", stato:"attivo", chiave:k.repeat(16), codice_invito:id.toUpperCase() + "XX", codice_amway:"79810" + id.slice(-2),
       privacy_accettata_il:privacy, confermato_il:ora, creato_il:ora, senzaObiettivo:true });
     ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, colorScheme:tema }, "#chiave=" + k.repeat(16)));
-    await page.locator("h1", { hasText:"Da dove parti?" }).waitFor();
+    await page.locator("h1", { hasText:"Dove vuoi arrivare?" }).waitFor();
     const passo = page.locator(".passo-ingresso .eyebrow", { hasText:"Passo 2 di 2" });
     check(await passo.count() === (si ? 1 : 0) && (!si || await passo.evaluate(e => e.compareDocumentPosition(document.querySelector("h1")) & Node.DOCUMENT_POSITION_FOLLOWING)),
       `«Da dove parti?»: ${si ? "«Passo 2 di 2» sopra il titolo dopo il passo 1" : "niente «Passo 2 di 2» per chi è nell'app da tempo"}`);
@@ -5426,10 +5420,11 @@ for(const tema of ["light", "dark"]){
   // l'avviata senza gruppo, appena entrata
   await entra83("a3");
   await page.getByText("Ciao Alba").waitFor();
-  check(await page.locator("#toast .toast", { hasText:MSG }).isVisible(), "avviata senza gruppo: dopo «Da dove parti?» il messaggio del Seguimi");
+  // (5 dicembre 2026) al primo ingresso nessun avviso: il Seguimi si accende in silenzio
+  check(!(await page.locator("#toast .toast").count()), "avviata senza gruppo: dopo «Dove vuoi arrivare?» nessun avviso");
   check(await page.locator(".da-fare-oggi").count() === 1, "avviata senza gruppo: «Da fare oggi» in «Il mio giorno»");
-  check(!(await page.locator(".card.per-iniziare").count()) && !/punto con la tua upline|nomi nella tua Lista/i.test(await page.locator("#app").innerText()),
-    "avviata appena entrata: niente «Per iniziare», niente punto con l'upline, niente «Scrivi 30 nomi»");
+  check(await page.locator(".card.per-iniziare li[data-k=link]").count() === 1 && !/punto con la tua upline|nomi nella tua Lista/i.test(await page.locator("#app").innerText()),
+    "avviata appena entrata: «Per iniziare» con il link, niente punto con l'upline, niente «Scrivi 30 nomi»");
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "avviata appena entrata, 360 px: niente scroll orizzontale");
   await page.screenshot({ path: S + "/e2e/83-io-avviato-light.png", fullPage:true });
   await sync(page);
@@ -5449,17 +5444,16 @@ for(const tema of ["light", "dark"]){
   // l'avviata con un gruppo: Seguimi acceso e «Per iniziare · 1 di 2» (perché e mappa)
   await entra83("b3");
   await page.getByText("Ciao Gilda").waitFor();
-  check(await page.locator("#toast .toast", { hasText:MSG }).isVisible() && await page.locator(".da-fare-oggi").count() === 1, "avviata con gruppo: Seguimi acceso e il messaggio");
-  check((await page.locator(".card.per-iniziare .eyebrow").textContent()).trim() === "Per iniziare · 1 di 2"
-    && await page.locator(".card.per-iniziare li", { hasText:"Importa la tua mappa" }).count() === 1, "avviata con gruppo: «Per iniziare · 1 di 2» con la mappa");
+  check(!(await page.locator("#toast .toast").count()) && await page.locator(".da-fare-oggi").count() === 1, "avviata con gruppo: Seguimi acceso, nessun avviso");
+  check((await page.locator(".card.per-iniziare .eyebrow").textContent()).trim() === "Per iniziare · 0 di 3"
+    && await page.locator(".card.per-iniziare li", { hasText:"Importa la tua mappa" }).count() === 1, "avviata con gruppo: «Per iniziare · 0 di 3» con la mappa");
   await page.screenshot({ path: S + "/e2e/83-io-avviato-gruppo-light.png", fullPage:true });
   await sync(page); await ctx.close();
   check(riga("ag83") === JSON.stringify([{ attivo:true, condividi:false }]), "avviata con gruppo, nel database: Seguimi acceso, «condividi» spento");
   // l'avviata che l'aveva spento: resta spento
   await entra83("c3");
   await page.getByText("Ciao Spina").waitFor();
-  check(await page.locator("#toast .toast", { hasText:"Obiettivo salvato" }).isVisible() && !(await page.locator("#toast .toast", { hasText:MSG }).count())
-    && !(await page.locator(".da-fare-oggi").count()), "avviata che l'ha spento: niente Seguimi, solo «Obiettivo salvato»");
+  check(!(await page.locator("#toast .toast").count()) && !(await page.locator(".da-fare-oggi").count()), "avviata che l'ha spento: niente Seguimi, nessun avviso");
   await sync(page); await ctx.close();
   check(riga("sp83") === JSON.stringify([{ attivo:false, condividi:false }]), "avviata che l'ha spento, nel database: resta spento");
   // il nuovo nel percorso: come prima, niente Seguimi (si accende alla festa)
@@ -5791,9 +5785,12 @@ for(const tema of ["light", "dark"]){
     { partner_id:"cd86", attivo:true, condividi:true }, { partner_id:"sp86", attivo:false, condividi:false },
     { partner_id:"ns86", attivo:true, condividi:false }, { partner_id:"pr86", attivo:true, condividi:false }]);
   const riga = id => JSON.stringify((DB.seguimi || []).filter(x => x.partner_id === id).map(x => ({ attivo:x.attivo, condividi:x.condividi })));
+  /* scheda Oggi semplice (punto 1): la condivisione è una domanda del giorno, dopo il link salvato e dopo le notifiche */
+  const giaChiesto = pg => pg.evaluate(() => { localStorage.setItem("growup-team.chiave-salvata", "1");
+    for(const id of ["fl86", "fd86", "av86"]) localStorage.setItem("growup-team.notifiche-chiesto." + id, "1"); });
   const entra86 = async (k, nome, tema) => {
     ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, colorScheme:tema || "light", deviceScaleFactor:2 }, "#chiave=" + k.repeat(16)));
-    await page.getByText("Ciao " + nome).waitFor();
+    await page.getByText("Ciao " + nome).waitFor(); await giaChiesto(page);
   };
   const card = () => page.locator(".card.domanda-condividi");
   const TESTO = "Vuoi che il tuo sponsor e la tua upline vedano come va il tuo Seguimi? Così possono aiutarti quando ti fermi. Vedono i numeri, mai i nomi.";
@@ -5837,6 +5834,7 @@ for(const tema of ["light", "dark"]){
   ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + "c8".repeat(16)));
   await perche(page);
   await page.getByText("Ciao Ada").waitFor();
+  await giaChiesto(page); await page.click("button[data-act=vista-gruppo]"); await page.click("button[data-act=vista-io]");
   await card().waitFor();
   check(await page.locator(".da-fare-oggi").count() === 1, "avviato al primo ingresso: Seguimi acceso e la domanda");
   await page.click(".domanda-condividi button[data-act=condividi-no]");
@@ -5936,7 +5934,8 @@ for(const tema of ["light", "dark"]){
   DB.activities.push({ id:"pn87c", partner_id:"pn87", tipo:"cliente", quantita:1, data:giorno(0), inserito_il:ora });
   for(const tema of ["light", "dark"]){
     await entra87(tema);
-    check(!(await page.locator(".festa").count()), `manca solo la mappa (${tema}): niente festa`);
+    check(!(await page.locator(".festa").count()), `manca solo la mappa (${tema}): niente festa`
+      + (await page.locator(".festa").count() ? ` (c'è: ${(await page.locator(".festa").first().innerText()).replace(/\s+/g, " ").slice(0, 80)})` : ""));
     check(await fase() === "Fase 3 di 5" && await titoloFase() === "Il primo ordine" && await ordineConAttesa()
       && (await pc().locator(".solo-mappa").innerText()).trim() === "Manca solo la mappa del primo ordine"
       && await pc().locator("ol.fasi .lucchetto").count() === 1,
@@ -6548,8 +6547,8 @@ for(const tema of ["light", "dark"]){
   check((await festa.innerText()).includes("Ora hai tutta l'app."), "prova Luca: la festa finale con «Ora hai tutta l'app»");
   check(!(await pg.locator(".domanda-condividi").count()), "prova Luca: durante la festa niente domanda sulla condivisione");
   await festa.locator("button[data-act=festa-fine]").click();
-  await pg.locator(".domanda-condividi").waitFor();
-  check(true, "prova Luca: dopo la festa la domanda sulla condivisione");
+  await pg.locator(".domanda-condividi, .domanda-notifiche, .card.per-iniziare").first().waitFor();
+  check(await pg.locator(".domanda-condividi, .domanda-notifiche, .card.per-iniziare").count() === 1, "prova Luca: dopo la festa una cosa sola in fondo (la domanda del giorno o «Per iniziare»)");
   check(!fuori.length, "prova Luca: nessuna richiesta fuori dal sito, niente database (" + fuori.slice(0, 3).join(", ") + ")");
   check(!err.length, "prova Luca: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
   /* tornando su Luca: le feste già viste non tornano */
@@ -6907,7 +6906,7 @@ for(const tema of ["light", "dark"]){
   const card = page.locator("#app .card.strategia");
   await card.waitFor();
   check(await page.evaluate(() => { const c = [...document.querySelectorAll("#app .card")];
-    return c[0] === document.querySelector("#app .card.oggi-strategia") && c[1] === document.querySelector("#app .card.strategia"); }),
+    return c[1] === document.querySelector("#app .card.oggi-strategia") && c[2] === document.querySelector("#app .card.strategia"); }),
     "strategia: la card viene subito dopo «Oggi per la tua strategia», in cima a Io");
   check(await card.locator(".strategia-titolo").textContent() === "Fai il tuo Path to Bronze", "strategia: titolo «Fai il tuo Path to Bronze» (nessuna qualifica dichiarata)");
   check(await card.locator(".tappe4 .t4").count() === 4 && await card.locator(".t4.corso").getAttribute("aria-label") === "Path to Bronze: in corso"
@@ -9176,6 +9175,8 @@ async function tavola(path, ritagli, scuro){
       "miei-numeri", "oggi-lista", "da-seguire", "serie", "mio-mese", "promemoria-chiusura", "diario"];
     return [...document.querySelectorAll("#app .card")].filter(c => !c.parentElement.closest(".card"))
       .map(c => k.find(x => c.classList.contains(x)) || "?" + c.className.replace(/\s+/g, ".")); });
+  /* (5 dicembre 2026) chi è già in attività ha in cima «Per iniziare» (il link personale da salvare): qui si guarda il resto */
+  const ordineDopo = async pg => { const o = await ordine(pg); return o[0] === "per-iniziare" ? o.slice(1) : ["manca per-iniziare"].concat(o); };
   const unaVolta = o => o.every((x, i) => o.indexOf(x) === i);
   const ritagli = { light:[], dark:[] };
   const foto = async (pg, titolo) => { for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80);
@@ -9184,8 +9185,8 @@ async function tavola(path, ritagli, scuro){
   // Seguimi spento: binari, strategia, poi il resto
   seguimi(20, false);
   ({ ctx, page } = await apriCome(20));
-  let o = await ordine(page);
-  check(o.join(",") === "oggi-strategia,strategia,primi-passi,miei-numeri,serie,mio-mese,diario", "119 Seguimi spento: l'ordine completo di Io");
+  let o = await ordineDopo(page);
+  check(o.join(",") === "oggi-strategia,strategia,miei-numeri,serie,mio-mese,diario", "119 Seguimi spento: l'ordine completo di Io");
   check(o[0] === "oggi-strategia" && o[1] === "strategia" && o.indexOf("miei-numeri") > 1 && unaVolta(o) && !o.includes("da-fare-oggi") && !o.includes("oggi-lista")
     && !o.includes("da-seguire") && !o.some(x => x.startsWith("?")), "119 Seguimi spento: «Oggi per la tua strategia», «La tua strategia», poi il cruscotto; ogni sezione una volta (" + o.join(",") + ")");
   check((await page.locator("#app .card.oggi-strategia .prossima-cosa").innerText()).includes("Anna Agenda")
@@ -9197,8 +9198,8 @@ async function tavola(path, ritagli, scuro){
   seguimi(20, true);
   ({ ctx, page } = await apriCome(20));
   await page.locator("#app .card.da-fare-oggi").waitFor();
-  o = await ordine(page);
-  check(o.join(",") === "da-fare-oggi,oggi-strategia,strategia,primi-passi,miei-numeri,serie,mio-mese,diario", "119 Seguimi acceso: l'ordine completo di Io");
+  o = await ordineDopo(page);
+  check(o.join(",") === "da-fare-oggi,oggi-strategia,strategia,miei-numeri,serie,mio-mese,diario", "119 Seguimi acceso: l'ordine completo di Io");
   check(o[0] === "da-fare-oggi" && o[1] === "oggi-strategia" && o[2] === "strategia" && o.indexOf("miei-numeri") > 2 && unaVolta(o) && !o.includes("oggi-lista")
     && !o.includes("da-seguire") && !o.some(x => x.startsWith("?")), "119 Seguimi acceso: «Da fare oggi», binari, strategia, poi il cruscotto; niente doppioni (" + o.join(",") + ")");
   check(await page.locator("#app .card.da-fare-oggi").count() === 1 && !(await page.locator("#app .card.oggi-strategia .prossima-cosa").count())
@@ -9209,7 +9210,7 @@ async function tavola(path, ritagli, scuro){
 
   // «Come vuoi lavorare?»: nei binari la riga «Scegli», sotto la card con le quattro scelte; «Scegli» apre la strategia
   ({ ctx, page } = await apriCome(30));
-  o = await ordine(page);
+  o = await ordineDopo(page);
   check(o[0] === "oggi-strategia" && o[1] === "strategia" && unaVolta(o) && await page.locator("#app .card.strategia.scegli").count() === 1,
     "119 «Come vuoi lavorare?»: binari, poi la card della scelta (" + o.join(",") + ")");
   await page.click("#app .card.oggi-strategia button[data-act=strategia-apri]");
@@ -9218,7 +9219,7 @@ async function tavola(path, ritagli, scuro){
 
   // senza mappa: binari, poi «La tua strategia compare quando arriva la mappa»
   ({ ctx, page } = await apriCome(40));
-  o = await ordine(page);
+  o = await ordineDopo(page);
   check(o[0] === "oggi-strategia" && o[1] === "strategia" && unaVolta(o) && await page.locator("#app .card.strategia.senza-mappa").count() === 1,
     "119 senza mappa: binari, poi la strategia che aspetta la mappa (" + o.join(",") + ")");
   await ctx.close();
@@ -10823,6 +10824,99 @@ const controllaModello = async (pg, chi, vp) => {
 
   await tavola(S + "/e2e/136-appuntamento-cima-light.png", ritagli.light); await tavola(S + "/e2e/136-appuntamento-cima-dark.png", ritagli.dark, true);
   DB.partners = salvaPartners; DB.persone = salvaPersone; DB.seguimi = salvaSeguimi; DB.seguimiGiorni = salvaGiorni; DB.ordini = salvaOrdini; DB.righe = salvaRighe;
+}
+
+// 137. Scheda Oggi semplice, punto 1 (5 dicembre 2026): il primo ingresso di chi è già in attività. Benvenuto senza «per
+//      partire bene»; passo 2 «Dove vuoi arrivare?» e «Entra in Growup» (chi dichiara «Inizio» resta su «Inizia il mio
+//      percorso»); niente avviso a comparsa. Un solo «Per iniziare» (link, mappa, strategia), niente «Primi passi». Le domande di
+//      una volta sola una al giorno, in ordine (notifiche, condivisione del Seguimi, obiettivi «Sì, confermo»), mai insieme a
+//      «Per iniziare»; prima il link. Dal 15% formazione e chiamata con lo sponsor spente, si riaccendono dal Profilo.
+{
+  const ritagli = { light:[], dark:[] }, salvaPartners = DB.partners.slice(), salvaSeguimi = DB.seguimi, salvaGuida = DB.guidaObiettivi;
+  const foto = async titolo => { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(150);
+    for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120);
+      ritagli[tema].push({ titolo, png:await page.screenshot({ clip:{ x:0, y:0, width:360, height:640 } }) }); }
+    await page.emulateMedia({ colorScheme:"light" }); };
+  const pushFinto = () => page.evaluate(() => { window.GROWUP_PUSH = { perm:"default", sub:null, permesso(){ return this.perm; },
+    async chiedi(){ this.perm = "granted"; return "granted"; },
+    pushManager:{ getSubscription:async () => window.GROWUP_PUSH.sub, subscribe:async () => (window.GROWUP_PUSH.sub = { endpoint:"https://push.esempio.test/t137",
+      keys:{ p256dh:"pk", auth:"au" }, toJSON(){ return { endpoint:this.endpoint, keys:this.keys }; }, unsubscribe:async () => { window.GROWUP_PUSH.sub = null; } }) } }; });
+  const ridisegna = async () => { await page.click("button[data-act=vista-gruppo]"); await page.click("button[data-act=vista-io]"); await page.waitForTimeout(150); };
+  const inFondo = () => page.evaluate(() => [".per-iniziare", ".domanda-installa", ".domanda-notifiche", ".domanda-condividi", ".domanda-obiettivi", ".primi-passi"]
+    .filter(c => document.querySelector("#app " + c)).join(","));
+  const entra = async (nome, codice, qualifica) => {
+    ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, invitoPer("R", nome, codice)));
+    await page.locator("form[data-form=ingresso]").waitFor();
+    const benvenuto = (await page.locator(".ingresso-testa").innerText()).replace(/\s+/g, " ");
+    await page.selectOption("select[name=qualifica]", qualifica);
+    if(qualifica === "") await page.fill("input[name=data]", new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10));
+    await page.check("input[name=privacy]"); await page.click("form button.primary");
+    await page.getByText("Dove vuoi arrivare?").waitFor();
+    const bottone = await page.locator("form[data-form=obiettivo] button.primary").innerText();
+    await page.fill("input[name=cifra]", "1500"); await page.fill("input[name=entro]", (new Date().getFullYear() + 1) + "-09");
+    await page.fill("textarea[name=perche]", "Per la famiglia"); await page.click("form[data-form=obiettivo] button.primary");
+    await page.locator("form[data-form=obiettivo]").waitFor({ state:"detached" }); await page.waitForTimeout(400);
+    return { benvenuto, bottone };
+  };
+
+  // --- chi dichiara il 15%: frasi, nessun avviso, «Per iniziare» con il link aperto
+  const a = await entra("Gaia Quindici", "7913701", "pin:15");
+  check(!a.benvenuto.includes("partire bene") && a.benvenuto.includes("per crescere con metodo"), "137: il benvenuto non dice «per partire bene» (" + a.benvenuto.slice(0, 120) + ")");
+  check(a.bottone === "Entra in Growup", "137: dal 15% il passo 2 dice «Entra in Growup» (" + a.bottone + ")");
+  check(!(await page.locator("#toast .toast").count()), "137: al primo ingresso nessun avviso a comparsa");
+  check(await inFondo() === ".per-iniziare", "137: finché il link non è salvato solo «Per iniziare», nessuna domanda (" + await inFondo() + ")");
+  const pi = (await page.locator("#app .per-iniziare").innerText()).replace(/\s+/g, " ");
+  check(pi.includes("Salva il tuo link personale") && pi.includes("Scegli come lavorare") && !pi.includes("perché") && !pi.includes("obiettivo")
+    && await page.locator("#app .per-iniziare [data-act=chiave-salvata]").isVisible(), "137: «Per iniziare» con il link aperto e la strategia, senza doppioni (" + pi + ")");
+  check(!(await page.locator("#app .primi-passi").count()), "137: niente più «Primi passi»");
+  check(await page.evaluate(() => [...document.querySelectorAll("#app .per-iniziare, #app .per-iniziare *")].filter(e => e.getBoundingClientRect().right > 360.5).length) === 0,
+    "137: «Per iniziare» sta nei 360 px");
+  await foto("Dal 15% · Per iniziare con il link");
+  await pushFinto();
+  await page.click("#app .per-iniziare [data-act=chiave-salvata]");
+  await ridisegna();
+  check(await inFondo() === ".domanda-notifiche", "137: link salvato: la prima domanda del giorno (notifiche), da sola (" + await inFondo() + ")");
+  await foto("Dal 15% · la domanda del giorno");
+  await page.click(".domanda-notifiche [data-act=notifiche-no]"); await ridisegna();
+  check(await inFondo() === ".per-iniziare", "137: risposta data: oggi nessun'altra domanda, torna «Per iniziare» (" + await inFondo() + ")");
+  /* il giorno dopo: la condivisione del Seguimi; quello dopo ancora gli obiettivi */
+  const domani = n => page.evaluate(n => localStorage.setItem(Object.keys(localStorage).find(k => k.startsWith("growup-team.domanda-giorno.")),
+    new Date(Date.now() - n * 86400000).toISOString().slice(0, 10)), n);
+  await domani(1); await ridisegna();
+  /* chi dichiara una qualifica non ha il Seguimi acceso in automatico: la domanda sulla condivisione arriva solo con il Seguimi acceso */
+  check(await inFondo() === ".domanda-obiettivi", "137: con il Seguimi spento niente condivisione: il giorno dopo gli obiettivi (" + await inFondo() + ")");
+  await page.click("button[data-act=vista-profilo]"); await page.click("button[data-act=seguimi-attivo]"); await page.waitForTimeout(200);
+  await page.click("button[data-act=profilo-indietro]").catch(() => page.click("button[data-act=vista-io]")); await ridisegna();
+  check(await inFondo() === ".domanda-condividi", "137: il giorno dopo la condivisione del Seguimi (" + await inFondo() + ")");
+  await page.click(".domanda-condividi [data-act=condividi-no]"); await ridisegna();
+  check(await inFondo() === ".per-iniziare", "137: una domanda al giorno (" + await inFondo() + ")");
+  await domani(1); await ridisegna();
+  check(await inFondo() === ".domanda-obiettivi" && (await page.locator(".domanda-obiettivi").innerText()).includes("Sì, confermo"), "137: poi gli obiettivi «Sì, confermo» (" + await inFondo() + ")");
+  check(!(await page.locator("#app .cruscotto [data-act=conferma-obiettivi]").count()), "137: «Sì, confermo» non è più nel cruscotto");
+  await page.click(".domanda-obiettivi [data-act=conferma-obiettivi]"); await page.getByText("Obiettivi confermati").waitFor(); await ridisegna();
+  check(!(await page.locator(".domanda-obiettivi").count()), "137: obiettivi confermati: la domanda sparisce");
+  /* le abitudini del Seguimi: spente dal 15%, si riaccendono dal Profilo */
+  const abit = () => page.evaluate(() => [GROWUP_TEST.obiettivoAbitudine("formazione"), GROWUP_TEST.obiettivoAbitudine("sponsor")].join(","));
+  check(await abit() === "0,0", "137: dal 15% formazione e chiamata con lo sponsor spente (" + await abit() + ")");
+  await page.click(".testata button.omino");
+  const sw = page.locator("button[data-act=abitudini-seguimi]");
+  check(await sw.getAttribute("aria-checked") === "false", "137: Profilo: l'interruttore delle abitudini è spento");
+  await sw.click(); await page.getByText("Formazione e chiamata con lo sponsor accese").waitFor();
+  check(await abit() === "5,1" && await page.locator("button[data-act=abitudini-seguimi]").getAttribute("aria-checked") === "true", "137: dal Profilo si riaccendono (5 giorni, 1 chiamata)");
+  check(!errori.length, "137: nessun errore nella pagina");
+  await ctx.close();
+
+  // --- chi dichiara il 12%: abitudini accese; chi dichiara «Inizio» (iscritto da più di 30 giorni): «Inizia il mio percorso»
+  await entra("Ugo Dodici", "7913702", "pin:12");
+  check(await abit() === "5,1", "137: sotto il 15% formazione e chiamata accese (" + await abit() + ")");
+  await ctx.close();
+  const c = await entra("Ivo Inizio", "7913703", "");
+  check(c.bottone === "Inizia il mio percorso", "137: chi dichiara «Inizio» resta su «Inizia il mio percorso» (" + c.bottone + ")");
+  check(!c.benvenuto.includes("partire bene"), "137: il benvenuto è uguale per tutti");
+  await ctx.close();
+
+  await tavola(S + "/e2e/137-primo-ingresso-light.png", ritagli.light); await tavola(S + "/e2e/137-primo-ingresso-dark.png", ritagli.dark, true);
+  DB.partners = salvaPartners; DB.seguimi = salvaSeguimi; DB.guidaObiettivi = salvaGuida;
 }
 
 await browser.close();

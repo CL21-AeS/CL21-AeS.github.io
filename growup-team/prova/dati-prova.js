@@ -11,7 +11,7 @@
    GROWUP_PROVA_DATI() dà i dati del primo giorno; GROWUP_PROVA_DATI({ dueMesi:true }) quelli di Giulia dopo due mesi.
    Si generano sempre tutti e due nello stesso modo (stesso seme), così i numeri sono gli stessi. */
 /* la versione dei dati: se cambia, chi aveva una prova più vecchia sul telefono ricomincia da capo */
-window.GROWUP_PROVA_VERSIONE = 4;
+window.GROWUP_PROVA_VERSIONE = 5;
 window.GROWUP_PROVA_DATI = function(opz){
   "use strict";
   const dueMesi = !!(opz && opz.dueMesi);
@@ -408,6 +408,10 @@ window.GROWUP_PROVA_DATI = function(opz){
       numeri.push({ visto_da:G, partner_id:"p-" + k, mese:mm, vpp, vpg:vpp, percentuale:0, linee:[], nascoste:false, dati_al:al });
     }
     for(const p of partners) if(p.stato === "gestito" && dentroG(p.id)) p.gestore_id = G;
+    /* dopo due mesi Giulia ha scelto come lavorare (scheda Oggi semplice: «Scegli come lavorare» di «Per iniziare» è fatto):
+       aiutare Valeria nella sua linea e aprire due linee nuove */
+    tutto.caselle = [["aiuta", "p-vt", "p-vt"], ["nuova_linea", null, null], ["nuova_linea", null, null]]
+      .map(([tipo, persona_id, linea_id], i) => ({ partner_id:G, posizione:i + 1, tipo, persona_id, linea_id, creato_il:ts(40) }));
     return tutto;
   }
 
@@ -451,7 +455,7 @@ window.GROWUP_PROVA_DUE_MESI = function(db){
   db.partners = db.partners.filter(p => !vecchi.has(p.id)).concat(F.partners.filter(p => nuovi.has(p.id)));
   for(const t of ["persone", "passi", "activities", "ordini", "righe", "cerchie", "pc", "goals", "mgoals", "obiettivi", "numeriCl21", "guidaObiettivi",
     "guidaFatti", "seguimi", "seguimiGiorni", "inviti", "durate", "storico", "ordiniMiei", "righeMie", "nascosti", "esclusi", "partenzaTolti", "telefoni",
-    "previste", "numeri"])
+    "previste", "numeri", "caselle"])
     db[t] = (db[t] || []).filter(r => !mio(r)).concat((F[t] || []).filter(mio));
   db.preferiti = (db.preferiti || []).filter(r => !tutti.has(r.partner_id)).concat(F.preferiti.filter(r => tutti.has(r.partner_id)));
   db.accessi = (db.accessi || []).filter(a => !vecchi.has(a.partner_id));

@@ -1401,6 +1401,11 @@ function campoCodice(obbligatorio, valore){
 function soloCifre(v){ return String(v || "").replace(/\D/g, ""); }
 function codiceValido(c){ return /^\d{4,12}$/.test(c); }
 function valoreQualifica(p){ return p.qualifica_iniziale || (p.percentuale_iniziale ? "pin:" + p.percentuale_iniziale : ""); }
+/* chi è già in attività (scheda Oggi semplice, punto 1): all'ingresso ha dichiarato una qualifica diversa da «Inizio» (una
+   percentuale o una qualifica, non una tappa del percorso di partenza). Le frasi non sono più da principiante. */
+function inAttivita(p){
+  return !!p && ((!!p.qualifica_iniziale && !TAPPE_DI_PERCORSO.includes(p.qualifica_iniziale)) || Number(p.percentuale_iniziale) > 0);
+}
 function testoPartenza(p){
   const t = st.stages.find(x => x.chiave === p.qualifica_iniziale);
   return [t ? t.nome : "", p.percentuale_iniziale ? p.percentuale_iniziale + "%" : ""].filter(Boolean).join(" · ") || "Inizio";
@@ -1437,7 +1442,7 @@ function vIngresso(){
       ${chi ? `<div class="chi-invita"><span class="iniziali" aria-hidden="true">${esc(inizialiDi(chi))}</span>
         <span>${plurale ? "Ti hanno invitato" : "Ti ha invitato"} <b>${esc(chi)}</b></span></div>` : ""}
       <h1>${nome ? `Ciao ${esc(nome)},<br> ` : ""}ti diamo il benvenuto in Growup</h1>
-      <p>L'app del nostro gruppo per partire bene e crescere con metodo, un giorno alla volta.</p>
+      <p>L'app del nostro gruppo per crescere con metodo, un giorno alla volta.</p>
       <ul class="ingresso-punti">${punti.map(([t, d], i) => `<li><span class="n" aria-hidden="true">${i + 1}</span><span><b>${t}</b><br><span>${d}</span></span></li>`).join("")}</ul>
     </section>
     <div class="spread passo-ingresso"><span class="eyebrow">Passo 1 di 2 · Da dove parti in Amway</span>
@@ -1567,7 +1572,6 @@ const GLOSSARIO = [
 function vProfilo(){
   const p = st.profilo, adm = p.is_admin;
   const voce = (act, testo, extra) => `<button class="voce-profilo" data-act="${act}"${extra || ""}><span class="grow">${testo}</span><span class="fr" aria-hidden="true">›</span></button>`;
-  const ppNascosti = leggiLocale(chiavePrimiPassiNo()) === "1" && primiPassi().some(x => !x.fatto);
   const gloss = st.aiuti.has("glossario");
   return `<button class="btn link" data-act="profilo-indietro" style="padding:0">‹ Indietro</button>
   <div class="card profilo">
@@ -1583,8 +1587,7 @@ function vProfilo(){
     ${vNotificheProfilo()}
     ${vAvvisiProfilo()}
     ${voce("mia-chiave", "Il mio link personale")}
-    ${puoInstallare() && leggiLocale(CHIAVE_INSTALLA_NO) === "1" ? voce("installa-si", "Installa l'app") : ""}
-    ${ppNascosti ? voce("primi-passi-si", "Mostra di nuovo i Primi passi") : ""}
+    ${puoInstallare() ? voce("installa-si", "Installa l'app") : ""}
     <button class="voce-profilo" data-act="aiuto" data-k="glossario" aria-expanded="${gloss}"><span class="grow">Glossario</span>
       <span class="fr" aria-hidden="true">${gloss ? "▴" : "▾"}</span></button>
     ${gloss ? `<dl class="glossario">${GLOSSARIO.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join("")}</dl>` : ""}
@@ -1654,18 +1657,14 @@ function vHome(){
   ${vInAttesa()}
   ${vStoricoGruppo()}
   ${vInvita()}` : st.sezIo === "guida" ? vGuida() : `
-  ${vDomandaCondividi()}
-  ${vDomandaNotifiche()}
+  ${percorsoAttivo() ? vDomandaCondividi() + vDomandaNotifiche() : vInFondo() + vAttesaMappa()}
   ${vIoInCima()}
   ${vStrategia()}
   ${festaDaFare() ? vFesta() : ""}
-  ${linkDaSalvare() && !percorsoAttivo() ? vPrimiPassi() : ""}
-  ${vPerIniziare()}
   ${percorsoAttivo() ? vPercorso() : vCruscotto()}
   ${binariAttivi() ? "" : st.seguimi.attivo && oggiSeguimi() ? vOggiPerTe() : vOggiLista()}
   ${binariAttivi() ? "" : vDaSeguire()}
   ${vSerie()}
-  ${linkDaSalvare() || percorsoAttivo() ? "" : vPrimiPassi()}
   ${vMioMese()}
   ${vPromemoriaChiusura()}
   ${vOggi()}`}
@@ -1726,28 +1725,7 @@ function corpoInstalla(){
   return `<p class="small" style="margin:0">Avrai l'icona sulla Home e l'app a schermo intero, senza la barra del browser.</p>${corpo}`;
 }
 
-/* ---- «Primi passi» (ottimizzazione 2): le cose da fare una volta sola, in un riquadro solo che sparisce a tutto fatto.
-   Con la × si nasconde su questo telefono (tranne se il link personale non è ancora salvato). «Scrivi 30 nomi nella tua
-   Lista» non c'è più (scelta di Stefano, 12 novembre 2026): i 30 nomi restano solo nella fase 2 del percorso dei nuovi. ---- */
-const chiavePrimiPassiNo = () => "growup-team.primi-passi-no." + st.profilo.id;
 function nomiInLista(){ return (st.persone || []).filter(p => p.esito !== "cliente").length; }
-function primiPassi(){
-  const io = st.profilo.id, l = [];
-  if(st.chiave) l.push({ k:"link", nome:"Salva il tuo link personale", fatto:leggiLocale(CHIAVE_SALVATA) === "1",
-    sotto:"La tua chiave per rientrare da qualsiasi telefono o computer", corpo:() => `<p class="small" style="margin:0">Mandalo <b>a te stesso</b>:
-      su WhatsApp scegli la chat con te stesso, su Telegram i «Messaggi salvati». Non inoltrarlo a nessuno.</p>
-      ${bottoniChiave()}
-      <button class="btn wide primary" style="margin-top:10px" data-act="chiave-salvata">Fatto, l'ho salvato</button>` });
-  if(puoInstallare())
-    l.push({ k:"installa", nome:"Installa l'app", fatto:leggiLocale(CHIAVE_INSTALLA_NO) === "1",
-      sotto:"Un'icona sul telefono, come le altre app", corpo:corpoInstalla });
-  l.push({ k:"obiettivo", nome:"Scrivi il tuo obiettivo", fatto:!!st.obiettivo, sotto:"Quanto vorresti guadagnare al mese, e per quando",
-    corpo:() => `<button class="btn primary wide" data-act="obiettivo-modifica">Scrivi il tuo obiettivo</button>` });
-  if(figli(io).length) l.push({ k:"import", nome:"Importa il tuo primo report", sotto:"Il report mappe dal sito Amway",
-    fatto:[...(st.mioReport || new Map()).values()].some(r => r.importato_da === io),
-    corpo:() => btnAmway("Importa da Amway", "primary") });
-  return l;
-}
 /* ---- 039. Le notifiche: un riepilogo alle 8:30 (e, con la 040, l'avviso del prossimo passo), mai nomi.
    La domanda compare una volta sola per telefono; si accendono e spengono dal Profilo. Il telefono salva la sua
    iscrizione; l'app salva per i prossimi giorni solo dei numeri (notifiche_previste); invia il server. ---- */
@@ -1868,31 +1846,6 @@ function aggiornaPreviste(){
   }, 1500);
 }
 /* il link personale non ancora salvato: i Primi passi restano in cima (consegna 2) */
-function linkDaSalvare(){ return primiPassi().some(x => x.k === "link" && !x.fatto); }
-function vPrimiPassi(){
-  const l = primiPassi(), fatti = l.filter(x => x.fatto).length, linkDaSalvare = l.some(x => x.k === "link" && !x.fatto);
-  const attesa = !st.profilo.is_admin && !st.profilo.confermato_il;
-  if(fatti === l.length && !attesa) return "";
-  if(leggiLocale(chiavePrimiPassiNo()) === "1" && !linkDaSalvare) return attesa ? vAttesaIo() : "";
-  const pct = Math.round(fatti / l.length * 100);
-  return `<div class="card primi-passi">
-    <div class="spread"><span class="eyebrow">Primi passi</span><span class="row" style="gap:8px"><span class="pill">${fatti} su ${l.length}</span>
-      ${linkDaSalvare ? "" : `<button class="x" data-act="primi-passi-no" aria-label="Nascondi i primi passi">×</button>`}</span></div>
-    <div class="bar${pct === 100 ? " fatto" : ""}" role="progressbar" aria-label="Primi passi" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
-    <ul class="voci-passi">${l.map(x => { const aperta = (st.passoAperto || (linkDaSalvare ? "link" : null)) === x.k && !x.fatto;
-      return `<li class="${x.fatto ? "fatta" : ""}"><button class="riga-apri prima" data-act="passo-apri" data-k="${x.k}" aria-expanded="${aperta}"${x.fatto ? " disabled" : ""}>
-        <span class="spunta-oggi${x.fatto ? " si" : ""}" aria-hidden="true">${x.fatto ? "✓" : ""}</span>
-        <span class="grow"><b>${esc(x.nome)}</b>${x.fatto ? "" : `<br><span class="small">${esc(x.sotto)}</span>`}</span>
-        ${x.fatto ? "" : `<span class="fr" aria-hidden="true">${aperta ? "▴" : "▾"}</span>`}</button>
-        ${aperta ? `<div class="passo-aperto">${x.corpo()}</div>` : ""}</li>`; }).join("")}</ul>
-    ${attesa ? `<div class="stato-attesa"><span class="grow">${st.profilo.area_platino ? "In attesa della mappa: importa la tua mappa dal Gruppo."
-      : "In attesa della mappa: i tuoi numeri restano solo tuoi."}</span>${aiutoBtn("attesa-io")}</div>
-      ${aiutoTesto("attesa-io", st.profilo.area_platino ? `Sei nel gruppo di un Platino che non usa l'app: nessuna mappa della tua upline ti mostrerà.
-        Importa tu la tua mappa (Gruppo → Importa da Amway): ti mette al tuo posto nella struttura, con il tuo gruppo.`
-        : `Non sei ancora nel report mappe importato dalla tua upline. Puoi già usare tutta l'app, ma i tuoi numeri li
-        vedi solo tu. Quando la tua upline importa una mappa in cui ci sei, entri nella struttura al tuo posto.`)}` : ""}
-  </div>`;
-}
 /* ---- Le spiegazioni a richiesta (ottimizzazione 2): un «?» accanto al titolo apre e chiude il testo ---- */
 function aiutoBtn(k){ const on = st.aiuti.has(k);
   return `<button class="aiuto-btn${on ? " on" : ""}" data-act="aiuto" data-k="${k}" aria-expanded="${on}" aria-label="${on ? "Chiudi la spiegazione" : "Spiegazione"}">?</button>`; }
@@ -1954,7 +1907,7 @@ function vObiettivoPrimo(){
     ${marchio()}
     ${dopoPasso1 ? `<div class="spread passo-ingresso" style="margin-top:12px"><span class="eyebrow">Passo 2 di 2</span>
       <span class="passi-mini" aria-hidden="true"><i class="on"></i><i class="on"></i></span></div>` : ""}
-    <h1 style="margin-top:6px">Da dove parti?</h1>
+    <h1 style="margin-top:6px">Dove vuoi arrivare?</h1>
     <p class="muted">Tutto parte da qui: cosa vuoi ottenere, per quando e perché. Lo rivedrai ogni giorno e puoi cambiarlo quando vuoi.</p>
     <form data-form="obiettivo" class="card" novalidate>
       ${campiObiettivo(st.obiettivo, true)}
@@ -1962,7 +1915,7 @@ function vObiettivoPrimo(){
         <b>Salva il tuo link personale</b>
         <p class="small" style="margin:2px 0 8px">È la tua chiave per rientrare. Mandalo <b>a te stesso</b>.</p>
         ${bottoniChiave()}</div>` : ""}
-      <button class="btn primary wide" style="margin-top:16px">Inizia il mio percorso</button>
+      <button class="btn primary wide" style="margin-top:16px">${inAttivita(st.profilo) ? "Entra in Growup" : "Inizia il mio percorso"}</button>
       <p class="nota" style="text-align:center">Le altre pagine si aprono dopo questo passo.</p>
     </form>
   </div>`;
@@ -2337,21 +2290,92 @@ function avviato(){ const p = st.profilo, d = p && p.data_iscrizione;
   return !!p && !percorsoAttivo() && !p.partenza_completata_il && (!d || giorniTra(String(d).slice(0, 10), oggi()) > GIORNI_NUOVO); }
 /* il giorno di un incontro: nel futuro è «fissato per …», da oggi in poi è fatto («fatto 10 novembre») */
 function giornoFatto(d){ return !!d && String(d).slice(0, 10) <= oggi(); }
+/* «Per iniziare» (scheda Oggi semplice, punto 1, 5 dicembre 2026): UN solo elenco per tutti fuori dal percorso di partenza,
+   al posto di «Primi passi» e del vecchio «Per iniziare» (che si ripetevano: il perché e l'obiettivo si scrivono già al passo 2
+   dell'ingresso). Tre cose: salva il tuo link personale, importa la tua mappa (se nella mappa hai qualcuno sotto), scegli come
+   lavorare (la strategia: si sceglie quando arriva la mappa). Sparisce quando è fatto. «Installa l'app» è diventata la prima
+   delle domande di una volta sola (domandaDelGiorno). */
 function perIniziare(){
-  const io = st.profilo.id, l = [{ k:"perche", nome:"Il mio perché", fatto:!senzaPerche() }];
+  const io = st.profilo.id, l = [];
+  if(st.chiave) l.push({ k:"link", nome:"Salva il tuo link personale", fatto:leggiLocale(CHIAVE_SALVATA) === "1",
+    sotto:"La tua chiave per rientrare da qualsiasi telefono o computer", apri:true });
   if(figli(io).length) l.push({ k:"mappa", nome:"Importa la tua mappa", fatto:[...(st.mioReport || new Map()).values()].some(r => r.importato_da === io),
-    azione:btnAmway("Importa ›", "small") });
+    sotto:"Il report mappe dal sito Amway", azione:btnAmway("Importa ›", "small") });
+  let x = null;
+  try{ x = strategiaAttuale(); }catch(e){}
+  const pronta = !!(x && x.s && x.s.pronta);
+  l.push({ k:"strategia", nome:"Scegli come lavorare", fatto:pronta && !x.daScegliere,
+    sotto:pronta ? "La tua strategia, dalla tua mappa" : "Si sceglie quando arriva la mappa",
+    azione:pronta ? `<button class="btn small" data-act="strategia-apri">Scegli ›</button>` : "" });
   return l;
 }
+function linkDaSalvare(){ return !!st.chiave && leggiLocale(CHIAVE_SALVATA) !== "1"; }
 function vPerIniziare(){
-  if(!avviato()) return "";
+  if(percorsoAttivo()) return "";
   const l = perIniziare(), fatti = l.filter(x => x.fatto).length;
   if(fatti === l.length) return "";
+  const aperto = k => k === "link" && st.passoAperto !== "nessuno";
   return `<div class="card per-iniziare">
     <div class="spread"><span class="eyebrow">Per iniziare · ${fatti} di ${l.length}</span><span class="small">sparisce quando è fatto</span></div>
     <ul class="per-iniziare-l">${l.map(x => `<li class="${x.fatto ? "fatto" : ""}" data-k="${x.k}"><span class="segno" aria-hidden="true">${x.fatto ? "✓" : ""}</span>
-      <span class="grow"><b>${esc(x.nome)}</b>${x.sotto ? `<br><span class="small">${esc(x.sotto)}</span>` : ""}</span>${x.fatto ? "" : x.azione || ""}</li>`).join("")}</ul>
+      <span class="grow"><b>${esc(x.nome)}</b>${x.sotto && !x.fatto ? `<br><span class="small">${esc(x.sotto)}</span>` : ""}</span>${x.fatto ? "" : x.azione || ""}</li>
+      ${x.apri && !x.fatto && aperto(x.k) ? `<li class="passo-aperto per-iniziare-corpo"><p class="small" style="margin:0">Mandalo <b>a te stesso</b>:
+        su WhatsApp scegli la chat con te stesso, su Telegram i «Messaggi salvati». Non inoltrarlo a nessuno.</p>
+        ${bottoniChiave()}
+        <button class="btn wide primary" style="margin-top:10px" data-act="chiave-salvata">Fatto, l'ho salvato</button></li>` : ""}`).join("")}</ul>
   </div>`;
+}
+/* chi non è ancora in un report mappe importato (prima stava dentro «Primi passi») */
+function vAttesaMappa(){
+  const p = st.profilo;
+  if(!p || p.is_admin || p.confermato_il || percorsoAttivo()) return "";
+  return `<div class="card tight avviso-attesa">
+    <div class="stato-attesa"><span class="grow">${p.area_platino ? "In attesa della mappa: importa la tua mappa dal Gruppo."
+      : "In attesa della mappa: i tuoi numeri restano solo tuoi."}</span>${aiutoBtn("attesa-io")}</div>
+    ${aiutoTesto("attesa-io", p.area_platino ? `Sei nel gruppo di un Platino che non usa l'app: nessuna mappa della tua upline ti mostrerà.
+      Importa tu la tua mappa (Gruppo → Importa da Amway): ti mette al tuo posto nella struttura, con il tuo gruppo.`
+      : `Non sei ancora nel report mappe importato dalla tua upline. Puoi già usare tutta l'app, ma i tuoi numeri li
+      vedi solo tu. Quando la tua upline importa una mappa in cui ci sei, entri nella struttura al tuo posto.`)}
+  </div>`;
+}
+/* ---- Le domande di una volta sola (scheda Oggi semplice, punto 1): mai impilate, UNA al giorno, in quest'ordine: installa
+   l'app, le notifiche, la condivisione del Seguimi, gli obiettivi della settimana («Sì, confermo»). Dopo una risposta la
+   prossima arriva il giorno dopo (il giorno della risposta si ricorda su questo telefono). Fuori dal percorso di partenza;
+   durante il percorso la scheda Oggi resta com'era. ---- */
+const chiaveDomandaGiorno = () => "growup-team.domanda-giorno." + st.profilo.id;
+function rispostaDomanda(){ salvaLocale(chiaveDomandaGiorno(), oggi()); }
+function domandaDelGiorno(){
+  if(!st.profilo || percorsoAttivo() || leggiLocale(chiaveDomandaGiorno()) === oggi()) return "";
+  const l = [vDomandaInstalla, vDomandaNotifiche, vDomandaCondividi, vDomandaObiettivi];
+  for(const f of l){ const h = f(); if(h) return h; }
+  return "";
+}
+function vDomandaInstalla(){
+  if(!puoInstallare() || leggiLocale(CHIAVE_INSTALLA_NO) === "1") return "";
+  return `<div class="card domanda-installa">
+    <span class="eyebrow">L'app sul telefono</span>
+    <h3 style="margin-top:4px">Vuoi Growup sulla Home, come le altre app?</h3>
+    ${corpoInstalla()}
+  </div>`;
+}
+function vDomandaObiettivi(){
+  const g = st.goal || {}, gm = st.goalMese || {};
+  if(g.salvato && gm.salvato) return "";
+  return `<div class="card domanda-obiettivi">
+    <span class="eyebrow">I tuoi obiettivi</span>
+    <h3 style="margin-top:4px">Ti proponiamo questi obiettivi per iniziare. Vanno bene?</h3>
+    <p class="small" style="margin:6px 0 0">${num(Number(g.obiettivo_contatti) || 0)} nuovi contatti e ${num(Number(g.obiettivo_piani) || 0)} piani a settimana,
+      ${num(Number(gm.obiettivo_vp) || 0)} VP personali al mese.</p>
+    <div class="row" style="gap:8px;margin-top:10px"><button class="btn primary grow" data-act="conferma-obiettivi">Sì, confermo</button>
+      <button class="btn grow" data-act="obiettivi">Modifica</button></div>
+  </div>`;
+}
+/* il posto in fondo alla scheda Oggi: UNA cosa sola alla volta. Finché il link non è salvato «Per iniziare»; poi la domanda
+   del giorno, se oggi ce n'è una; altrimenti «Per iniziare» (se non è finito). Se non c'è niente, niente. */
+function vInFondo(){
+  if(percorsoAttivo()) return "";
+  if(linkDaSalvare()) return vPerIniziare();
+  return domandaDelGiorno() || vPerIniziare();
 }
 /* ---- Il percorso di partenza (consegna 7): chi entra nell'app da nuovo (iscritto da 30 giorni o meno) lo segue finché
    non lo finisce, anche oltre i 30 giorni. Le fasi si spuntano dai dati; solo il perché è un blocco vero (consegna 6),
@@ -2578,8 +2602,6 @@ function vCruscotto(){
       ${nn && nn.fonti.length ? `<p class="small fonti-riga">Nomi nuovi questa settimana: ${nn.fonti.map(([t, n]) => `${num(n)} ${t}`).join(" · ")}</p>` : ""}`; })()}
     <p class="small settimana-riga">Settimana ${dataIt(settimana())} – ${dataIt(piuGiorni(settimana(), 6))} ·
       <button class="btn link small" data-act="obiettivi">Modifica gli obiettivi</button></p>
-    ${g.salvato && st.goalMese.salvato ? "" : `<p class="small proposta-obiettivi">Ti proponiamo questi obiettivi per iniziare. Vanno bene?
-      <button class="btn link small" data-act="conferma-obiettivi">Sì, confermo</button></p>`}
   </div>`;
 }
 
@@ -3324,7 +3346,8 @@ function percentualeDichiarata(p){
   if(p.percentuale_iniziale != null && p.percentuale_iniziale !== "") return Number(p.percentuale_iniziale) || 0;
   const t = st.stages.find(s => s.chiave === p.qualifica_iniziale);
   if(!t) return 0;   // «Inizio»
-  return Number(t.percentuale) || (t.ordine >= ordineDi("argento") && ordineDi("argento") ? 21 : 0);
+  /* senza la percentuale nella tappa, quella scritta nel nome («Bronze Builder 15%») */
+  return Number(t.percentuale) || (t.ordine >= ordineDi("argento") && ordineDi("argento") ? 21 : Number((/(\d+)\s*%/.exec(t.nome || "") || [])[1]) || 0);
 }
 function daSeguireOggi(giorno){
   giorno = giorno || oggi();
@@ -4497,6 +4520,7 @@ function vSheet(){
   const s = st.sheet;
   const sp = vSheetAgenda(s) || vSheetIncontro(s) || vSheetAvvisoPredefinito(s) || vSheetPersone(s) || vSheetTarget(s) || vSheetClienti(s) || vSheetOrdiniAmway(s) || vSheetListino(s) || vSheetMiei(s) || vSheetGuida(s) || vSheetStrategia(s);
   if(sp) return sp;
+  if(s === "installa") return `<h2>Installa l'app</h2>${corpoInstalla()}`;
   if(s === "codici-tolti") return `<h2>Codici Amway tolti</h2>
     <p class="small">Le persone tolte dalla struttura prima della conferma: con questi codici non si entra finché non li sblocchi.</p>
     ${(st.codiciTolti || []).length ? `<ul class="oggi">${st.codiciTolti.map(c => `<li><span class="grow"><b>${esc(c.nome || "")}</b><br>
@@ -4787,7 +4811,6 @@ const AZIONI = {
   "scheda-tab"(el){ st.schedaTab = el.dataset.tab; render(); },
   "vista-profilo"(){ if(st.vista === "profilo") return; st.sotto = livelloDi(st); st.vista = "profilo"; st.target = null; render(); window.scrollTo(0, 0); },
   "profilo-indietro"(){ if(!tornaIndietro()){ st.vista = "io"; render(); window.scrollTo(0, 0); } },
-  "primi-passi-si"(){ salvaLocale(chiavePrimiPassiNo(), null); st.vista = "io"; st.sezIo = "giorno"; render(); window.scrollTo(0, 0); },
   "obiettivo-modifica"(){ st.errore = ""; st.sheet = "obiettivo"; render(); },
   async "copia-dati"(){
     try{
@@ -4944,20 +4967,20 @@ const AZIONI = {
   async installa(){
     if(!promptInstalla) return;
     const e = promptInstalla; promptInstalla = null;
-    try{ e.prompt(); const r = await e.userChoice; if(r && r.outcome === "accepted") salvaLocale(CHIAVE_INSTALLA_NO, "1"); }catch(x){}
+    try{ e.prompt(); const r = await e.userChoice; if(r && r.outcome === "accepted"){ salvaLocale(CHIAVE_INSTALLA_NO, "1"); rispostaDomanda(); } }catch(x){}
+    if(st.sheet === "installa" && leggiLocale(CHIAVE_INSTALLA_NO) === "1") st.sheet = null;
     render();
   },
-  "installa-no"(){ salvaLocale(CHIAVE_INSTALLA_NO, "1"); render(); },
-  "installa-si"(){ salvaLocale(CHIAVE_INSTALLA_NO, null); salvaLocale(chiavePrimiPassiNo(), null); st.passoAperto = "installa";
-    st.vista = "io"; st.sezIo = "giorno"; render(); window.scrollTo(0, 0); },
-  "notifiche-si"(){ attivaNotifiche(); },
-  "notifiche-no"(){ salvaLocale(chiaveNotificheChiesto(), "1"); render(); },
+  "installa-no"(){ salvaLocale(CHIAVE_INSTALLA_NO, "1"); rispostaDomanda(); if(st.sheet === "installa") st.sheet = null; render(); },
+  /* dal Profilo: la guida per installare in un foglio (prima riapriva il passo dei «Primi passi») */
+  "installa-si"(){ st.sheet = "installa"; render(); },
+  "notifiche-si"(){ rispostaDomanda(); attivaNotifiche(); },
+  "notifiche-no"(){ salvaLocale(chiaveNotificheChiesto(), "1"); rispostaDomanda(); render(); },
   "notifiche-spegni"(){ spegniNotifiche(); },
   async "notifiche-prova"(){ try{ const r = await api.notificaProva();
       toast(r && r.troppe ? "Hai appena mandato una prova: riprova tra un minuto (al massimo 10 al giorno)"
         : r && r.inviate ? "Notifica di prova inviata" : "Nessun telefono attivo: riattiva le notifiche"); }
     catch(e){ toast("Non riesco a mandare la prova: riprova tra poco"); } },
-  "primi-passi-no"(){ salvaLocale(chiavePrimiPassiNo(), "1"); render(); toast("Primi passi nascosti"); },
   "passo-apri"(el){ st.passoAperto = el.getAttribute("aria-expanded") === "true" ? "nessuno" : el.dataset.k; render(); },
   aiuto(el){ const k = el.dataset.k; if(st.aiuti.has(k)) st.aiuti.delete(k); else st.aiuti.add(k); render(); },
   "copia-chiave"(){ copiaTesto(linkPersonale(), "Link copiato: ora aggiungi Growup alla schermata Home"); },
@@ -4976,7 +4999,7 @@ const AZIONI = {
     try{
       if(!st.goal.salvato) await salvaObiettivi(st.goal.obiettivo_contatti, st.goal.obiettivo_piani);
       if(!st.goalMese.salvato) await salvaObiettivoMese(st.goalMese.obiettivo_vp);
-      render(); toast("Obiettivi confermati");
+      rispostaDomanda(); render(); toast("Obiettivi confermati");
     }catch(e){ toast(messaggio(e)); }
   },
   async elimina(el){
@@ -5077,11 +5100,11 @@ const MODULI = {
       await api.salvaObiettivo(o);
       st.obiettivo = { cifra_mese:cifra, entro:o.entro, perche:o.perche };
       const primo = st.fase === "obiettivo_primo";
-      const seguimi = primo && await seguimiAlPrimoIngresso();
+      if(primo) await seguimiAlPrimoIngresso();
       if(primo){ st.fase = "home"; setTimeout(riconosciPlatino, 0); }
       st.sheet = null; st.vista = primo ? "io" : "obiettivo"; if(primo) st.sezIo = "giorno"; render(); window.scrollTo(0, 0);
-      if(seguimi) toast("Ogni mattina trovi le azioni del giorno in «Il mio giorno». Lo togli dal Profilo.", null, 6000);
-      else toast("Obiettivo salvato");
+      /* al primo ingresso niente avviso a comparsa (scheda Oggi semplice, punto 1): le domande arrivano una al giorno */
+      if(!primo) toast("Obiettivo salvato");
     }catch(e){ mostraErroreForm(f, messaggio(e)); }
   },
   async "privacy-primo"(f){
@@ -8336,7 +8359,14 @@ async function caricaGuida(){
     st.seguimi = (sg || [])[0] || { attivo:false, condividi:false }; st.seguimiGiorni = gg || [];
   }catch(e){}
 }
-function obiettivoAbitudine(k){ const v = st.guida.obiettivi.get(k); return v != null ? v : ABITUDINI[k].base; }
+function obiettivoAbitudine(k){ const v = st.guida.obiettivi.get(k); return v != null ? v : abitudineSpenta(k) ? 0 : ABITUDINI[k].base; }
+/* scheda Oggi semplice, punto 1: chi all'ingresso ha dichiarato dal 15% in su (compreso) parte con formazione e chiamata con
+   lo sponsor spente (obiettivo 0) finché non le riaccende dal Profilo. Nessun dato nel database: è il valore di partenza;
+   l'interruttore del Profilo salva gli obiettivi come sempre (guida_obiettivi). */
+const ABITUDINI_SEGUIMI = ["formazione", "sponsor"];
+function abitudineSpenta(k){ return ABITUDINI_SEGUIMI.includes(k) && (percentualeDichiarata(st.profilo) || 0) >= 15; }
+function abitudiniAccese(){ return ABITUDINI_SEGUIMI.some(k => obiettivoAbitudine(k) > 0); }
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { obiettivoAbitudine });
 function fattoIl(k, g){ return st.guida.fatti.some(x => x.chiave === k && x.giorno === g); }
 function settimanaGiorni(spost){ const l = piuGiorni(settimana(), 7 * (spost || 0)); return [0, 1, 2, 3, 4, 5, 6].map(i => piuGiorni(l, i)); }
 const SETTIMANE_INDIETRO = 8;   // formazione e sponsor si possono spuntare anche nelle settimane prima (mai nel futuro)
@@ -8633,6 +8663,7 @@ function vSeguimiProfilo(){
     <span class="eyebrow">Fatti seguire giorno per giorno</span>
     <p class="small" style="margin:4px 0 0">Ogni mattina, in cima a «Il mio giorno», le azioni del giorno prese dai tuoi dati. Lo togli quando vuoi.</p>
     ${sw("seguimi-attivo", !!s.attivo, "Seguimi giorno per giorno", "")}
+    ${sw("abitudini-seguimi", abitudiniAccese(), "Formazione e chiamata con lo sponsor", "Le abitudini della settimana: formazione 15 minuti e una chiamata con il tuo sponsor")}
   </div>
   <div class="card guida-condividi">
     <span class="eyebrow">Condividere con la tua upline</span>
@@ -8679,6 +8710,15 @@ Object.assign(AZIONI, {
     try{ await api.salvaSeguimi(r); st.seguimi = r; if(r.attivo) await preparaOggi(); render();
       toast(r.attivo ? "Seguimi attivo: trovi le azioni di oggi in «Il mio giorno»" : "Seguimi tolto"); }catch(e){ toast(messaggio(e)); }
   },
+  /* scheda Oggi semplice, punto 1: formazione e chiamata con lo sponsor insieme. Accese: gli obiettivi consigliati (5 giorni,
+     1 chiamata); spente: 0. Si salvano come gli obiettivi delle abitudini (guida_obiettivi). */
+  async "abitudini-seguimi"(){
+    const accendi = !abitudiniAccese();
+    try{
+      for(const k of ABITUDINI_SEGUIMI){ const n = accendi ? ABITUDINI[k].base : 0; await api.salvaGuidaObiettivo(k, n); st.guida.obiettivi.set(k, n); }
+      render(); toast(accendi ? "Formazione e chiamata con lo sponsor accese" : "Formazione e chiamata con lo sponsor spente");
+    }catch(e){ toast(messaggio(e)); }
+  },
   async "seguimi-condividi"(){
     const r = { attivo:!!st.seguimi.attivo, condividi:!st.seguimi.condividi };
     try{ await api.salvaSeguimi(r); st.seguimi = r; salvaLocale(chiaveDomandaCondividi(), "1"); render();
@@ -8687,10 +8727,10 @@ Object.assign(AZIONI, {
   /* la domanda in cima a Io: la risposta si ricorda su questo telefono solo quando è salvata */
   async "condividi-si"(){
     const r = { attivo:!!st.seguimi.attivo, condividi:true };
-    try{ await api.salvaSeguimi(r); st.seguimi = r; salvaLocale(chiaveDomandaCondividi(), "1"); render();
+    try{ await api.salvaSeguimi(r); st.seguimi = r; salvaLocale(chiaveDomandaCondividi(), "1"); rispostaDomanda(); render();
       toast("Il tuo sponsor e la tua upline vedono i numeri del tuo Seguimi, mai i nomi. Lo cambi dal Profilo.", null, 6000); }catch(e){ toast(messaggio(e)); }
   },
-  "condividi-no"(){ salvaLocale(chiaveDomandaCondividi(), "1"); render(); toast("Va bene: i tuoi numeri li vedi solo tu. Lo cambi dal Profilo."); }
+  "condividi-no"(){ salvaLocale(chiaveDomandaCondividi(), "1"); rispostaDomanda(); render(); toast("Va bene: i tuoi numeri li vedi solo tu. Lo cambi dal Profilo."); }
 });
 
 /* ---- 11k. Analisi della persona (037): di sé (dalla Verifica) e di chi è nel gruppo (dalla scheda partner). Pagina a parte,
