@@ -1066,6 +1066,9 @@ html,body{overflow-x:clip}
 .linee-strategia .linea-apri .fr{color:var(--ink3);font-size:13px}
 .linee-strategia .linea-apri .linea-vp .num{font:inherit;font-weight:700;font-variant-numeric:tabular-nums}
 .linee-strategia .linea-dove{color:var(--ink3)}
+/* vista leader (dal 21%): sotto la riga della linea la sua percentuale e i mesi al 21% nel Performance Year */
+.linee-strategia li:has(.linea-pct),.linee-strategia .linea-apri:has(.linea-pct){flex-wrap:wrap;row-gap:0}
+.linee-strategia .linea-pct{order:3;flex-basis:100%;font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .linee-strategia .linee-senza{font-size:13px;min-height:36px}
 .linee-mappa{color:var(--ink3)}
 .aiuta-qualificare .aq{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0 0;font-size:14px}

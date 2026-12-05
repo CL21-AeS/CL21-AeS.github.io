@@ -33,7 +33,9 @@
   nella **scheda Obiettivo**, dopo la tappa che vale la cifra e prima di «Il modello da duplicare» (ogni collegamento alla
   strategia porta lì; «Oggi per la tua strategia», i binari, non c'è più e i suoi motivi vanno nella lista di Oggi): le caselle di
   lavoro proposte dalla mappa (nuove linee frontali, persone da aiutare a fare il Path to Bronze, nuovi in profondità).
-  Nella card niente premi, niente cifre in euro, niente proiezioni. Come tornare alla Io di prima:
+  Nella card niente premi, niente cifre in euro, niente proiezioni. **Vista da leader** (5 dicembre 2026): chi ha dichiarato
+  il 21% o più (`vistaLeader`, conta la qualifica dichiarata) vede le linee sui 10.000 VP di gruppo della linea, con la
+  percentuale della persona frontale e i suoi mesi al 21% nel Performance Year, al posto di «/ 100 VP». Come tornare alla Io di prima:
   `TORNARE-INDIETRO-STRATEGIA.md`.
   Eccezione voluta da Stefano (20 novembre 2026), accanto a «Come arrivarci»: **«Come aiutarlo a qualificare»** nella scheda
   partner (si apre toccando una persona nell'elenco delle linee della card «La tua strategia», o dal Gruppo): la strategia
