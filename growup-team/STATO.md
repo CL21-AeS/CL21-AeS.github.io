@@ -3,6 +3,13 @@
 Ultimo aggiornamento: 5 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+## Test 063 del database: passa in qualsiasi giorno del mese (5 dicembre 2026, solo `tests_rls.sql`, app e database non toccati)
+
+Il blocco «063: «mancano X VP» negli ultimi giorni del mese» falliva il penultimo giorno del mese (`fine63` = oggi, riga di prova
+già presente in `notifiche_previste`). Ora la riga si aggiorna se c'è già (`on conflict … do update`) e alla fine si rimette com'era;
+il controllo è lo stesso. Provato con l'orologio di Postgres spostato (libfaketime) al 30 dicembre (penultimo), 31 dicembre (ultimo),
+1° gennaio, 15 dicembre e 27 febbraio (penultimo di un mese corto), e con la data vera: sempre «TUTTI I CONTROLLI SUPERATI».
+
 ## La pagina Io diventa «Oggi» (5 dicembre 2026, scelta di Stefano, app v161, database non toccato)
 
 La scheda in alto ora è Obiettivo · **Oggi** · Persone · Gruppo, e tutti i testi visibili seguono: «Togli dalla scheda Oggi», «Rimetti
