@@ -1435,14 +1435,16 @@ check(await page.locator(".cruscotto .anello[role=img]").getAttribute("aria-labe
 check(await page.locator(".cruscotto .tessera .bar[role=progressbar]").count() === 2, "cruscotto: contatti e piani della settimana");
 check((await page.locator(".tappa-riga").innerText()).includes("su 1 requisito") && !(await page.locator(".tappa-riga").innerText()).includes("1 requisiti"), "tappa: «requisito» al singolare");
 await alGiorno(page);
-const primaCosa = async () => (await page.locator(".oggi-lista .prossima-titolo").innerText()).trim();
-const p1 = await primaCosa();
-check(p1.startsWith("Vera Verifica") && await page.locator(".oggi-lista .prossima-titolo .tag-cliente").isVisible(), "la prossima cosa: il primo di oggi con l'etichetta Cliente");
+/* (5 dicembre 2026, punto 5) la lista unica: una riga per persona, il motivo sotto il nome */
+const primaCosa = async () => (await page.locator(".lista-oggi .oggi-riga:has(.tag-cliente) .oggi-nome b").first().innerText()).trim();
+await tutteOggi(page); const p1 = await primaCosa();
+check(p1 === "Vera Verifica", "lista di oggi: tra i clienti la prima è Vera, con l'etichetta Cliente (" + p1 + ")");
 check(await cardCli.getByText("Sta finendo: Prodotto Ugo").isVisible(), "Io: Ugo da sentire, il prodotto sta finendo");
 check(await cardCli.getByText("Come si è trovato con Prodotto Vera").isVisible(), "Io: Vera, come si è trovata (prodotto nuovo da 10 giorni)");
 check(await cardCli.getByText(/Compleanno il/).isVisible(), "Io: il compleanno di Bea tra 3 giorni");
-/* consegna 4: «Più tardi» apre l'agenda, con «per cosa» già scelto dal motivo */
-await page.click(".oggi-lista .prossima-azioni button[data-act=agenda]");
+/* consegna 4: l'agenda (dalla scheda del cliente) ha «per cosa» già scelto dal motivo */
+await page.click(".lista-oggi .oggi-riga[data-id=cu2] .oggi-apri");
+await page.locator("#app button[data-act=agenda]").first().click();
 await page.locator(".sheet h2", { hasText:"In agenda · Vera" }).waitFor();
 check(await page.locator(".sheet input[name=per][value=come_trovato]").isChecked(), "Più tardi (cliente): l'agenda propone «Come si è trovato»");
 check(await page.locator(".sheet input[name=per]").count() === 6 && await page.locator(".sheet input[name=per][value=consegna]").count() === 1, "agenda del cliente: i «per cosa» dei clienti");
@@ -1451,11 +1453,12 @@ const domaniG = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 await page.check(`.sheet input[name=quando][value="${domaniG}"]`, { force:true }); await page.check(".sheet input[name=come][value=persona]", { force:true });
 await page.click(".sheet button.primary");
 await page.getByText("In agenda: domani, di persona").waitFor();
+await page.click("button[data-act=vista-io]"); await page.locator(".lista-oggi").waitFor();
 check(!(await page.locator(".oggi-lista", { hasText:"Vera Verifica" }).count()), "in agenda per domani: oggi Vera non c'è più");
 await sync(page);
 check((() => { const v = DB.persone.find(x => x.id === "cu2"); return v.prossima_data === domaniG && v.prossima_per === "come_trovato" && v.prossima_come === "persona"; })(),
   "nel database: giorno, per cosa e come");
-await page.click(".oggi-lista button[data-act=prossima-fatto]");
+await page.click(".lista-oggi .oggi-riga .spunta-oggi[data-k=cliente]");
 await page.getByText("Cosa usa").waitFor();
 check(await page.locator("button[role=tab][aria-selected=true]", { hasText:"Persone" }).isVisible(), "Apri (cliente): si apre la sua scheda");
 await page.click("button[data-act=vista-io]");
@@ -1586,7 +1589,7 @@ check(lia && lia.esito === "cliente" && lia.codice_cliente === "7000000001" && g
 check(!DB.persone.some(x => x.nome === "Nuovo Verdi") && !DB.ordini.some(o => o.numero_amway === "170000004"), "chi non è spuntato non entra");
 check(DB.ordini.filter(o => o.numero_amway).length === 3 && DB.ordini.find(o => o.numero_amway === "170000003").importo === 96.38, "ordini dal sito con data e importo");
 // il ritmo: Lia ordina ogni 40 giorni, il prossimo è atteso oggi
-await page.click("button[data-act=vista-io]");
+await page.click("button[data-act=vista-io]"); await tutteOggi(page);
 check(await page.locator(".oggi-lista").getByText("di solito ordina ogni 40 giorni").isVisible(), "Io: Lia da sentire, ordina ogni 40 giorni");
 // reimport dello stesso file (l'export parte sempre da settembre): niente doppi
 await page.click("button[data-act=vista-persone]"); await page.click("button[data-sez=clienti]");
@@ -2557,7 +2560,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
     .map((nome, i) => ({ id:"s42" + i, proprietario:"R", nome, fase:"lista", esito:null, creato_il:"2026-01-0" + (i + 1) + "T10:00:00Z" })));
   ({ ctx, page } = await apri({}, "#chiave=" + "a".repeat(32)));
   await page.getByText("Ciao Stefano e Alessia").waitFor(); await apriTappa(page);
-  check(await page.locator(".oggi-per-te").count() === 0, "Seguimi spento: niente «Oggi per te»");
+  check(await page.locator(".lista-oggi .oggi-riga .pill", { hasText:"Contatto" }).count() === 0, "Seguimi spento: niente contatti del Seguimi nella lista di oggi");
   await page.click("button[data-act=vista-profilo]");
   check(await page.locator(".guida-seguimi button[data-act=seguimi-attivo]").isVisible(), "consegna 3: Seguimi giorno per giorno sta nel Profilo");
   await page.click("button[data-act=seguimi-attivo]");
@@ -2566,16 +2569,15 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.click("button[data-act=seguimi-condividi]");
   await page.getByText("Il tuo sponsor e la tua upline vedono i tuoi dati (mai i nomi)").waitFor();
   await page.click("button[data-act=vista-io]");
-  const oggiPerTe = page.locator(".oggi-per-te");
-  await oggiPerTe.waitFor();
-  const contatti = await oggiPerTe.locator("li", { hasText:"Contatto" }).count();
-  check(contatti >= 1 && contatti <= 3, "Oggi per te: da 1 a 3 contatti dalla Lista (" + contatti + ")");
-  check((await oggiPerTe.locator("li", { hasText:"Contatto" }).first().innerText()).includes("Marta Esempio"), "i contatti sono i primi «In lista»");
-  const prima = await oggiPerTe.locator("p.small b").innerText();
-  await oggiPerTe.locator("button[data-act=guida-spunta][data-k=formazione]").click();
-  await oggiPerTe.locator("button[data-act=guida-spunta][data-k=formazione][aria-pressed=true]").waitFor();
-  const dopo = await oggiPerTe.locator("p.small b").innerText();
-  check(prima !== dopo && /^Oggi: 1 su \d+ fatte$/.test(dopo), "spuntare la formazione conta tra le azioni fatte (" + dopo + ")");
+  const listaOggi = page.locator(".lista-oggi");
+  await listaOggi.waitFor(); await tutteOggi(page);
+  const righeC = listaOggi.locator(".oggi-riga", { has:page.locator(".pill", { hasText:"Contatto" }) });
+  const contatti = await righeC.count();
+  check(contatti >= 1 && contatti <= 3, "lista di oggi con il Seguimi: da 1 a 3 contatti dalla Lista (" + contatti + ")");
+  check((await righeC.first().innerText()).includes("Marta Esempio"), "i contatti sono i primi «In lista»");
+  await listaOggi.locator(".oggi-abitudini button[data-act=guida-spunta][data-k=formazione]").click();
+  await page.waitForFunction(() => !document.querySelector(".oggi-abitudini button[data-k=formazione]"));
+  check(await listaOggi.locator(".oggi-abitudini button[data-k=formazione]").count() === 0, "spuntata la formazione, la riga delle abitudini la toglie per oggi");
   await page.screenshot({ path: S + "/e2e/42-oggi-per-te.png" });
   await new Promise(r => setTimeout(r, 500));
   await sync(page);
@@ -2711,20 +2713,23 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
       { visto_da:"R", partner_id:"R", mese:mesePrima45, vpp:50, vpg:500, percentuale:3, linee:[], dati_al:mesePrima45 + "-15T10:00:00.000Z" }]);
   ({ ctx, page } = await apri({}, "#chiave=" + "a".repeat(32)));
   await page.getByText("Ciao Stefano e Alessia").waitFor();
-  const dfo = page.locator(".da-fare-oggi");
+  const dfo = page.locator(".lista-oggi");
   await dfo.waitFor();
-  check((await dfo.locator(".eyebrow").innerText()).toLowerCase().startsWith("da fare oggi"), "con il Seguimi: il blocco «Da fare oggi»");
   check(!(await page.locator(".card", { hasText:"Il tuo percorso con la lista" }).count()), "con il Seguimi: niente riquadro della lista a parte");
-  const nomiAzioni = await dfo.locator(":scope > ul button[data-act=apri-persona]").allInnerTexts();
-  const nomiAnche = await dfo.locator(".anche button[data-act=apri-persona] b").allInnerTexts();
-  check(nomiAzioni.filter(n => n.startsWith("Ritardo")).length === 3 && nomiAnche.length === 2 && !nomiAnche.some(n => nomiAzioni.includes(n)),
-    "«Anche da sentire»: gli altri follow-up in ritardo, senza ripetere le azioni (" + nomiAnche.join(", ") + ")");
-  check(await dfo.locator(".anche li", { hasText:"Follow-up · in ritardo" }).count() === 2, "«Anche da sentire»: con l'etichetta");
-  check(await dfo.locator("button.riga-apri", { hasText:"Altri 3 in corso nella Lista" }).isVisible(), "riga «Altri 3 in corso nella Lista»");
-  const blocchi = () => page.evaluate(() => [...document.querySelectorAll("#app .card")].map(c => c.classList.contains("da-fare-oggi") ? "fare"
+  check(await dfo.locator(".oggi-righe > .oggi-riga").count() === 5 && await dfo.locator("button.oggi-altre", { hasText:"Altre" }).isVisible(),
+    "lista di oggi: al massimo 5 righe, poi «Altre N ›»");
+  const primi5 = await dfo.locator(".oggi-riga .oggi-nome b").allInnerTexts();
+  check(primi5.every(n => n.startsWith("Ritardo")), "in cima chi è in ritardo (" + primi5.join(", ") + ")");
+  check(await dfo.locator(".oggi-riga", { hasText:"Ritardo Uno" }).locator(".oggi-motivo", { hasText:"In ritardo dal" }).count() === 1, "il motivo sotto il nome: «In ritardo dal …»");
+  await tutteOggi(page);
+  const tuttiNomi = await dfo.locator(".oggi-riga .oggi-nome b").allInnerTexts();
+  check(tuttiNomi.length === new Set(tuttiNomi).size && tuttiNomi.filter(n => n.startsWith("Ritardo")).length === 5,
+    "ogni persona una volta sola, nessun doppione tra ritardi e azioni del Seguimi (" + tuttiNomi.join(", ") + ")");
+  await dfo.locator("button.oggi-altre[aria-expanded=true]").click();
+  const blocchi = () => page.evaluate(() => [...document.querySelectorAll("#app .card")].map(c => c.classList.contains("lista-oggi") ? "fare"
     : c.classList.contains("miei-numeri") ? "numeri" : c.classList.contains("diario") ? "diario" : c.classList.contains("promemoria-chiusura") ? "import" : "").filter(Boolean).join(","));
   const ordineBlocchi = await blocchi();
-  check(ordineBlocchi === "fare", "Oggi (5 dicembre 2026): Da fare oggi; cruscotto, promemoria e Diario sono in «Il mio mese» (" + ordineBlocchi + ")");
+  check(ordineBlocchi === "fare", "Oggi (5 dicembre 2026): la lista di oggi; cruscotto, promemoria e Diario sono in «Il mio mese» (" + ordineBlocchi + ")");
   await alMese(page); const ordineMese = await blocchi();
   check(ordineMese === "import,numeri,diario", "Il mio mese: promemoria in cima, poi i numeri, il Diario più giù (" + ordineMese + ")");
   const prom45 = (await page.locator(".promemoria-chiusura span").first().innerText()).replace(/\s+/g, " ").trim();
@@ -2752,8 +2757,10 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   check(await page.locator(".sheet label.scelta-ordini", { hasText:"Ordini dal sito Amway" }).locator("input.file-amway").count() === 1,
     "dal foglio Ordini: «Ordini dal sito Amway» apre subito la scelta dei file");
   await page.click(".sheet [data-act=chiudi]"); await alGiorno(page);
-  await dfo.locator("button.riga-apri", { hasText:"Altri 3 in corso" }).click();
-  check(await page.locator("button[data-act=vista-persone][aria-selected=true]").isVisible(), "la riga apre la Lista");
+  await dfo.locator(".oggi-riga", { hasText:"Ritardo Uno" }).locator(".oggi-apri").click();
+  await page.locator("button.nome-modifica", { hasText:"Ritardo Uno" }).waitFor();
+  check(await page.locator("button[data-act=vista-persone][aria-selected=true]").isVisible(), "toccando una riga si apre la scheda della persona, nella Lista");
+  await page.click("button[data-act=torna-lista]");
   // dopo aver aperto l'ordine di un cliente, «+ Ordine» apre sempre il foglio Ordini, mai l'ordine del cliente
   await page.click("button[data-sez=clienti]"); await page.click("button[data-filtro=tutti]");
   await page.locator("button[data-act=apri-cliente]", { hasText:"Cliente Quarantacinque" }).click();
@@ -2770,8 +2777,8 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   DB.numeri.find(x => x.partner_id === "R" && x.mese === mesePrima45).dati_al = oggiG.slice(0, 7) + "-01T06:00:00.000Z";
   ({ ctx, page } = await apri({}, "#chiave=" + "a".repeat(32)));
   await page.getByText("Ciao Stefano e Alessia").waitFor();
-  check(!(await page.locator(".da-fare-oggi").count()) && await page.locator(".card.oggi-lista").isVisible(),
-    "senza Seguimi: niente «Da fare oggi», resta la lista di oggi");
+  check(await page.locator(".lista-oggi").isVisible() && !(await page.locator(".lista-oggi .pill", { hasText:"Contatto" }).count()),
+    "senza Seguimi: la lista di oggi, senza le azioni del Seguimi");
   check(!(await page.locator(".promemoria-chiusura").count()), "con la mappa di chiusura il promemoria sparisce");
   await ctx.close();
   DB.persone = DB.persone.filter(x => !String(x.id).startsWith("p45"));
@@ -5339,39 +5346,39 @@ for(const tema of ["light", "dark"]){
     ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, colorScheme:tema }, "#chiave=" + "a".repeat(32)));
     await page.getByText("Ciao Stefano e Alessia").waitFor();
     if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
-    const dfo = page.locator(".da-fare-oggi"); await dfo.waitFor();
-    const motivo = async id => { const li = dfo.locator(":scope > ul > li", { has:page.locator(`button[data-id="${id}"]`) });
-      return (await li.locator(".motivo-oggi").count()) ? (await li.locator(".motivo-oggi").innerText()).trim() : null; };
+    const dfo = page.locator(".lista-oggi"); await dfo.waitFor(); await tutteOggi(page);
+    const motivo = async id => { const li = dfo.locator(`.oggi-riga[data-id="${id}"]`);
+      return (await li.locator(".oggi-motivo").count()) ? (await li.locator(".oggi-motivo").innerText()).trim() : null; };
     if(tema === "light"){
       check(await motivo("c82a") === "Da contattare", "contatto: solo l'azione, senza data né giorni in lista né come la conosci (" + await motivo("c82a") + ")");
       check(await motivo("c82c") === "Da contattare", "contatto senza «Come lo conosci?»: lo stesso testo");
       check(await motivo("c82d") === `Domani · telefono · contatto`, "contatto in agenda: solo l'appuntamento, non da quanto è in lista (" + await motivo("c82d") + ")");
       check(await motivo("c82b") === null, "contatto già fatto (non più «In lista»): solo il nome");
       check(await motivo("f82a") === `In ritardo dal ${it(giorno(-2))} · Follow-up`, "follow-up in ritardo: lo stesso testo della lista di oggi (" + await motivo("f82a") + ")");
-      /* 136: un appuntamento di oggi con l'ora sta in cima o nella riga grigia di «Da fare oggi», non anche nella sua riga */
-      check(await motivo("f82b") === null && !(await dfo.locator(":scope > ul button[data-id=f82b]").count())
+      /* 136: un appuntamento di oggi con l'ora sta in cima o nella riga grigia, non anche in una riga della lista */
+      check(!(await dfo.locator(".oggi-riga[data-id=f82b]").count())
         && /chiama Gino/i.test(await dfo.locator(".appuntamento-cima, .riga-appuntamento").first().textContent()),
-        "follow-up in agenda oggi alle 18:30: in cima o nella riga grigia, non ripetuto nelle azioni");
+        "follow-up in agenda oggi alle 18:30: in cima o nella riga grigia, non ripetuto nelle righe");
       check(await motivo("f82c") === `${it(giorno(5))} · Chiusura`, "follow-up spostato: si vede la data di adesso (" + await motivo("f82c") + ")");
       check(/^Compleanno il \d+ \w+$/.test(await motivo("k82a") || ""), "cliente: il motivo dei clienti da sentire (" + await motivo("k82a") + ")");
       check(await motivo("k82b") === null, "cliente che non è più da sentire: solo il nome");
-      check(await dfo.locator(":scope > ul button[data-act=apri-persona]", { hasText:"Lista" }).count() === 1
-        && (await dfo.locator(":scope > ul button[data-act=apri-persona][data-id=c82a]").innerText()).trim() === "Nora Contattodalla Listadiprova",
-        "il nome resta il pulsante, il motivo sta fuori");
-      check(await dfo.locator("li", { hasText:"15 minuti" }).locator(".motivo-oggi").count() === 0, "formazione: niente motivo");
+      check((await dfo.locator(".oggi-riga[data-id=c82a] .oggi-apri[data-act=apri-persona] .oggi-nome b").innerText()).trim() === "Nora Contattodalla Listadiprova",
+        "il nome apre la scheda, il motivo sta sotto");
+      check(await dfo.locator(".oggi-abitudini button[data-k=formazione]").count() === 1 && !(await dfo.locator(".oggi-riga", { hasText:"15 minuti" }).count()),
+        "formazione: nella riga delle abitudini, non tra le persone");
     }
-    // a 360 px: il motivo resta nella card, la spunta resta al suo posto e della sua misura
-    const geo = await page.evaluate(() => { const card = document.querySelector(".da-fare-oggi").getBoundingClientRect();
-      return [...document.querySelectorAll(".da-fare-oggi > ul > li")].map(li => { const m = li.querySelector(".motivo-oggi"), s = li.querySelector(".spunta-oggi").getBoundingClientRect();
-        const r = m ? m.getBoundingClientRect() : null;
+    // a 360 px: il motivo resta nella card, la spunta resta della sua misura
+    const geo = await page.evaluate(() => { const card = document.querySelector(".lista-oggi").getBoundingClientRect();
+      return [...document.querySelectorAll(".lista-oggi .oggi-riga")].map(li => { const m = li.querySelector(".oggi-motivo"), sp = li.querySelector(".spunta-oggi");
+        const r = m ? m.getBoundingClientRect() : null, s = sp ? sp.getBoundingClientRect() : null;
         return { dentro:!r || (r.left >= card.left - 0.5 && r.right <= card.right + 0.5),
-          spunta:Math.round(s.width) === 26 && Math.round(s.height) === 26 && Math.abs(s.left - li.getBoundingClientRect().left) < 1 }; }); });
+          spunta:!s || (Math.round(s.width) === 26 && Math.round(s.height) === 26 && s.right <= card.right + 0.5) }; }); });
     check(geo.every(x => x.dentro), `${tema}, 360 px: ogni motivo resta dentro la card`);
-    check(geo.every(x => x.spunta), `${tema}, 360 px: la spunta non si sposta e non si stringe`);
+    check(geo.every(x => x.spunta), `${tema}, 360 px: la spunta non si stringe e resta nella card`);
     check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${tema}, 360 px: niente scorrimento orizzontale`);
     /* le barre fisse (linguette in alto, pulsanti in basso) coprirebbero la card nello screenshot */
     await page.evaluate(() => document.querySelectorAll("body *").forEach(e => { const p = getComputedStyle(e).position;
-      if((p === "fixed" || p === "sticky") && !e.closest(".da-fare-oggi")) e.style.visibility = "hidden"; }));
+      if((p === "fixed" || p === "sticky") && !e.closest(".lista-oggi")) e.style.visibility = "hidden"; }));
     await dfo.screenshot({ path: S + `/e2e/82-motivi-${tema}.png` });
     await new Promise(r => setTimeout(r, 400)); await sync(page);
     await ctx.close();
@@ -5398,7 +5405,7 @@ for(const tema of ["light", "dark"]){
     "nelle azioni salvate restano solo tipo e id: nessun motivo nel database");
   DB.persone = DB.persone.filter(x => !/^[cfk]82/.test(String(x.id)));
   DB.seguimiGiorni = DB.seguimiGiorni.filter(x => x.partner_id !== "R"); DB.seguimi = DB.seguimi.filter(x => x.partner_id !== "R");
-  check(!errori.length, "motivi in «Da fare oggi»: nessun errore nella pagina");
+  check(!errori.length, "motivi nella lista di oggi: nessun errore nella pagina");
 }
 
 // 83. Avviati (12 novembre 2026): Seguimi acceso da solo al primo ingresso, dopo «Da dove parti?», solo senza una riga in
@@ -5429,7 +5436,7 @@ for(const tema of ["light", "dark"]){
   await page.getByText("Ciao Alba").waitFor();
   // (5 dicembre 2026) al primo ingresso nessun avviso: il Seguimi si accende in silenzio
   check(!(await page.locator("#toast .toast").count()), "avviata senza gruppo: dopo «Dove vuoi arrivare?» nessun avviso");
-  check(await page.locator(".da-fare-oggi").count() === 1, "avviata senza gruppo: «Da fare oggi» in «Il mio giorno»");
+  check((await page.evaluate(() => !!(GROWUP_TEST.st.seguimi && GROWUP_TEST.st.seguimi.attivo))), "avviata senza gruppo: Seguimi acceso");
   check(await page.locator(".card.per-iniziare li[data-k=link]").count() === 1 && !/punto con la tua upline|nomi nella tua Lista/i.test(await page.locator("#app").innerText()),
     "avviata appena entrata: «Per iniziare» con il link, niente punto con l'upline, niente «Scrivi 30 nomi»");
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "avviata appena entrata, 360 px: niente scroll orizzontale");
@@ -5444,14 +5451,14 @@ for(const tema of ["light", "dark"]){
   // la stessa Io in tema scuro (si rientra: il Seguimi resta acceso, nessun messaggio)
   ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, colorScheme:"dark" }, "#chiave=" + "a3".repeat(16)));
   await page.getByText("Ciao Alba").waitFor();
-  check(await page.locator(".da-fare-oggi").count() === 1 && !(await page.locator("#toast .toast", { hasText:MSG }).count()), "rientrando: Seguimi acceso, il messaggio non torna");
+  check((await page.evaluate(() => !!(GROWUP_TEST.st.seguimi && GROWUP_TEST.st.seguimi.attivo))) && !(await page.locator("#toast .toast", { hasText:MSG }).count()), "rientrando: Seguimi acceso, il messaggio non torna");
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "avviata, tema scuro a 360 px: niente scroll orizzontale");
   await page.screenshot({ path: S + "/e2e/83-io-avviato-dark.png", fullPage:true });
   await ctx.close();
   // l'avviata con un gruppo: Seguimi acceso e «Per iniziare · 1 di 2» (perché e mappa)
   await entra83("b3");
   await page.getByText("Ciao Gilda").waitFor();
-  check(!(await page.locator("#toast .toast").count()) && await page.locator(".da-fare-oggi").count() === 1, "avviata con gruppo: Seguimi acceso, nessun avviso");
+  check(!(await page.locator("#toast .toast").count()) && (await page.evaluate(() => !!(GROWUP_TEST.st.seguimi && GROWUP_TEST.st.seguimi.attivo))), "avviata con gruppo: Seguimi acceso, nessun avviso");
   check((await page.locator(".card.per-iniziare .eyebrow").textContent()).trim() === "Per iniziare · 0 di 3"
     && await page.locator(".card.per-iniziare li", { hasText:"Importa la tua mappa" }).count() === 1, "avviata con gruppo: «Per iniziare · 0 di 3» con la mappa");
   await page.screenshot({ path: S + "/e2e/83-io-avviato-gruppo-light.png", fullPage:true });
@@ -5460,20 +5467,20 @@ for(const tema of ["light", "dark"]){
   // l'avviata che l'aveva spento: resta spento
   await entra83("c3");
   await page.getByText("Ciao Spina").waitFor();
-  check(!(await page.locator("#toast .toast").count()) && !(await page.locator(".da-fare-oggi").count()), "avviata che l'ha spento: niente Seguimi, nessun avviso");
+  check(!(await page.locator("#toast .toast").count()) && !(await page.evaluate(() => !!(GROWUP_TEST.st.seguimi && GROWUP_TEST.st.seguimi.attivo))), "avviata che l'ha spento: niente Seguimi, nessun avviso");
   await sync(page); await ctx.close();
   check(riga("sp83") === JSON.stringify([{ attivo:false, condividi:false }]), "avviata che l'ha spento, nel database: resta spento");
   // il nuovo nel percorso: come prima, niente Seguimi (si accende alla festa)
   await entra83("d3");
   await page.getByText("Ciao Nora").waitFor();
-  check(await page.locator(".card.percorso-partenza").isVisible() && !(await page.locator(".da-fare-oggi").count())
+  check(await page.locator(".card.percorso-partenza").isVisible() && !(await page.evaluate(() => !!(GROWUP_TEST.st.seguimi && GROWUP_TEST.st.seguimi.attivo)))
     && !(await page.locator("#toast .toast", { hasText:MSG }).count()), "nuovo nel percorso: il percorso di partenza, niente Seguimi");
   await sync(page); await ctx.close();
   check(riga("nu83") === "[]", "nuovo nel percorso, nel database: nessuna riga del Seguimi");
   // chi è nell'app da tempo e scrive il perché solo ora: non è il primo ingresso, niente Seguimi
   await entra83("e3");
   await page.getByText("Ciao Vito").waitFor();
-  check(!(await page.locator(".da-fare-oggi").count()) && !(await page.locator("#toast .toast", { hasText:MSG }).count()), "avviato nell'app da tempo senza perché: niente Seguimi");
+  check(!(await page.evaluate(() => !!(GROWUP_TEST.st.seguimi && GROWUP_TEST.st.seguimi.attivo))) && !(await page.locator("#toast .toast", { hasText:MSG }).count()), "avviato nell'app da tempo senza perché: niente Seguimi");
   await sync(page); await ctx.close();
   check(riga("vc83") === "[]", "avviato nell'app da tempo, nel database: nessuna riga del Seguimi");
   check(!errori.length, "Seguimi degli avviati: nessun errore nella pagina");
@@ -5810,8 +5817,9 @@ for(const tema of ["light", "dark"]){
     await page.locator(".festa").waitFor({ state:"detached" });
     await card().waitFor();
     check((await card().locator("h3, p").allInnerTexts()).join(" ").replace(/\s+/g, " ").trim() === TESTO, `nuovo (${tema}): il testo della domanda`);
-    const primo = await page.evaluate(() => { const c = document.querySelector("#app .card"); return c && c.classList.contains("domanda-condividi"); });
-    check(primo, `nuovo (${tema}): la domanda è in cima a Io`);
+    const primo = await page.evaluate(() => { const c = [...document.querySelectorAll("#app .card")], d = document.querySelector(".domanda-condividi"), l = document.querySelector(".lista-oggi");
+      return !!d && !!l && c[c.length - 1] === d && !!(l.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING); });
+    check(primo, `nuovo (${tema}): la domanda è in fondo alla scheda Oggi, dopo la lista (scheda Oggi semplice, punto 5)`);
     check(await card().locator("button").count() === 2 && (await card().locator("button.primary").innerText()).trim() === "Sì, condividi"
       && (await card().locator("button:not(.primary)").innerText()).trim() === "Non ora" && !(await card().locator("[role=switch], .toggle, input").count()),
       `nuovo (${tema}): «Sì, condividi» e «Non ora», nessun interruttore già acceso`);
@@ -5843,7 +5851,7 @@ for(const tema of ["light", "dark"]){
   await page.getByText("Ciao Ada").waitFor();
   await giaChiesto(page); await page.click("button[data-act=vista-gruppo]"); await page.click("button[data-act=vista-io]");
   await card().waitFor();
-  check(await page.locator(".da-fare-oggi").count() === 1, "avviato al primo ingresso: Seguimi acceso e la domanda");
+  check((await page.evaluate(() => !!(GROWUP_TEST.st.seguimi && GROWUP_TEST.st.seguimi.attivo))), "avviato al primo ingresso: Seguimi acceso e la domanda");
   await page.click(".domanda-condividi button[data-act=condividi-no]");
   await card().waitFor({ state:"detached" });
   await sync(page);
@@ -5852,7 +5860,7 @@ for(const tema of ["light", "dark"]){
   const stato86 = await ctx.storageState(); await ctx.close();
   ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, storageState:stato86 }, "#chiave=" + "c8".repeat(16)));
   await page.getByText("Ciao Ada").waitFor();
-  check(await page.locator(".da-fare-oggi").count() === 1 && !(await card().count()), "«Non ora»: riaprendo l'app sullo stesso telefono la domanda non torna");
+  check((await page.evaluate(() => !!(GROWUP_TEST.st.seguimi && GROWUP_TEST.st.seguimi.attivo))) && !(await card().count()), "«Non ora»: riaprendo l'app sullo stesso telefono la domanda non torna");
   await page.click("button[data-act=vista-profilo]"); await page.locator(".guida-condividi").waitFor();
   check(await page.locator("button[data-act=seguimi-condividi]").getAttribute("aria-checked") === "false", "«Non ora»: nel Profilo l'interruttore resta, spento");
   await ctx.close();
@@ -6207,33 +6215,33 @@ for(const tema of ["light", "dark"]){
   app(3, "Dino Dormiente", V, { ultimo_aggiornamento:quando(-10) });             // da aiutare: non aggiorna
   app(4, "Lina Lanciata", V, { chiave:"72".repeat(16), invitato_da:V, data_iscrizione:giorno(-20), privacy_accettata_il:quando(-19),
     partenza_completata_il:quando(-2) }); perche(4);                               // complimento: partenza completata
-  /* strategia, punto 4: a partenza completata i motivi stanno nel binario Persone di «Oggi per la tua strategia» (.ds-blocco);
+  /* scheda Oggi semplice, punto 5: a partenza completata i motivi sono righe della lista di oggi (con «Fatto»);
      il riquadro a parte resta per chi è nel percorso di partenza */
-  const box = () => page.locator(".card.da-seguire, .ds-blocco");
-  const righe = () => box().locator(".da-seguire-l > li");
+  const box = () => page.locator(".card.da-seguire, .lista-oggi:has(button[data-act=ds-fatto])");
+  const righe = () => page.locator(".card.da-seguire .da-seguire-l > li, .lista-oggi .oggi-riga:has(button[data-act=ds-fatto])");
 
   ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + "71".repeat(16)));
   await page.locator(".testata h1").waitFor();
   await box().waitFor();
   check(await righe().count() === 3, "da seguire: tre righe");
-  check(JSON.stringify(await page.locator(".da-seguire-l .ds-nome").allInnerTexts()) === JSON.stringify(["Alba Avvio", "Dino Dormiente", "Lina Lanciata"]),
+  check(JSON.stringify(await righe().locator(".ds-nome, .oggi-nome b").allInnerTexts()) === JSON.stringify(["Alba Avvio", "Dino Dormiente", "Lina Lanciata"]),
     "da seguire: nell'ordine dei criteri, il complimento in fondo");
-  check(JSON.stringify(await page.locator(".da-seguire-l .ds-tag").allInnerTexts()) === JSON.stringify(["! Da sentire", "! Da sentire", "✓ Complimento"]),
+  check(JSON.stringify(await righe().locator(".ds-tag, .oggi-nome .pill").allInnerTexts()) === JSON.stringify(["! Da sentire", "! Da sentire", "✓ Complimento"]),
     "da seguire: ambra con «! Da sentire», verde con «✓ Complimento» (parola e segno oltre al colore)");
-  check(await righe().nth(0).locator(".ds-motivo").innerText() === "Obiettivo non ancora scritto · nell'app da 4 giorni"
-    && await righe().nth(1).locator(".ds-motivo").innerText() === "Non aggiorna da 10 giorni"
-    && /^Ha completato la partenza · /.test(await righe().nth(2).locator(".ds-motivo").innerText()), "da seguire: il motivo in piccolo sotto il nome");
-  check(await righe().nth(2).evaluate(li => li.classList.contains("ds-complimento")) && await righe().nth(0).evaluate(li => li.classList.contains("ds-aiuto")),
-    "da seguire: le classi del colore");
-  check(await box().locator("button[data-act=ds-apri]").count() === 3 && await box().locator("button[data-act=ds-fatto]").count() === 3,
-    "da seguire: «Apri scheda» e «Fatto» su ogni riga");
+  check(await righe().nth(0).locator(".ds-motivo, .oggi-motivo").innerText() === "Obiettivo non ancora scritto · nell'app da 4 giorni"
+    && await righe().nth(1).locator(".ds-motivo, .oggi-motivo").innerText() === "Non aggiorna da 10 giorni"
+    && /^Ha completato la partenza · /.test(await righe().nth(2).locator(".ds-motivo, .oggi-motivo").innerText()), "da seguire: il motivo in piccolo sotto il nome");
+  check(await righe().nth(2).evaluate(li => li.classList.contains("ds-complimento") || li.dataset.cat === "5") && await righe().nth(0).evaluate(li => li.classList.contains("ds-aiuto") || li.dataset.cat === "2"),
+    "da seguire: le classi del colore (nella lista: gruppo e complimenti)");
+  check(await box().locator("[data-act=ds-apri]").count() === 3 && await box().locator("button[data-act=ds-fatto]").count() === 3,
+    "da seguire: la riga apre la scheda e ha «Fatto»");
   check(!(await box().locator("a[href*='wa.me']").count()), "da seguire: niente WhatsApp (il numero non è visibile all'upline)");
-  check(await page.evaluate(() => !document.querySelector(".card.oggi-strategia") && !!document.querySelector(".card.da-seguire")),
-    "da seguire: a partenza completata il riquadro «Da seguire oggi» nella scheda Oggi (i binari non ci sono più, 5 dicembre 2026)");
+  check(await page.evaluate(() => !document.querySelector(".card.oggi-strategia") && !document.querySelector(".card.da-seguire") && !!document.querySelector(".lista-oggi .oggi-riga[data-cat='2']")),
+    "da seguire: a partenza completata i motivi sono righe della lista di oggi (5 dicembre 2026)");
   check(!(await box().innerText()).includes("famiglia"), "da seguire: mai il testo del perché");
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "da seguire, 360 px: niente scroll orizzontale");
   // «Apri scheda»: la stessa scheda del tocco sulle notifiche
-  await righe().nth(1).locator("button[data-act=ds-apri]").click();
+  await righe().nth(1).locator("[data-act=ds-apri]").first().click();
   await page.locator(".testata h1", { hasText:"Scheda partner" }).waitFor();
   check((await page.locator("#app").innerText()).includes("Dino Dormiente"), "Apri scheda: si apre la scheda della persona");
   await page.click("button[data-act=vista-io]"); await box().waitFor();
@@ -6262,21 +6270,21 @@ for(const tema of ["light", "dark"]){
   app(5, "Quinto Attesa", V, Object.assign(nuovo(V, 4, 3), { confermato_il:null }));
   ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + "71".repeat(16)));
   await box().waitFor();
-  await page.locator(".da-seguire-l > li", { hasText:"Quinto Attesa" }).locator("button[data-act=ds-apri]").click();
+  await righe().filter({ hasText:"Quinto Attesa" }).locator("[data-act=ds-apri]").first().click();
   await page.locator(".testata h1", { hasText:"Il mio gruppo" }).waitFor();
   check(await page.locator(".card.nuovi-partenza").isVisible(), "Apri scheda, in attesa della mappa: il Gruppo su «I tuoi nuovi in partenza»");
   await ctx.close();
   // chi non ha nessuno sotto non vede il riquadro
   ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + "72".repeat(16)));
   await page.locator(".testata h1").waitFor();
-  check(!(await box().count()), "da seguire: chi non ha nessuno sotto non vede il riquadro");
+  check(!(await righe().count()), "da seguire: chi non ha nessuno sotto non vede il riquadro né le righe");
   await ctx.close();
   // nessun nome: nessun riquadro (le persone ci sono, ma oggi nessuna ha un motivo)
   for(const n of [2, 3, 5]) Object.assign(DB.partners.find(p => p.id === id(n)), { invitato_da:null, ultimo_aggiornamento:ora });
   Object.assign(DB.partners.find(p => p.id === id(4)), { partenza_completata_il:quando(-30) });
   ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + "71".repeat(16)));
   await page.locator(".testata h1").waitFor();
-  check(!(await box().count()), "da seguire: nessuno con un motivo, nessun riquadro (niente riquadro vuoto)");
+  check(!(await righe().count()), "da seguire: nessuno con un motivo, nessuna riga (niente riquadro vuoto)");
   await ctx.close();
   // anche nella versione semplificata, con una persona sotto
   app(6, "Nadia Nuova", V, Object.assign(nuovo(V, 5, 4), { chiave:"73".repeat(16), incontro_sponsor:giorno(2) })); perche(6);
@@ -6307,7 +6315,8 @@ for(const tema of ["light", "dark"]){
   app(2, "Alba Avvio", W, { invitato_da:W, data_iscrizione:giorno(-5), privacy_accettata_il:quando(-4), creato_il:quando(-4), conPercorso:true });
   app(3, "Dino Dormiente", W, { ultimo_aggiornamento:quando(-10) });
   app(4, "Lina Lanciata", W, { invitato_da:W, data_iscrizione:giorno(-20), privacy_accettata_il:quando(-19), partenza_completata_il:quando(-2) });
-  const box = () => page.locator(".card.da-seguire, .ds-blocco");   // strategia, punto 4: nel binario Persone
+  const box = () => page.locator(".card.da-seguire, .lista-oggi:has(button[data-act=ds-fatto])");   // scheda Oggi semplice, punto 5: nella lista di oggi
+  const righe = () => page.locator(".card.da-seguire .da-seguire-l > li, .lista-oggi .oggi-riga:has(button[data-act=ds-fatto])");
   for(const tema of ["light", "dark"]){
     // finestra alta: il riquadro intero sta tra le barre fisse in alto e in basso
     ({ ctx, page } = await apri({ viewport:{ width:360, height:2200 }, colorScheme:tema, deviceScaleFactor:2 }, "#chiave=" + "74".repeat(16)));
@@ -6320,7 +6329,7 @@ for(const tema of ["light", "dark"]){
       && t.includes("ultimi 10 giorni del mese") && t.includes("percentuale più alta del mese prima") && t.split("\n").length >= 6 && t.includes("partenza completata")
       && t.includes("mai i nomi della sua Lista o dei suoi Clienti") && t.includes("«Fatto» toglie la persona per 7 giorni"), `da seguire (${tema}): la spiegazione dice chi compare e perché`);
     check(!/per (ottenere|raggiungere|arrivare)|se (lo )?(chiami|contatti|senti)|contatt\w+ (e|o) piani/i.test(t), `da seguire (${tema}): nessuna promessa che contatti o piani portino la percentuale`);
-    check(await box().locator(".da-seguire-l > li").count() === 3, `da seguire (${tema}): tre righe con la spiegazione aperta`);
+    check(await righe().count() === 3, `da seguire (${tema}): tre righe con la spiegazione aperta`);
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `da seguire (${tema}), 360 px: niente scroll orizzontale`);
     await box().screenshot({ path: S + `/e2e/92-da-seguire-aiuto-${tema}.png` });
     await q.click();
@@ -6565,7 +6574,7 @@ for(const tema of ["light", "dark"]){
   await c.close();
 }
 
-// 95. La prova, Giulia «Due mesi dopo» (anche senza aver fatto il primo ingresso): Il mio giorno con il Seguimi e «Da fare oggi»
+// 95. La prova, Giulia «Due mesi dopo» (anche senza aver fatto il primo ingresso): la scheda Oggi con le azioni del Seguimi
 //     (i motivi sotto i nomi), la serie, «Da seguire oggi» con un nuovo fermo, uno che non aggiorna e un complimento; la Lista
 //     con «Da riprendere», i clienti, il Target, la Verifica con la tabella Stabilità, il Gruppo con la struttura.
 {
@@ -6585,17 +6594,18 @@ for(const tema of ["light", "dark"]){
   check(!(await pg.locator(".primi-passi, .per-iniziare, .domanda-condividi, .card.percorso-partenza").count()), "prova Giulia, due mesi dopo: niente Primi passi, «Per iniziare» o domanda");
   /* Il mio giorno: «Da fare oggi» con i motivi sotto i nomi, la serie */
   const t0 = await app();
-  check(/Da fare oggi/i.test(t0), "prova Giulia, due mesi dopo: «Da fare oggi» del Seguimi");
+  await tutteOggi(pg);
+  check(await pg.locator(".lista-oggi .oggi-riga .pill", { hasText:/^(Contatto|Follow-up)$/ }).count() >= 1, "prova Giulia, due mesi dopo: le azioni del Seguimi nella lista di oggi");
   await alMese(pg); check(/\d settimane di fila/i.test(await app()), "prova Giulia, due mesi dopo: in «Il mio mese» la serie di settimane"); await alGiorno(pg);
-  const motiviSotto = await pg.evaluate(() => { const c = [...document.querySelectorAll("#app .card")].find(x => /Da fare oggi/i.test(x.innerText));
-    return c ? [...c.querySelectorAll("li")].filter(li => li.querySelector(".small")).length : 0; });
-  check(motiviSotto >= 3, "prova Giulia, due mesi dopo: in «Da fare oggi» i motivi sotto i nomi (" + motiviSotto + " righe)");
+  await tutteOggi(pg);
+  const motiviSotto = await pg.locator(".lista-oggi .oggi-riga .oggi-motivo").count();
+  check(motiviSotto >= 3, "prova Giulia, due mesi dopo: nella lista di oggi i motivi sotto i nomi (" + motiviSotto + " righe)");
   const seg = await pg.evaluate(() => window.__DB.seguimi.find(x => x.partner_id === "G"));
   check(seg && seg.attivo && seg.condividi, "prova Giulia, due mesi dopo: Seguimi acceso e condiviso");
   /* «Da seguire oggi»: almeno tre motivi diversi */
-  /* strategia, punto 4: nel binario Persone (negli ultimi 10 giorni del mese c'è anche il blocco del binario Fatturato) */
-  const ds = pg.locator(".card.da-seguire, .ds-blocco").filter({ hasText:"Sara Conti" }); await ds.waitFor();
-  const righe = (await ds.locator(".da-seguire-l > li").allInnerTexts()).map(x => x.replace(/\s+/g, " "));
+  /* scheda Oggi semplice, punto 5: righe della lista di oggi, con «Fatto» */
+  const ds = pg.locator(".lista-oggi").filter({ hasText:"Sara Conti" }); await ds.waitFor();
+  const righe = (await ds.locator(".oggi-riga:has(button[data-act=ds-fatto])").allInnerTexts()).map(x => x.replace(/\s+/g, " "));
   check(righe.length >= 3 && righe.some(r => r.includes("Sara Conti") && r.includes("Incontro con lo sponsor non ancora fissato"))
     && righe.some(r => r.includes("Paola Greco") && r.includes("Non aggiorna da 9 giorni"))
     && righe.some(r => r.includes("Valeria Testa") && /Complimento/i.test(r) && r.includes("Al 6% questo mese")),
@@ -6668,11 +6678,11 @@ for(const tema of ["light", "dark"]){
     await pg.getByText("ti diamo il benvenuto in Growup").waitFor();
     await pg.click(".prova-barra [data-prova=due-mesi]");
     await pg.getByText("Ciao Giulia").waitFor();
-    const ds = (await pg.locator(".card.da-seguire .da-seguire-l > li, .ds-blocco .da-seguire-l > li").allInnerTexts()).map(x => x.replace(/\s+/g, " "));
+    await pg.locator(".lista-oggi").waitFor(); await tutteOggi(pg);
+    const ds = (await pg.locator(".lista-oggi .oggi-riga:has(button[data-act=ds-fatto])").allInnerTexts()).map(x => x.replace(/\s+/g, " "));
     check(ds.length >= 3 && ds.some(r => r.includes("Sara Conti") && r.includes("Incontro con lo sponsor non ancora fissato")) && ds.some(r => r.includes("Non aggiorna"))
       && ds.some(r => /Complimento/i.test(r)), `prova (${etichetta}): «Da seguire oggi» con un nuovo fermo, uno che non aggiorna e un complimento (${ds.join(" | ")})`);
-    const t = (await pg.locator("#app").innerText()).replace(/\s+/g, " ");
-    check(/Da fare oggi/i.test(t), `prova (${etichetta}): Oggi con «Da fare oggi»`);
+    check(await pg.locator(".lista-oggi .oggi-riga .pill", { hasText:/^(Contatto|Follow-up|Cliente)$/ }).count() >= 1, `prova (${etichetta}): Oggi con le azioni del Seguimi nella lista`);
     await alMese(pg); check(/settimane? di fila|La tua serie/i.test((await pg.locator("#app").innerText()).replace(/\s+/g, " ")), `prova (${etichetta}): in «Il mio mese» la serie`); await alGiorno(pg);
     await pg.locator("button[data-act=vista-gruppo]").first().click();
     check(await pg.locator(".nuovi-partenza", { hasText:"Luca Bassi" }).isVisible() && await pg.locator(".nuovi-partenza", { hasText:"Sara Conti" }).isVisible(),
@@ -7251,12 +7261,12 @@ for(const tema of ["light", "dark"]){
     await r.page.locator(".testata h1").waitFor(); return r; };
 
   ({ ctx, page } = await apriCome(20));
-  await page.locator("#app .oggi-lista").first().waitFor();
+  await page.locator("#app .lista-oggi").waitFor(); await tutteOggi(page);
   check(!(await page.locator("#app .card.oggi-strategia").count()) && !(await page.locator("#app .card.strategia").count()),
     "Oggi: niente binari e niente card della strategia (sta nella scheda Obiettivo)");
-  const tOggi = (await page.locator("#app .oggi-lista").first().innerText()).replace(/\s+/g, " ");
+  const tOggi = (await page.locator("#app .lista-oggi").innerText()).replace(/\s+/g, " ");
   check(tOggi.includes("Anna Agenda") && tOggi.includes("Carlo Cliente"), "Oggi: nella lista di oggi l'appuntamento della Lista e il cliente");
-  check((await page.locator("#app .card.da-seguire").innerText()).includes("Dino Fermo"), "Oggi: «Da seguire oggi» con chi non aggiorna");
+  check(await page.locator("#app .lista-oggi .oggi-riga[data-cat='2']", { hasText:"Dino Fermo" }).count() === 1, "Oggi: nella lista, tra il gruppo, chi non aggiorna");
   check(await page.locator("button[data-act=sez-io][data-sez=guida]").count() === 1, "«Il mio mese» resta in cima, accanto a «Oggi»");
   // i motivi dei binari restano calcolati (la lista unica del punto 5 li usa)
   const bo = await page.evaluate(() => { const x = GROWUP_TEST.binariOggi(); return { p:x.persone.map(y => y.k), f:x.fatturato.map(y => y.k) }; });
@@ -9114,7 +9124,7 @@ async function tavola(path, ritagli, scuro){
   togliChiusi();
 }
 
-// 119. L'ordine di Io (28 novembre 2026, scelta di Stefano). A partenza completata, sotto le due domande: prima «Oggi per la
+// 119. L'ordine di Io (28 novembre 2026, scelta di Stefano; dal 5 dicembre 2026 la lista unica del punto 5). A partenza completata, sotto le due domande: prima «Oggi per la
 //      tua strategia» (i binari), poi «La tua strategia», poi tutto il resto nell'ordine di prima. Con il Seguimi acceso «Da
 //      fare oggi» sale in cima subito prima dei binari e non si ripete più in basso (i binari non ripetono Lista e Clienti).
 //      Con la partenza in corso Io resta com'era. Ogni sezione una volta sola, anche con «Come vuoi lavorare?» e senza mappa.
@@ -9165,8 +9175,8 @@ async function tavola(path, ritagli, scuro){
       "miei-numeri", "oggi-lista", "da-seguire", "serie", "mio-mese", "promemoria-chiusura", "diario"];
     return [...document.querySelectorAll("#app .card")].filter(c => !c.parentElement.closest(".card"))
       .map(c => k.find(x => c.classList.contains(x)) || "?" + c.className.replace(/\s+/g, ".")); });
-  /* (5 dicembre 2026) chi è già in attività ha in cima «Per iniziare» (il link personale da salvare): qui si guarda il resto */
-  const ordineDopo = async pg => { const o = await ordine(pg); return o[0] === "per-iniziare" ? o.slice(1) : ["manca per-iniziare"].concat(o); };
+  /* (5 dicembre 2026) chi è già in attività ha «Per iniziare» (il link personale da salvare), dal punto 5 in fondo: qui si guarda il resto */
+  const ordineDopo = async pg => { const o = await ordine(pg); return o[o.length - 1] === "per-iniziare" ? o.slice(0, -1) : o.concat(["manca per-iniziare"]); };
   const unaVolta = o => o.every((x, i) => o.indexOf(x) === i);
   const ritagli = { light:[], dark:[] };
   const foto = async (pg, titolo) => { for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80);
@@ -9176,26 +9186,28 @@ async function tavola(path, ritagli, scuro){
   seguimi(20, false);
   ({ ctx, page } = await apriCome(20));
   let o = await ordineDopo(page);
-  check(o.join(",") === "oggi-lista,da-seguire", "119 Seguimi spento: l'ordine completo di Oggi (" + o.join(",") + ")");
+  check(o.join(",") === "oggi-lista", "119 Seguimi spento: l'ordine completo di Oggi, la lista sola con «Per iniziare» in fondo (" + o.join(",") + ")");
   check(!o.includes("oggi-strategia") && !o.includes("strategia") && !o.includes("miei-numeri") && unaVolta(o) && !o.some(x => x.startsWith("?")),
     "119 Seguimi spento: niente binari né strategia (stanno nella scheda Obiettivo); ogni sezione una volta (" + o.join(",") + ")");
   await alMese(page); const om = await ordine(page);
   check(om[0] === "miei-numeri" && om.includes("serie") && om.includes("mio-mese") && om.includes("diario") && !om.includes("oggi-strategia") && !om.includes("strategia"),
     "119 «Il mio mese»: in cima il cruscotto, poi serie, mese e diario; niente strategia (" + om.join(",") + ")");
-  await alGiorno(page);
-  check((await page.locator("#app .card.oggi-lista").innerText()).includes("Anna Agenda")
-    && (await page.locator("#app .card.oggi-lista").innerText()).includes("Carlo Cliente"), "119 Seguimi spento: nella lista di oggi la Lista e i Clienti di oggi");
+  await alGiorno(page); await tutteOggi(page);
+  const t119 = await page.locator("#app .card.oggi-lista").innerText();
+  check(t119.includes("Anna Agenda") && t119.includes("Carlo Cliente") && t119.includes("Dino Fermo"), "119 Seguimi spento: nella lista di oggi la Lista, i Clienti e il gruppo di oggi");
   await foto(page, "Seguimi spento");
   await ctx.close();
 
   // Seguimi acceso: «Da fare oggi» in cima, subito prima dei binari, una volta sola; i binari senza Lista e Clienti
   seguimi(20, true);
   ({ ctx, page } = await apriCome(20));
-  await page.locator("#app .card.da-fare-oggi").waitFor();
+  await page.locator("#app .lista-oggi").waitFor();
   o = await ordineDopo(page);
-  check(o.join(",") === "da-fare-oggi,da-seguire", "119 Seguimi acceso: l'ordine completo di Oggi (" + o.join(",") + ")");
-  check(o[0] === "da-fare-oggi" && !o.includes("oggi-strategia") && !o.includes("strategia") && unaVolta(o) && !o.includes("oggi-lista") && !o.some(x => x.startsWith("?")),
-    "119 Seguimi acceso: «Da fare oggi» al posto della lista di oggi; niente doppioni (" + o.join(",") + ")");
+  check(o.join(",") === "oggi-lista", "119 Seguimi acceso: l'ordine completo di Oggi, le azioni del Seguimi nella stessa lista (" + o.join(",") + ")");
+  await tutteOggi(page);
+  const nomi119 = await page.locator("#app .lista-oggi .oggi-riga .oggi-nome b").allInnerTexts();
+  check(!o.includes("da-fare-oggi") && !o.includes("oggi-strategia") && !o.includes("strategia") && unaVolta(o) && nomi119.length === new Set(nomi119).size,
+    "119 Seguimi acceso: niente «Da fare oggi» a parte, ogni persona una volta (" + nomi119.join(", ") + ")");
   await foto(page, "Seguimi acceso");
   await ctx.close();
   seguimi(20, false);
@@ -9565,8 +9577,8 @@ const controllaModello = async (pg, chi, vp) => {
   const vuota = p => !p.prossima_data && !p.prossima_ora && !p.prossima_per && !p.prossima_come && !p.prossima_nota && p.prossima_avviso == null;
   /* dove compare un appuntamento in Io: la prossima cosa e i binari, la lista di oggi, «Da fare oggi» (Seguimi); dalla 136 anche in
      cima o nella riga grigia, con il nome («Alle 18 chiama Anna») */
-  const inIo = async nome => { await page.click("button[data-act=vista-io]"); await page.waitForTimeout(150);
-    return (await page.locator(".prossima-cosa, .oggi-strategia .bin-l, .oggi-lista > .persone, .oggi-lista .prossima-titolo, .da-fare-oggi > ul, .da-fare-oggi .anche", { hasText:nome }).count())
+  const inIo = async nome => { await page.click("button[data-act=vista-io]"); await page.waitForTimeout(150); await tutteOggi(page);
+    return (await page.locator(".lista-oggi .oggi-riga:not(.fatta)", { hasText:nome }).count())
       + (await page.locator(".appuntamento-cima, .riga-appuntamento", { hasText:new RegExp(`(chiama|senti|vedi|scrivi ad?) ${nome.split(" ")[0]}\\b`, "i") }).count()); };
   const nellaLista = async nome => { await page.click("button[data-act=vista-persone]"); await page.waitForTimeout(150);
     const li = page.locator(".persone li", { hasText:nome }); return { c:await li.count(), cal:await li.locator("button.cal.on").count() }; };
@@ -9575,7 +9587,7 @@ const controllaModello = async (pg, chi, vp) => {
     const t = (await page.locator("#app .prossima").innerText()).replace(/\s+/g, " "); const passi = await page.locator("#app .card", { hasText:"I passi" }).locator("li").count();
     await page.click("button[data-act=torna-lista]"); return { t, passi }; };
   const complimento = async () => { await page.click("button[data-act=vista-io]"); await page.waitForTimeout(150);
-    return page.locator(".da-seguire-l li", { hasText:"Gemma Sale" }).locator(".ds-tag", { hasText:"Complimento" }).count(); };
+    await tutteOggi(page); return page.locator(".lista-oggi .oggi-riga", { hasText:"Gemma Sale" }).locator(".pill", { hasText:"Complimento" }).count(); };
   const domani = async () => { await page.clock.install({ time:new Date(domaniIt + "T09:30:00+01:00") }); await riapri(page);
     await page.locator(".testata h1").waitFor(); await page.waitForTimeout(400); if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]"); };
   const ritagli = { light:[], dark:[] };
@@ -9624,7 +9636,7 @@ const controllaModello = async (pg, chi, vp) => {
   check(l.c === 1 && !l.cal && s && /Nessun giorno/.test(s.t) && s.passi === 1, "123: Anna resta nella Lista con il suo passo; icona del calendario spenta; «Nessun giorno» nella scheda");
 
   // la × della riga di Bea (binario Persone): conferma, tolta dall'agenda e da Io
-  await page.click("button[data-act=vista-io]");
+  await page.click("button[data-act=vista-io]"); await tutteOggi(page);
   dialoghi.length = 0;
   await page.locator('#app button[data-act=togli-da-io][aria-label*="Bea"]').first().click(); await page.waitForTimeout(400); await sync(page);
   check(dialoghi.length === 1 && /Togliere l'appuntamento con Bea/.test(dialoghi[0]), "123: la × di una riga di Io con un appuntamento chiede conferma");
@@ -9647,7 +9659,7 @@ const controllaModello = async (pg, chi, vp) => {
 
   // «Non ora» sul riordino (scelta di Stefano, 2 dicembre): vale come «Rimanda» di 7 giorni, così Dino non torna subito in Io
   check(await inIo("Dino Riordino"), "123: Dino, cliente con il riordino in agenda oggi, è in Io");
-  await page.click('#app button[data-act=agenda-fatto][data-id="g123d"]');
+  await tutteOggi(page); await page.click('#app .lista-oggi button[data-act=agenda-fatto][data-id="g123d"]');
   check(JSON.stringify(await page.locator(".sheet .risposte-agenda button").allInnerTexts()) === JSON.stringify(["Ha riordinato", "Non ora", "Non risponde"]),
     "123: «Com'è andata?» per il riordino: le stesse tre risposte");
   await page.click(".sheet button:has-text('Non ora')"); await page.waitForTimeout(400); await sync(page);
@@ -9668,8 +9680,9 @@ const controllaModello = async (pg, chi, vp) => {
   // ---- Seguimi acceso: «Da fare oggi» ----
   prepara(true);
   ({ ctx, page } = await apriAda());
-  check(await page.locator(".da-fare-oggi .appuntamento-cima", { hasText:"chiama Anna" }).count() === 1 && !(await page.locator(".da-fare-oggi > ul li", { hasText:"Anna Fissare" }).count()),
-    "123 Seguimi: Anna è in «Da fare oggi», in cima (alle 17:45, appuntamento alle 18) e non anche nella sua riga");
+  await tutteOggi(page);
+  check(await page.locator(".lista-oggi .appuntamento-cima", { hasText:"chiama Anna" }).count() === 1 && !(await page.locator(".lista-oggi .oggi-riga", { hasText:"Anna Fissare" }).count()),
+    "123 Seguimi: Anna è nella lista di oggi, in cima (alle 17:45, appuntamento alle 18) e non anche in una riga");
   await sync(page);
   const g0 = DB.seguimiGiorni.find(x => x.partner_id === id(10) && x.giorno === oggiIt);
   await page.click("button[data-act=vista-persone]"); await page.locator(".persone li", { hasText:"Anna Fissare" }).locator("button.persona").click();
@@ -9682,13 +9695,14 @@ const controllaModello = async (pg, chi, vp) => {
   check(!(await inIo("Anna Fissare")), "123 Seguimi: ricaricando l'app Anna non ricompare in «Da fare oggi»");
   await foto("Seguimi: «Da fare oggi» senza Anna");
   // con il Seguimi, «Non ora» sul riordino di Dino: la sua azione di oggi è fatta e non resta tra quelli da sentire
-  check(await page.locator(".da-fare-oggi > ul li", { hasText:"Dino Riordino" }).count() === 1, "123 Seguimi: Dino è tra le azioni di oggi");
+  await tutteOggi(page);
+  check(await page.locator(".lista-oggi .oggi-riga", { hasText:"Dino Riordino" }).count() === 1, "123 Seguimi: Dino è tra le righe di oggi, una volta");
   await page.click("button[data-act=vista-persone]"); await page.click("button[data-sez=clienti]");
   await page.locator("button[data-act=apri-cliente]", { hasText:"Dino Riordino" }).click();
   await page.click("#app .prossima button[data-act=agenda-fatto]"); await page.click(".sheet button:has-text('Non ora')"); await page.waitForTimeout(400);
-  await page.click("button[data-act=vista-io]"); await page.waitForTimeout(200);
-  check(await page.locator(".da-fare-oggi > ul li.fatta", { hasText:"Dino Riordino" }).count() === 1
-    && !(await page.locator(".da-fare-oggi .anche", { hasText:"Dino Riordino" }).count()), "123 Seguimi: dopo «Non ora» l'azione di Dino è fatta e non è tra «Anche da sentire»");
+  await page.click("button[data-act=vista-io]"); await page.waitForTimeout(200); await tutteOggi(page);
+  check(await page.locator(".lista-oggi .oggi-riga.fatta", { hasText:"Dino Riordino" }).count() === 1
+    && await page.locator(".lista-oggi .oggi-riga", { hasText:"Dino Riordino" }).count() === 1, "123 Seguimi: dopo «Non ora» l'azione di Dino è fatta (con la spunta) e non è anche tra quelli da sentire");
   check(await complimento() === 1, "123 Seguimi: il complimento a Gemma c'è ancora");
   await ctx.close();
   await tavola(S + "/e2e/123-togli-light.png", ritagli.light); await tavola(S + "/e2e/123-togli-dark.png", ritagli.dark, true);
@@ -10122,14 +10136,14 @@ const controllaModello = async (pg, chi, vp) => {
   l = await calcola();
   check(di(l, "Anna Sotto").tipo === "aiuto" && /^Primo ordine sotto i 50 VP · 15,17 VP/.test(di(l, "Anna Sotto").motivo), "128: con 60 VP nella mappa dopo resta «sotto i 50», niente complimento");
   // in Io: la riga, con il segno e la parola, su una riga a 360 px
-  const box = page.locator(".card.da-seguire, .ds-blocco").first();   // a partenza completata i motivi stanno nel binario Persone
-  await page.click("button[data-act=vista-io]"); await box.waitFor();
-  const li = nome => page.locator(".da-seguire-l > li", { hasText:nome });
-  check((await li("Ema Promo").locator(".ds-tag").innerText()).trim() === "✓ Complimento" && (await li("Anna Sotto").locator(".ds-tag").innerText()).trim() === "! Da sentire"
-    && (await li("Gina Ventitré").locator(".ds-tag").innerText()).trim() === "! Da sentire" && (await li("Olga Scaduta").locator(".ds-tag").innerText()).trim() === "! Da sentire",
+  const box = page.locator(".lista-oggi");   // punto 5: a partenza completata i motivi sono righe della lista di oggi
+  await page.click("button[data-act=vista-io]"); await box.waitFor(); await tutteOggi(page);
+  const li = nome => page.locator(".lista-oggi .oggi-riga", { hasText:nome });
+  const tag = async nome => (await li(nome).locator(".oggi-nome .pill").innerText()).trim();
+  check(await tag("Ema Promo") === "✓ Complimento" && await tag("Anna Sotto") === "! Da sentire" && await tag("Gina Ventitré") === "! Da sentire" && await tag("Olga Scaduta") === "! Da sentire",
     "128: in Io: «✓ Complimento» per la promozione, «! Da sentire» per sotto i 50, preavviso e non fatto");
-  // come gli altri motivi di «Da seguire oggi», un motivo lungo va su due righe; il nome e la parola restano su una riga
-  const aCapo = await aCapoIn(box, ".ds-nome, .ds-tag");
+  // nella lista di oggi ogni riga sta su due righe fisse: il nome con la parola, sotto il motivo (troncato se lungo)
+  const aCapo = await aCapoIn(box, ".oggi-nome b, .oggi-nome .pill, .oggi-motivo");
   check(!aCapo.length && await page.evaluate(() => document.documentElement.scrollWidth <= 360), "128: a 360 px niente scorrimento di lato, nome e parola su una riga (" + aCapo.join(" | ") + ")");
   const ritagli = { light:[], dark:[] };
   await page.evaluate(() => { window.scrollTo(0, 0); const x = document.createElement("style"); x.id = "foto128"; x.textContent = ".azioni{visibility:hidden}"; document.head.appendChild(x); });
@@ -10666,7 +10680,8 @@ const controllaModello = async (pg, chi, vp) => {
   const fuori360 = () => page.evaluate(() => [...document.querySelectorAll(".appuntamento-cima *, .riga-appuntamento, .riga-appuntamento *")]
     .filter(e => e.getBoundingClientRect().right > 360.5).length);
   ordine(AV, id(10), 1); ordine(SG, id(20), 2); ordine(NU, id(30), 3);
-  const CARD = "#app .card.oggi-lista";   // (5 dicembre 2026) i binari non ci sono più: l'appuntamento sta nella lista di oggi
+  const CARD = "#app .lista-oggi";   // (5 dicembre 2026, punto 5) la lista unica: l'appuntamento in cima, poi le righe (la prima prende il posto di «La prossima cosa»)
+  const primaRiga = async () => testoDi(`${CARD} .oggi-riga`);
 
   // --- le regole del testo e dell'anticipo, una per una
   ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio:new Date("2026-12-04T09:00:00+01:00") }, "#chiave=" + "f1".repeat(16)));
@@ -10691,12 +10706,12 @@ const controllaModello = async (pg, chi, vp) => {
   await caso(AV, "f1".repeat(16), "09:00", persone(AV, 10, { prossima_ora:"18:00:00" }), CARD);
   check(await testoDi(`${CARD} .riga-appuntamento .grow`) === "Alle 18 chiama Anna", "136: alle 9 la riga grigia «Alle 18 chiama Anna» (" + await testoDi(`${CARD} .riga-appuntamento .grow`) + ")");
   check(!(await page.locator(".appuntamento-cima").count()), "136: alle 9 nessun appuntamento in cima");
-  check((await testoDi(`${CARD} .prossima-cosa`)).startsWith("La prossima cosa 1 di 2 oggi × Marco Rossi Lista"), "136: alle 9 «La prossima cosa» resta Marco (" + await testoDi(`${CARD} .prossima-cosa`) + ")");
-  check(await page.evaluate(c => { const card = document.querySelector(c), r = card.querySelector(".riga-appuntamento"), pc = card.querySelector(".prossima-cosa");
-    return !!(r.compareDocumentPosition(pc) & Node.DOCUMENT_POSITION_FOLLOWING); }, CARD), "136: la riga grigia sta sopra «La prossima cosa»");
+  check((await primaRiga()).startsWith("Marco Rossi Lista"), "136: alle 9 la prima riga resta Marco (" + await primaRiga() + ")");
+  check(await page.evaluate(c => { const card = document.querySelector(c), r = card.querySelector(".riga-appuntamento"), pc = card.querySelector(".oggi-righe");
+    return !!(r.compareDocumentPosition(pc) & Node.DOCUMENT_POSITION_FOLLOWING); }, CARD), "136: la riga grigia sta sopra le righe");
   check(await quante(CARD, "Anna") === 1 && await quante(CARD, "Marco") === 1, "136: alle 9 Anna e Marco una volta sola");
   check(await fuori360() === 0, "136: la riga grigia sta nei 360 px");
-  await foto("9:00 · appuntamento alle 18: la riga grigia e la prossima cosa");
+  await foto("9:00 · appuntamento alle 18: la riga grigia e la lista");
   await page.click(`${CARD} .riga-appuntamento .grow`); await page.waitForTimeout(250);
   check((await page.locator(".testata h1").innerText()) === "I miei clienti" && (await page.locator("#app").innerText()).includes("Anna Bianchi"), "136: la riga grigia apre la scheda di Anna");
   check(!errori.length, "136: alle 9 nessun errore"); await ctx.close();
@@ -10706,8 +10721,8 @@ const controllaModello = async (pg, chi, vp) => {
   const cima = `${CARD} .appuntamento-cima`;
   check(await testoDi(cima) === "Tra 10 minuti × Alle 10 chiama Anna Cliente Per sapere come va con Shampoo Prova Fatto Più tardi",
     "136: alle 9:50 in cima «Tra 10 minuti · Alle 10 chiama Anna · Per sapere come va con Shampoo Prova» (" + await testoDi(cima) + ")");
-  check(await page.evaluate(c => { const card = document.querySelector(c); return card.querySelector(".appuntamento-cima") === card.querySelector(".prossima-cosa > :first-child")
-    && !card.innerText.includes("LA PROSSIMA COSA") && !card.innerText.toLowerCase().includes("la prossima cosa"); }, CARD), "136: l'appuntamento è la prima cosa, al posto di «La prossima cosa»");
+  check(await page.evaluate(c => { const card = document.querySelector(c); return card.querySelector(".appuntamento-cima") === card.firstElementChild
+    && !card.innerText.toLowerCase().includes("la prossima cosa"); }, CARD), "136: l'appuntamento è la prima cosa della lista");
   check(await quante(CARD, "Anna") === 1 && await quante(CARD, "Marco") === 1, "136: alle 9:50 Anna una volta sola, Marco sotto");
   check(!/si è trovat/i.test(await testoDi(cima)), "136: il motivo è neutro");
   check(await fuori360() === 0, "136: il blocco in cima sta nei 360 px");
@@ -10720,10 +10735,10 @@ const controllaModello = async (pg, chi, vp) => {
   check((await page.locator(".sheet h2").innerText()).includes("Com'è andata con Anna?"), "136: Fatto chiede com'è andata, come sempre");
   await page.click(".sheet button[data-r=come_trovato]"); await page.locator(".sheet").waitFor({ state:"detached" }); await page.waitForTimeout(300);
   check(!(await page.locator(".appuntamento-cima, .riga-appuntamento").count()), "136: dopo Fatto niente appuntamento in cima né riga grigia");
-  check((await testoDi(`${CARD} .prossima-cosa`)).startsWith("La prossima cosa 1 di 1 oggi × Marco Rossi Lista"), "136: dopo Fatto «La prossima cosa» è Marco (" + await testoDi(`${CARD} .prossima-cosa`) + ")");
+  check((await primaRiga()).startsWith("Marco Rossi Lista"), "136: dopo Fatto la prima riga è Marco (" + await primaRiga() + ")");
   check(await quante(CARD, "Anna") === 0 && await quante(CARD, "Marco") === 1, "136: dopo Fatto Anna non c'è più, Marco una volta");
   await page.locator(".toast").first().waitFor({ state:"detached" }).catch(() => {});
-  await foto("Dopo «Fatto»: la prossima cosa è Marco");
+  await foto("Dopo «Fatto»: la prima riga è Marco");
   check(!errori.length, "136: Fatto, nessun errore"); await ctx.close();
 
   // --- 3. alle 9:50 «Più tardi»: il foglio con l'ora vuota; alle 15:30 → riga grigia, Marco in cima
@@ -10736,7 +10751,7 @@ const controllaModello = async (pg, chi, vp) => {
   await page.fill(".sheet input[name=ora]", "15:30");
   await page.click(".sheet form[data-form=agenda] button.primary"); await page.locator(".sheet").waitFor({ state:"detached" }); await page.waitForTimeout(300);
   check(await testoDi(`${CARD} .riga-appuntamento .grow`) === "Alle 15:30 chiama Anna", "136: dopo Più tardi la riga grigia «Alle 15:30 chiama Anna» (" + await testoDi(`${CARD} .riga-appuntamento .grow`) + ")");
-  check((await testoDi(`${CARD} .prossima-cosa`)).includes("Marco Rossi") && !(await page.locator(".appuntamento-cima").count()), "136: dopo Più tardi in cima c'è Marco");
+  check((await primaRiga()).includes("Marco Rossi") && !(await page.locator(".appuntamento-cima").count()), "136: dopo Più tardi nessuno in cima, la prima riga è Marco");
   check(await quante(CARD, "Anna") === 1, "136: dopo Più tardi Anna una volta sola");
   await page.locator(".toast").first().waitFor({ state:"detached" }).catch(() => {});
   await foto("Dopo «Più tardi» (alle 15:30)");
@@ -10770,22 +10785,23 @@ const controllaModello = async (pg, chi, vp) => {
   await ctx.close();
 
   // --- 6. Seguimi acceso: tutto in cima a «Da fare oggi», nessun riquadro in più, nessuna persona due volte
-  const DF = "#app .card.da-fare-oggi";
+  const DF = "#app .lista-oggi";   // punto 5: le azioni del Seguimi nella stessa lista
   const lia = P(id(25), SG, "Lia Lista", { creato_il:"2026-10-01T10:00:00Z", prossima_data:"2026-12-04", prossima_per:"contatto" });
   await caso(SG, "f2".repeat(16), "09:50", persone(SG, 20, { prossima_ora:"10:00:00" }, [lia]), DF);
   check(await page.locator("#app .appuntamento-cima").count() === 1, "136: Seguimi: un solo blocco in cima");
-  check(await page.evaluate(df => !!document.querySelector(df + " > .appuntamento-cima"), DF), "136: Seguimi: l'appuntamento sta dentro «Da fare oggi»");
+  check(await page.evaluate(df => !!document.querySelector(df + " > .appuntamento-cima"), DF), "136: Seguimi: l'appuntamento sta dentro la lista di oggi");
   check((await testoDi(`${DF} .appuntamento-cima`)).startsWith("Tra 10 minuti × Alle 10 chiama Anna Cliente Per sapere come va con Shampoo Prova"), "136: Seguimi: «Alle 10 chiama Anna» in cima");
   check(await quante(DF, "Anna") === 1 && await quante(DF, "Lia Lista") === 1 && await quante(DF, "Marco") === 1, "136: Seguimi: Anna, Lia e Marco una volta sola (Lia non è anche follow-up)");
-  check(!(await page.locator("#app .card.oggi-lista:not(.da-fare-oggi) .appuntamento-cima, #app .card.oggi-lista:not(.da-fare-oggi) .riga-appuntamento").count()), "136: Seguimi: niente di ripetuto in un'altra lista");
-  await foto("Seguimi acceso · 9:50: in cima a «Da fare oggi»");
+  check(await page.locator("#app .card.oggi-lista").count() === 1 && !(await page.locator("#app .card.da-fare-oggi").count()), "136: Seguimi: una lista sola, niente di ripetuto");
+  await foto("Seguimi acceso · 9:50: in cima alla lista di oggi");
   await ctx.close();
   // Seguimi, Anna con il solo appuntamento (senza ordine) e senza ora: non sparisce più, è tra «Anche da sentire»
   await caso(SG, "f2".repeat(16), "09:00", persone(SG, 40, {}), DF);
-  check((await testoDi(`${DF} .anche`)).includes("Anna Bianchi"), "136: Seguimi: un cliente con il solo appuntamento è tra «Anche da sentire» (" + await testoDi(DF) + ")");
+  await tutteOggi(page);
+  check(await page.locator(`${DF} .oggi-riga`, { hasText:"Anna Bianchi" }).count() === 1, "136: Seguimi: un cliente con il solo appuntamento è tra le righe di oggi (" + await testoDi(DF) + ")");
   await ctx.close();
   await caso(SG, "f2".repeat(16), "09:00", persone(SG, 20, { prossima_ora:"18:00:00" }), DF);
-  check(await testoDi(`${DF} .riga-appuntamento .grow`) === "Alle 18 chiama Anna" && await quante(DF, "Anna") === 1, "136: Seguimi alle 9: la riga grigia in «Da fare oggi», Anna una volta");
+  check(await testoDi(`${DF} .riga-appuntamento .grow`) === "Alle 18 chiama Anna" && await quante(DF, "Anna") === 1, "136: Seguimi alle 9: la riga grigia nella lista di oggi, Anna una volta");
   await ctx.close();
 
   // --- 7. chi inizia (versione semplificata): nella card «La prossima cosa»; il passo del percorso aspetta
@@ -11026,6 +11042,111 @@ const controllaModello = async (pg, chi, vp) => {
   check(!err.length, "140: nessun errore nella pagina (" + err.join(" | ") + ")");
   await c.close();
   await tavola(S + "/e2e/140-leader-light.png", ritagli.light); await tavola(S + "/e2e/140-leader-dark.png", ritagli.dark, true);
+}
+
+
+// 141. Scheda Oggi semplice, punto 5 (5 dicembre 2026): la nuova scheda Oggi fuori dal percorso di partenza. Tre parti: la
+//      striscia in cima (apre «Il mio mese»), UNA lista (appuntamento in cima, al massimo 5 righe e «Altre N ›», ogni persona
+//      una volta, l'ordine dei motivi, «N su M fatte»), in fondo una cosa sola. Niente più «Da fare oggi», binari o «Da seguire
+//      oggi». Con Giulia «Due mesi dopo» e i Valenti a 360 px: circa una schermata, niente testi a capo, nessun doppione.
+{
+  const ritagli = { light:[], dark:[] };
+  const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
+  const pg = await c.newPage(); const err = [];
+  pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
+  await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });
+  /* le card di primo livello della scheda Oggi, la lista, i doppioni e le righe che vanno a capo */
+  const esame = () => pg.evaluate(() => {
+    const app = document.querySelector("#app"), barra = document.querySelector(".prova-barra");
+    const card = [...app.querySelectorAll(".card")].filter(c => !c.parentElement.closest(".card")).map(c => c.className);
+    const ids = [...app.querySelectorAll(".lista-oggi [data-id]")].filter(e => e.matches(".oggi-riga, .appuntamento-cima .prossima-titolo, .riga-appuntamento")).map(e => e.dataset.id);
+    const cat = [...app.querySelectorAll(".oggi-riga:not(.fatta)")].map(e => Number(e.dataset.cat));
+    const aCapo = [...app.querySelectorAll(".striscia-oggi small, .striscia-oggi b, .oggi-nome b, .oggi-motivo, .oggi-riga .btn, .abitudine-oggi, .oggi-conto, .oggi-altre .grow")]
+      .filter(e => { const g = document.createRange(); g.selectNodeContents(e);   // le righe vere del testo, non l'altezza del pulsante
+        const t = [...g.getClientRects()].filter(r => r.width > 1).map(r => r.bottom);   // testi più piccoli accanto non contano
+        return t.length > 1 && Math.max(...t) - Math.min(...t) > parseFloat(getComputedStyle(e).fontSize) * 0.9; })
+      .map(e => e.textContent.trim().slice(0, 30));
+    const fuori = [...app.querySelectorAll("*")].filter(e => e.getBoundingClientRect().right > 360.5).length;
+    const alto = document.documentElement.scrollHeight - (barra ? barra.getBoundingClientRect().height : 0);
+    return { card, ids, cat, aCapo, fuori, alto, righe:app.querySelectorAll(".oggi-riga").length };
+  });
+  const controlla = async chi => {
+    const e = await esame();
+    check(e.card.some(c => c.includes("lista-oggi")) && !e.card.some(c => /da-fare-oggi|oggi-strategia|da-seguire|cruscotto|serie|diario|card strategia/.test(c)),
+      `141 ${chi}: nella scheda Oggi solo la lista (e in fondo una cosa) (${e.card.join(" / ")})`);
+    check(await pg.locator(".striscia-oggi").count() === 1, `141 ${chi}: la striscia in cima`);
+    check(e.ids.length === new Set(e.ids).size, `141 ${chi}: nessuna persona due volte (${e.ids.join(",")})`);
+    check(e.righe <= 5, `141 ${chi}: al massimo 5 righe (${e.righe})`);
+    check(e.cat.every((x, i) => !i || x >= e.cat[i - 1]), `141 ${chi}: l'ordine dei motivi (${e.cat.join(",")})`);
+    check(!e.aCapo.length && !e.fuori, `141 ${chi}: a 360 px niente va a capo o esce (${e.aCapo.join(" | ")})`);
+    check(e.alto <= 780 * 1.5, `141 ${chi}: al massimo una schermata e mezza (${e.alto} px, ${(e.alto / 780).toFixed(1)} schermate)`);
+    check(await pg.locator(".per-iniziare, .domanda-installa, .domanda-notifiche, .domanda-condividi, .domanda-obiettivi").count() <= 1, `141 ${chi}: in fondo una cosa sola`);
+    return e;
+  };
+  const foto = async titolo => { await pg.evaluate(() => window.scrollTo(0, 0)); await pg.waitForTimeout(150);
+    for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(120);
+      ritagli[tema].push({ titolo, png:await pg.screenshot({ clip:{ x:0, y:0, width:360, height:780 } }) }); }
+    await pg.emulateMedia({ colorScheme:"light" }); };
+
+  /* Giulia «Due mesi dopo» */
+  await pg.goto(BASE + "prova/"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=giulia]");
+  await pg.getByText("ti diamo il benvenuto in Growup").waitFor();
+  await pg.click(".prova-barra [data-prova=due-mesi]");
+  await pg.getByText("Ciao Giulia").waitFor(); await pg.waitForTimeout(400);
+  const eg = await controlla("Giulia");
+  const striscia = (await pg.locator(".striscia-oggi").innerText()).replace(/\s+/g, " ");
+  check(/VP mappa \d+ \w+/.test(striscia) && /contatti/.test(striscia) && /piani/.test(striscia) && /settiman/.test(striscia) && !striscia.includes("%"),
+    "141 Giulia: la striscia con VP e data della mappa, contatti, piani e serie (" + striscia + ")");
+  check(await pg.locator(".lista-oggi .oggi-conto").count() === 1 && /^\d+ su \d+ fatte( · Da seguire oggi\s*\?)?$/.test((await pg.locator(".lista-oggi .oggi-conto").innerText()).replace(/\s+/g, " ").trim()), "141 Giulia: «N su M fatte» in fondo alla lista");
+  await foto("Giulia, due mesi dopo");
+  if(await pg.locator(".oggi-altre").count()){
+    const prima = eg.righe;
+    await pg.click(".oggi-altre");
+    check(await pg.locator(".oggi-riga").count() > prima, "141 Giulia: «Altre N ›» apre la lista intera");
+    await pg.click(".oggi-altre");
+    check(await pg.locator(".oggi-riga").count() === prima, "141 Giulia: «Mostra meno» la richiude");
+  }
+  /* la striscia apre «Il mio mese» */
+  await pg.click(".striscia-oggi");
+  check(await pg.locator("button[data-act=sez-io][data-sez=guida][aria-pressed=true]").count() === 1 && await pg.locator(".cruscotto").count() === 1, "141: la striscia apre «Il mio mese»");
+  await pg.click("button[data-act=sez-io][data-sez=giorno]");
+  /* il tocco su una riga apre la scheda della persona */
+  const prima = pg.locator(".oggi-riga .oggi-apri").first(), act = await prima.getAttribute("data-act");
+  await prima.click(); await pg.waitForTimeout(300);
+  check(act === "ds-apri" ? await pg.locator(".scheda, .testata h1", { hasText:/Scheda|Gruppo/ }).count() > 0 : await pg.locator("#app").count() === 1, "141: il tocco su una riga apre la scheda (" + act + ")");
+
+  /* i Valenti (leader): la striscia con VP di gruppo e percentuale */
+  await pg.click(".prova-barra [data-prova=scegli]"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=valenti]");
+  await pg.locator(".lista-oggi").waitFor(); await pg.waitForTimeout(400);
+  await controlla("Valenti");
+  check(/VP di gruppo · \d+ \w+/.test(await pg.locator(".striscia-oggi").innerText()) && (await pg.locator(".striscia-oggi .striscia-c.vp b").innerText()).includes("%"),
+    "141 Valenti: nella striscia VP di gruppo e percentuale");
+  await foto("Valenti (leader)");
+  /* le abitudini: chi dichiara dal 15% le ha spente, quindi nessuna riga */
+  check(!(await pg.locator(".oggi-abitudini").count()) || await pg.evaluate(() => window.GROWUP_TEST.obiettivoAbitudine("formazione") > 0 || window.GROWUP_TEST.obiettivoAbitudine("sponsor") > 0),
+    "141 Valenti: la riga delle abitudini solo con le abitudini accese");
+  check(!err.length, "141: nessun errore nella pagina (" + err.join(" | ") + ")");
+  await c.close();
+
+  /* chi non ha nessuno da sentire oggi: una sola riga che porta alla Lista */
+  const salva = DB.partners.slice();
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, invitoPer("R", "Vera Vuota", "7913901")));
+  await page.locator("form[data-form=ingresso]").waitFor();
+  await page.selectOption("select[name=qualifica]", "pin:15");
+  await page.check("input[name=privacy]"); await page.click("form button.primary");
+  await page.getByText("Dove vuoi arrivare?").waitFor();
+  await page.fill("input[name=cifra]", "1500"); await page.fill("input[name=entro]", (new Date().getFullYear() + 1) + "-09");
+  await page.fill("textarea[name=perche]", "Per la famiglia"); await page.click("form[data-form=obiettivo] button.primary");
+  await page.locator(".lista-oggi").waitFor();
+  check((await page.locator(".lista-oggi").innerText()).includes("Oggi nessuno da sentire. Scegli qualcuno dalla tua Lista") && !(await page.locator(".oggi-riga").count())
+    && !(await page.locator(".oggi-abitudini").count()), "141 vuota: «Oggi nessuno da sentire» e nessuna riga (abitudini spente dal 15%)");
+  await page.click(".lista-oggi .oggi-vuota");
+  check(await page.locator("button[data-act=vista-persone][aria-selected=true], button[data-act=vista-persone].on").count() === 1, "141 vuota: la riga porta alla Lista");
+  await ctx.close();
+  DB.partners = salva;
+  await tavola(S + "/e2e/141-scheda-oggi-light.png", ritagli.light); await tavola(S + "/e2e/141-scheda-oggi-dark.png", ritagli.dark, true);
 }
 
 await browser.close();

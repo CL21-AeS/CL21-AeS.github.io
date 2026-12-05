@@ -104,6 +104,8 @@ const alMese = async pg => { const b = pg.locator("button[data-act=sez-io][data-
 /* la strategia sta nella scheda Obiettivo (punto 3): ci si va anche con una finestra o una festa aperta sopra */
 const alObiettivo = async pg => { const b = pg.locator("button[data-act=vista-obiettivo][aria-selected=false]");
   if(await b.count()) await b.first().evaluate(e => e.click()); };
+/* la lista di oggi (punto 5) mostra al massimo 5 righe: «Altre N ›» apre le altre */
+const tutteOggi = async pg => { const b = pg.locator(".lista-oggi .oggi-altre[aria-expanded=false]"); if(await b.count()) await b.click(); };
 const alGiorno = async pg => { if(await pg.locator("button[data-act=sez-io][data-sez=giorno][aria-pressed=false]").count())
   await pg.locator("button[data-act=sez-io][data-sez=giorno]").first().click(); };
 const apriRiga = async (pg, act) => { const b = pg.locator(`button[data-act=${act}]`).first();
