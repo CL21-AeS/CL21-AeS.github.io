@@ -1667,9 +1667,9 @@ function vHome(){
   ${vMioMese()}
   ${vPromemoriaChiusura()}
   ${vOggi()}` : `
-  ${vInFondo()}
-  ${st.seguimi.attivo && oggiSeguimi() ? vOggiPerTe() : vOggiLista()}
-  ${vDaSeguire()}`}
+  ${vStrisciaOggi()}
+  ${vListaOggi()}
+  ${vInFondo()}`}
   `;
 }
 
@@ -5443,7 +5443,7 @@ function perGiornoEOra(a, b){
    non si tocca Fatto o Più tardi, ma un appuntamento che entra nel suo promemoria gli passa davanti. Negli altri momenti una
    riga grigia con il prossimo appuntamento di oggi («Alle 18 chiama Anna») e «La prossima cosa» resta quella di sempre.
    Lo stesso appuntamento non si vede mai in due punti: chi è in cima o nella riga grigia esce dalle righe sotto.
-   Solo i dati dell'agenda, niente database. Usato da vBinari, vOggiLista e vOggiPerTe. */
+   Solo i dati dell'agenda, niente database. Usato da vListaOggi e, nel percorso di partenza, da vOggiLista e vOggiPerTe. */
 const CIMA_MIN = 30, CIMA_MAX = 120, CIMA_ADESSO = 15;
 function minutiDi(t){ const [h, m] = String(t).slice(0, 5).split(":").map(Number); return h * 60 + (m || 0); }
 function minutiAdesso(){ return minutiDi(fmtOra.format(new Date())); }
@@ -8543,6 +8543,8 @@ Object.assign(AZIONI, {
     st.verificaMese = nuovo === m0 ? null : nuovo; render(); },
   "guida-sett"(el){ st.guidaSett = Math.max(-SETTIMANE_INDIETRO, Math.min(0, (st.guidaSett || 0) + Number(el.dataset.d))); render(); },
   "sez-io"(el){ st.sezIo = el.dataset.sez; render(); window.scrollTo(0, 0); },
+  /* la striscia dei numeri in cima alla scheda Oggi apre «Il mio mese» */
+  "striscia-mese"(){ st.sezIo = "guida"; render(); window.scrollTo(0, 0); },
   "guida-vai"(el){ const d = el.dataset.dove;
     if(d === "lista" || d === "clienti"){ st.vista = "persone"; st.sezPersone = d; st.personaId = null; st.invitoId = null; }
     else if(d === "gruppo") st.vista = "gruppo";
@@ -8700,6 +8702,153 @@ function vOggiPerTe(){
       <span class="fr" aria-hidden="true">›</span></button>` : ""}
   </div>`;
 }
+/* ==== Scheda Oggi semplice, punto 5 (5 dicembre 2026, scelta di Stefano) ====
+   Fuori dal percorso di partenza la scheda Oggi risponde a una sola domanda: «chi sento oggi e perché». Tre parti:
+   a) una striscia sottile in cima (VP del mese con la data della mappa, contatti e piani della settimana con l'obiettivo, la
+      serie in settimane; per chi ha dichiarato il 21% VP di gruppo e percentuale): toccandola si apre «Il mio mese»;
+   b) UNA lista senza titolo: in cima, grande, l'appuntamento con l'ora (come prima: vAppuntamentoCima e la riga grigia), poi al
+      massimo 5 righe e «Altre N ›». Ordine: 1. appuntamenti in ritardo, 2. persone del gruppo da sentire (i motivi di «Da
+      seguire oggi», le persone che aiuti e le linee vicine alla soglia), 3. clienti da sentire, 4. contatti della Lista (le
+      azioni del Seguimi, o senza Seguimi chi ha la data di oggi), 5. complimenti. Ogni persona UNA volta: vince il primo motivo.
+      Le abitudini del Seguimi in una riga a parte (non conta nelle 5); in fondo «N su M fatte»;
+   c) in fondo UNA cosa sola: la domanda del giorno o «Per iniziare» (vInFondo).
+   Prende il posto di «Da fare oggi», «Anche da sentire», «Altri N in corso nella Lista», dei binari e di «Da seguire oggi»:
+   i dati e le azioni sono gli stessi di prima (stesse funzioni, stessi data-act). */
+const RIGHE_OGGI = 5;
+function giornoBreve(d){ const g = String(d).slice(0, 10); return `${Number(g.slice(8))} ${MESI[Number(g.slice(5, 7)) - 1].slice(0, 3)}`; }
+function vStrisciaOggi(){
+  const m = meseDi(oggi()), n = numeriMese(m), g = st.goal || {}, s = serie(), leader = vistaLeader();
+  const al = n.mappa && n.mappa.dati_al ? giornoBreve(fmtGiorno.format(new Date(n.mappa.dati_al))) : "";
+  const quando = al ? (leader ? `di gruppo · ${al}` : `mappa ${al}`) : "nessuna mappa";
+  const cella = (v, sotto, extra) => `<span class="striscia-c${extra || ""}"><b class="num">${v}</b><small>${sotto}</small></span>`;
+  const vp = n.mappa ? (leader ? `${num(Math.round(n.gruppo))}${n.percentuale != null ? ` · ${num(n.percentuale)}%` : ""}` : num(n.personali)) : "—";
+  const conObj = (f, ob) => `${num(f)}<small class="su">/${num(Number(ob) || 0)}</small>`;
+  return `<button class="striscia-oggi" data-act="striscia-mese" aria-label="Apri Il mio mese">
+    ${cella(vp, `VP ${esc(quando)}`, " vp")}
+    ${cella(conObj(fattoSettimana("contatto"), g.obiettivo_contatti), "contatti")}
+    ${cella(conObj(fattoSettimana("piano"), g.obiettivo_piani), "piani")}
+    ${cella(num(s.fila || 0), s.fila === 1 ? "settimana" : "settimane")}
+    <span class="fr" aria-hidden="true">›</span></button>`;
+}
+/* le righe della lista di oggi: { id, cat, nome, tag, motivo, apri:{ act, id }, azione, fatta } (azione: HTML del pulsante) */
+function righeOggi(){
+  const v = vociOggi(), ap = appuntamentoOggi(v.oggi), g = st.seguimi && st.seguimi.attivo ? oggiSeguimi() : null;
+  const out = [], viste = new Set([...ap.ids]);
+  const metti = r => { if(!r.id || viste.has(r.id)) return; viste.add(r.id); out.push(r); };
+  const spunta = (p, k) => `<button class="spunta-oggi" data-act="${inAgenda(p) ? "agenda-fatto" : "prossima-fatto"}" data-k="${k}" data-id="${esc(p.id)}" aria-label="Fatto: ${esc(p.nome)}"></button>`;
+  /* le azioni di sempre: Fatto (o Segna il passo / Apri per i clienti) e la × «Togli dalla scheda Oggi» */
+  const togli = p => `<button class="x" data-act="togli-da-io" data-id="${esc(p.id)}" aria-label="Togli ${esc(p.nome)} dalla scheda Oggi">×</button>`;
+  const lista = (p, cat, motivo) => ({ id:p.id, cat, nome:p.nome, tag:["Lista", "tag tag-lista"], motivo, apri:{ act:"apri-persona", id:p.id }, azione:spunta(p, "lista") + togli(p) });
+  const cliente = (x, cat, motivo) => ({ id:x.p.id, cat, nome:x.p.nome, tag:["Cliente", "tag tag-cliente"], motivo, apri:{ act:"apri-cliente", id:x.p.id }, azione:spunta(x.p, "cliente") + togli(x.p) });
+  /* 1. in ritardo: chi ha una data passata, e gli appuntamenti di oggi con l'ora già passata che non sono in cima */
+  const passati = new Set(appuntamentiConOra(v.oggi).filter(x => x.stato === "passato").map(x => x.p.id));
+  for(const x of v.oggi){
+    const p = x.p, ritardo = p.prossima_data && p.prossima_data < oggi(), oraPassata = passati.has(p.id);
+    if(!ritardo && !oraPassata) continue;
+    const quando = ritardo ? `In ritardo dal ${dataIt(p.prossima_data)}` : alleOra(p.prossima_ora).replace(/^A/, "Era a");
+    metti(x.k === "cliente" ? cliente(x, 1, [quando, x.motivo].filter(Boolean).join(" · ")) : lista(p, 1, `${esc(quando)} · ${esc(TIPI_PASSO[passoProposto(p)].nome)}`));
+  }
+  /* 2. il gruppo: i motivi di «Da seguire oggi» (non i complimenti), le persone che aiuti, le linee vicine alla soglia */
+  let ds = [], b = null;
+  try{ ds = haPartnerSotto() ? daSeguireOggi() : []; }catch(e){}
+  try{ b = binariOggi(); }catch(e){}
+  const fattiS = fattiOggiStrategia();
+  const gruppo = r => ({ id:r.id, cat:2, nome:r.nome, tag:r.tipo === "complimento" ? ["✓ Complimento", "v"] : ["! Da sentire", "g"],
+    motivo:esc(r.motivo) + (r.anche ? ` · ✓ Complimento: ${esc(r.anche)}` : ""), apri:{ act:"ds-apri", id:r.id }, ds:true,
+    azione:`<button class="btn small" data-act="ds-fatto" data-id="${esc(r.id)}" aria-label="Fatto: ${esc(r.nome)}">Fatto</button>` });
+  for(const r of ds) if(r.tipo !== "complimento") metti(gruppo(r));
+  for(const x of (b ? b.persone.concat(b.fatturato) : [])){
+    if(x.k === "aiuta" && !fattiS.has(x.p.id)) metti({ id:x.p.id, cat:2, nome:x.p.nome, tag:["La aiuti", "s"],
+      motivo:`${x.n ? `Linea ${x.n} · ` : ""}${esc(ptbObiettivo(x.p.id) ? ptbCorto(x.ptb) : testoVersoTappa(versoTappa(x.p.id)))}`, apri:{ act:"ds-apri", id:x.p.id },
+      azione:`<button class="btn small" data-act="strategia-oggi-fatto" data-id="${esc(x.p.id)}" aria-label="Fatto: ${esc(x.p.nome)}">Fatto</button>` });
+    if(x.k === "linea" && x.l.id && !fattiS.has(x.l.id)) metti({ id:x.l.id, cat:2, nome:x.l.nome, tag:["! Vicina", "g"],
+      motivo:`Linea ${x.l.n || ""} · mancano ${num(x.l.manca)} VP per ${num(x.l.soglia)}`, apri:{ act:"ds-apri", id:x.l.id },
+      azione:`<button class="btn small" data-act="strategia-oggi-fatto" data-id="${esc(x.l.id)}" aria-label="Fatto: ${esc(x.l.nome)}">Fatto</button>` });
+  }
+  /* 3 e 4. con il Seguimi le sue azioni (clienti, poi contatti e follow-up: la spunta si mette da sola); senza, la lista di oggi */
+  if(g){
+    const persona = id => (st.persone || []).find(x => x.id === id) || null;
+    const azioni = (g.azioni || []).filter(a => a.id && (a.tipo === "cliente" || a.tipo === "contatto" || a.tipo === "followup"));
+    const riga = a => { const p = persona(a.id); if(!p || !p.nome) return null; const fatta = azioneFatta(a), cl = a.tipo === "cliente";
+      return { id:p.id, cat:cl ? 3 : 4, nome:p.nome, tag:cl ? ["Cliente", "tag tag-cliente"] : [SEGUIMI_TIPI[a.tipo], "tag tag-lista"], motivo:motivoAzione(a, p),
+        apri:{ act:cl ? "apri-cliente" : "apri-persona", id:p.id }, fatta,
+        azione:`<span class="spunta-oggi${fatta ? " si" : ""}" aria-label="${fatta ? "Fatto" : "Da fare"}">${fatta ? "✓" : ""}</span>` }; };
+    for(const a of azioni.filter(a => a.tipo === "cliente")){ const r = riga(a); if(r) metti(r); }
+    for(const x of v.oggi.filter(x => x.k === "cliente")) metti(cliente(x, 3, esc(x.motivo)));
+    for(const a of azioni.filter(a => a.tipo !== "cliente")){ const r = riga(a); if(r) metti(r); }
+    for(const x of v.oggi.filter(x => x.k === "lista")) metti(lista(x.p, 4, motivoVoce(x)));
+  } else {
+    for(const x of v.oggi.filter(x => x.k === "cliente")) metti(cliente(x, 3, esc(x.motivo)));
+    for(const x of v.oggi.filter(x => x.k === "lista")) metti(lista(x.p, 4, motivoVoce(x)));
+  }
+  /* 5. i complimenti */
+  for(const r of ds) if(r.tipo === "complimento") metti(Object.assign(gruppo(r), { cat:5 }));
+  /* da fare prima, poi le azioni del Seguimi già fatte (con la spunta); dentro, l'ordine dei motivi */
+  return { ap, g, righe:out.filter(r => !r.fatta).concat(out.filter(r => r.fatta)) };
+}
+/* il Path to Bronze in breve, per una riga della lista di oggi (la data della mappa è nella striscia) */
+function ptbCorto(ptb){
+  if(!ptb) return "";
+  if(ptb.completo) return "✓ Path to Bronze fatto";
+  if(ptb.personali == null) return "Path to Bronze";
+  return `${num(ptb.personali)}/${num(ptb.vpPersonali)} VP · ${Math.min(ptb.fatte, ptb.richieste)}/${ptb.richieste} linee nuove`;
+}
+/* «N su M fatte»: le persone della lista di oggi viste su questo telefono (chi esce dalla lista perché fatto resta contato) */
+const chiaveOggiVisti = () => "growup-team.oggi-visti." + st.profilo.id;
+function contaFatteOggi(daFareIds, fatteIds){
+  let m = null;
+  try{ m = JSON.parse(leggiLocale(chiaveOggiVisti()) || "null"); }catch(e){}
+  const visti = new Set(m && m.giorno === oggi() ? m.ids || [] : []), n0 = visti.size;
+  for(const id of daFareIds.concat(fatteIds)) visti.add(id);
+  /* chi è tolto dalla scheda Oggi (×) non conta */
+  for(const p of (st.persone || []).concat(clientiTutti())) if(p.nascosta_io) visti.delete(p.id);
+  if(visti.size !== n0 || !m || m.giorno !== oggi()) salvaLocale(chiaveOggiVisti(), JSON.stringify({ giorno:oggi(), ids:[...visti] }));
+  return { fatte:visti.size - daFareIds.filter(id => visti.has(id)).length, tot:visti.size };
+}
+/* le abitudini del Seguimi, in una riga: la formazione sparisce per il giorno, la chiamata con lo sponsor per la settimana */
+function vAbitudiniOggi(){
+  if(!st.profilo) return "";
+  const sett = [0, 1, 2, 3, 4, 5, 6].map(i => piuGiorni(settimana(), i)).filter(d => d <= oggi());
+  const l = [["formazione", "Formazione", obiettivoAbitudine("formazione") > 0 && !fattoIl("formazione", oggi())],
+    ["sponsor", "Chiamata con lo sponsor", obiettivoAbitudine("sponsor") > 0 && !sett.some(d => fattoIl("sponsor", d))]].filter(x => x[2]);
+  if(!l.length) return "";
+  return `<li class="oggi-abitudini"><span class="small">Abitudini:</span>${l.map(([k, nome], i) => `${i ? `<span class="small" aria-hidden="true">·</span>` : ""}
+    <button class="abitudine-oggi" data-act="guida-spunta" data-k="${k}" data-giorno="${oggi()}" aria-pressed="false" aria-label="Fatto: ${esc(nome)}">${esc(nome)} <span aria-hidden="true">○</span></button>`).join("")}</li>`;
+}
+function rigaOggi(r){
+  return `<li class="oggi-riga${r.fatta ? " fatta" : ""}" data-cat="${r.cat}" data-id="${esc(r.id)}">
+    <button class="oggi-apri" data-act="${r.apri.act}" data-id="${esc(r.apri.id)}"><span class="oggi-nome"><b>${esc(r.nome)}</b>
+      ${r.tag ? `<span class="pill mini ${r.tag[1]}">${esc(r.tag[0])}</span>` : ""}</span>
+      ${r.motivo ? `<span class="small oggi-motivo">${r.motivo}</span>` : ""}</button>
+    ${r.azione || ""}</li>`;
+}
+function vListaOggi(){
+  const { ap, g, righe } = righeOggi();
+  /* il Seguimi: quante azioni fatte si salvano come prima (l'upline vede i numeri se la persona lo condivide) */
+  if(g){ const r = riepilogoOggi(g);
+    if(r.fatte !== g.fatte || JSON.stringify(r.per) !== JSON.stringify(g.per_tipo || {})){
+      g.fatte = r.fatte; g.per_tipo = r.per; clearTimeout(salvaOggiT);
+      salvaOggiT = setTimeout(() => api.salvaSeguimiGiorno({ giorno:g.giorno, azioni:g.azioni, proposte:g.proposte, fatte:g.fatte, per_tipo:g.per_tipo }).catch(() => {}), 300); } }
+  const tutte = !!st.oggiTutte, viste = tutte ? righe : righe.slice(0, RIGHE_OGGI), altre = righe.length - viste.length;
+  const daFareIds = righe.filter(r => !r.fatta).map(r => r.id).concat([...ap.ids]), conto = contaFatteOggi(daFareIds, righe.filter(r => r.fatta).map(r => r.id));
+  const abitudini = vAbitudiniOggi(), cima = conAppuntamenti(ap, ap.cima ? vAppuntamentoCima(ap.cima) : "");
+  const vuota = !righe.length && !ap.cima && !ap.dopo;
+  /* il «?» di «Da seguire oggi» (chi compare e perché) resta, accanto al conto, quando nella lista c'è qualcuno del gruppo */
+  const ds = righe.some(r => r.ds);
+  return `<div class="card oggi-lista lista-oggi">
+    ${cima}
+    ${vuota ? `<button class="riga-apri oggi-vuota" data-act="guida-vai" data-dove="lista"><span class="grow">Oggi nessuno da sentire. Scegli qualcuno dalla tua Lista</span>
+      <span class="fr" aria-hidden="true">›</span></button>` : ""}
+    ${viste.length || abitudini ? `<ul class="oggi-righe">${viste.map(rigaOggi).join("")}${abitudini}</ul>` : ""}
+    ${altre > 0 ? `<button class="riga-apri oggi-altre" data-act="oggi-tutte" aria-expanded="false"><span class="grow">Altre ${num(altre)}</span><span class="fr" aria-hidden="true">›</span></button>`
+      : tutte && righe.length > RIGHE_OGGI ? `<button class="riga-apri oggi-altre" data-act="oggi-tutte" aria-expanded="true"><span class="grow">Mostra meno</span><span class="fr" aria-hidden="true">▴</span></button>` : ""}
+    ${conto.tot || ds ? `<p class="small oggi-conto con-aiuto">${conto.tot ? `${num(conto.fatte)} su ${num(conto.tot)} fatte` : ""}${
+      ds ? `${conto.tot ? " · " : ""}Da seguire oggi ${aiutoBtn("da-seguire")}` : ""}</p>` : ""}
+    ${ds ? aiutoTesto("da-seguire", testoAiutoDaSeguire()) : ""}
+  </div>`;
+}
+Object.assign(AZIONI, { "oggi-tutte"(){ st.oggiTutte = !st.oggiTutte; render(); } });
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { righeOggi });
 /* Seguimi e condivisione con l'upline: stanno nel Profilo (dalla consegna 3 del piano Io) */
 function vSeguimiProfilo(){
   const s = st.seguimi, sw = (act, on, testo, sotto) => `<button class="interruttore" data-act="${act}" role="switch" aria-checked="${on}">
@@ -9563,14 +9712,13 @@ document.addEventListener("visibilitychange", async () => {
   aggiornaAttivita();
 });
 
-/* ==== La tua strategia, punto 4: «Oggi per la tua strategia», al posto della lista di oggi, in due binari ====
+/* ==== La tua strategia, punto 4: i motivi dei due binari (binariOggi), oggi nella lista unica della scheda Oggi ====
    Solo a partenza completata (con il percorso di partenza, e nei primi 30 giorni semplificati, tutto resta com'è).
    PERSONE (Lista): le caselle vuote portano alla Lista con il motivo («per una nuova linea», «per la linea 2»); per le
    persone che aiuti «Senti…» con il loro Path to Bronze; gli appuntamenti della Lista; i motivi di «Da seguire oggi».
    FATTURATO (clienti e VP): i propri clienti (appuntamenti e da sentire); negli ultimi 10 giorni del mese anche le linee
    vicine alla soglia della tappa (meno del 10% che manca, come in «Da seguire oggi») e chi è vicino alla percentuale.
-   Con il Seguimi acceso «Da fare oggi» sta subito sopra i binari (vIoInCima), che non ripetono Lista e Clienti. */
-function binariAttivi(){ return !!st.profilo && !percorsoAttivo() && st.vista === "io"; }
+   Il riquadro dei binari non c'è più (5 dicembre 2026): righeOggi prende da qui le persone che aiuti e le linee vicine. */
 const chiaveOggiStrategia = () => "growup-team.strategia-oggi." + st.profilo.id;
 function fattiOggiStrategia(){
   try{ const m = JSON.parse(leggiLocale(chiaveOggiStrategia()) || "null"); return m && m.giorno === oggi() ? new Set(m.fatti || []) : new Set(); }catch(e){ return new Set(); }
@@ -9627,50 +9775,6 @@ function testoTappaBreve(pid){
   const v = versoTappa(pid);
   return `${testoVersoTappa(v)} · ${v.mappa ? testoMappaStrategia(v.mese, v.datiAl) : testoMappa(meseDi(oggi()), null)}`;
 }
-function rigaBinario(x){
-  if(x.k === "lista") return rigaPersona(x.p, true, "Lista");
-  if(x.k === "cliente") return rigaCliente(x.y);
-  if(x.k === "scegli") return `<li class="bin-riga"><span class="grow"><b>Come vuoi lavorare?</b><br><span class="small">La tua strategia aspetta la tua scelta</span></span>
-    <button class="btn small" data-act="strategia-apri">Scegli</button></li>`;
-  if(x.k === "casella"){
-    if(x.tipo === "libera") return `<li class="bin-riga"><span class="grow"><b>${x.quante === 1 ? "Una casella da scegliere" : `${num(x.quante)} caselle da scegliere`}</b>
-      <br><span class="small">nella tua strategia</span></span><button class="btn small" data-act="strategia-cambia">Scegli</button></li>`;
-    const titolo = x.tipo === "nuova_linea" ? (x.quante === 1 ? "Un nome per una nuova linea" : `${num(x.quante)} nomi per nuove linee`)
-      : `Un nome in profondità${x.n ? ` per la linea ${x.n}` : ""}`;
-    return `<li class="bin-riga"><span class="grow"><b>${esc(titolo)}</b><br><span class="small">${x.tipo === "nuova_linea" ? "Nuova linea frontale · da trovare"
-      : `Nuovo in profondità · da trovare${x.nome ? ` (${esc(x.nome)})` : ""}`}</span></span>
-      <button class="btn small" data-act="strategia-lista" data-motivo="${esc(x.motivo)}">Lista ›</button></li>`;
-  }
-  if(x.k === "aiuta") return `<li class="bin-riga"><span class="grow"><b>Senti ${esc(x.p.nome)}</b><br><span class="small">Persona che aiuti${x.n ? ` · linea ${x.n}` : ""}</span><br><span class="small">${esc(ptbObiettivo(x.p.id) ? testoPtbBreve(x.ptb) : testoTappaBreve(x.p.id))}</span></span>
-    <span class="bin-azioni"><button class="btn small" data-act="ds-apri" data-id="${esc(x.p.id)}" aria-label="Apri la scheda di ${esc(x.p.nome)}">Apri scheda</button>
-    <button class="btn small" data-act="strategia-oggi-fatto" data-id="${esc(x.p.id)}" aria-label="Fatto: ${esc(x.p.nome)}">Fatto</button></span></li>`;
-  if(x.k === "linea"){ const l = x.l, apri = l.id && st.struttura.some(p => p.id === l.id);
-    return `<li class="bin-riga"><span class="grow"><b>Linea ${l.n || ""} · ${esc(l.nome)}</b> <span class="pill g mini">! Vicina</span>
-      <br><span class="small">Mancano ${num(l.manca)} VP per ${num(l.soglia)} · ${esc(testoMappaStrategia(x.s.recente.mese, x.s.recente.datiAl))}</span></span>
-      ${apri ? `<button class="btn small" data-act="ds-apri" data-id="${esc(l.id)}" aria-label="Apri la scheda di ${esc(l.nome)}">Apri scheda</button>` : ""}</li>`; }
-  return "";
-}
-/* una riga di «Da seguire oggi», come nel riquadro di prima (stesse classi, stessi pulsanti) */
-function rigaDaSeguire(r){
-  return `<li class="ds-${r.tipo}" data-id="${esc(r.id)}">
-      <div class="ds-testa"><b class="ds-nome">${esc(r.nome)}</b>
-        <span class="pill ${r.tipo === "complimento" ? "v" : "g"} ds-tag">${r.tipo === "complimento" ? "✓ Complimento" : "! Da sentire"}</span></div>
-      <span class="small ds-motivo">${esc(r.motivo)}</span>
-      ${r.anche ? `<span class="small ds-anche"><span class="ds-segno" aria-hidden="true">✓</span> Complimento: ${esc(r.anche)}</span>` : ""}
-      <div class="ds-azioni"><button class="btn small" data-act="ds-apri" data-id="${esc(r.id)}" aria-label="Apri la scheda di ${esc(r.nome)}">Apri scheda</button>
-        <button class="btn small" data-act="ds-fatto" data-id="${esc(r.id)}" aria-label="Fatto: ${esc(r.nome)}">Fatto</button></div></li>`;
-}
-/* i motivi di «Da seguire oggi» dentro un binario: in Persone con il «?» di sempre */
-function vDsBlocco(l, conAiuto){
-  if(!l.length) return "";
-  return `<div class="ds-blocco">${conAiuto ? `<div class="spread"><span class="con-aiuto"><span class="small"><b>Da seguire oggi</b></span>${aiutoBtn("da-seguire")}</span>
-      <span class="small">${l.length === 1 ? "1 persona" : `${num(l.length)} persone`}</span></div>
-    ${aiutoTesto("da-seguire", testoAiutoDaSeguire())}` : ""}
-    <ul class="da-seguire-l">${l.map(x => rigaDaSeguire(x.r)).join("")}</ul></div>`;
-}
-/* La card: in cima «La prossima cosa» come nella lista di oggi (il primo di oggi, Lista o Cliente, con Fatto / Segna il
-   passo / Più tardi), poi i due binari con il resto; in fondo «Prossimi giorni e in corso». Stessa classe della lista di
-   oggi (oggi-lista): tutto quello che si faceva da lì si fa ancora. */
 /* «Oggi per la tua strategia» (i binari Persone e Fatturato) non c'è più (5 dicembre 2026, scelta di Stefano): «La tua
    strategia» sta nella scheda Obiettivo e i motivi dei binari (binariOggi) finiscono nella lista unica della scheda Oggi. */
 /* nella Lista, il motivo per cui ci si arriva dalla strategia */

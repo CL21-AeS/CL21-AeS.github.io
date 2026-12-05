@@ -578,6 +578,32 @@ p.con-aiuto{display:flex}
 .oggi-per-te li.fatta .grow{opacity:.6}
 .spunta-oggi{flex:none;width:26px;height:26px;border-radius:99px;border:2px solid var(--line);background:var(--card);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;padding:0}
 .spunta-oggi.si{background:var(--verde);border-color:var(--verde)}
+/* scheda Oggi semplice, punto 5: la striscia in cima e la lista unica di oggi */
+.striscia-oggi{display:flex;align-items:center;gap:4px;width:100%;margin:0 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:14px;
+  background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.striscia-oggi .striscia-c{flex:1 1 0;min-width:0;display:flex;flex-direction:column;line-height:1.15}
+.striscia-oggi .striscia-c.vp{flex:1.7 1 0}
+.striscia-oggi .striscia-c b{font-size:15px;white-space:nowrap}
+.striscia-oggi .striscia-c small{font-size:11px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.striscia-oggi .striscia-c small.su{display:inline;font-size:12px;color:var(--ink3)}
+.striscia-oggi .fr{flex:none;color:var(--ink3)}
+.oggi-righe{list-style:none;margin:0;padding:0}
+.oggi-righe>li{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.oggi-righe>li:first-child{border-top:0}
+.appuntamento-cima+.oggi-righe>li:first-child,.riga-appuntamento+.oggi-righe>li:first-child{border-top:1px solid var(--line)}
+.oggi-riga .oggi-apri{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:2px 0;border:0;background:none;
+  color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:40px;justify-content:center}
+.oggi-riga .oggi-nome{display:flex;align-items:center;gap:6px;max-width:100%;min-width:0}
+.oggi-riga .oggi-nome b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oggi-riga .oggi-nome .pill{flex:none}
+.oggi-riga .oggi-motivo{color:var(--ink2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oggi-riga .btn.small{flex:none}
+.oggi-riga.fatta .oggi-apri{opacity:.6}
+.oggi-riga button.x{width:30px;height:30px;font-size:18px;margin-right:-6px}
+.oggi-abitudini{flex-wrap:wrap;column-gap:6px;row-gap:2px}
+.abitudine-oggi{border:0;background:none;padding:4px 0;font:inherit;font-size:13px;color:var(--ink);cursor:pointer;min-height:32px;white-space:nowrap}
+.oggi-altre{margin-top:2px}
+.oggi-conto{margin:6px 0 0;color:var(--ink3)}
 button.spunta-oggi{cursor:pointer}
 .motivo-oggi{display:inline-block;margin-top:2px;line-height:1.35;overflow-wrap:anywhere}
 .tipo-oggi{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
@@ -1101,20 +1127,6 @@ html,body{overflow-x:clip}
 .festa-caselle li{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;border:1px dashed rgba(255,255,255,.35)}
 .festa-caselle .casella-tipo{color:#e8dcc6}
 /* Oggi per la tua strategia (punto 4): i due binari, Persone e Fatturato */
-.oggi-strategia{display:flex;flex-direction:column;gap:10px}
-.oggi-strategia .prossima-cosa{display:flex;flex-direction:column;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--line)}
-.binario-oggi h3{font-family:var(--f-titoli);font-size:20px}
-.binario-oggi+.binario-oggi{border-top:1px solid var(--line);padding-top:10px}
-.bin-l{margin:4px 0 0}
-.bin-riga{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
-.bin-l>li:first-child{border-top:0}
-.bin-riga .grow{min-width:0}
-.bin-riga{flex-wrap:wrap}
-.bin-riga .grow{flex:1 1 0}
-.bin-riga .bin-azioni{display:flex;gap:8px;flex:1 0 100%}
-.bin-riga .bin-azioni .btn{flex:1}
-.ds-blocco{margin-top:8px}
-.oggi-strategia .prossima-azioni{grid-template-columns:1fr auto}
 /* L'appuntamento in cima a Io (4 dicembre 2026) e la riga grigia del prossimo impegno di oggi */
 .appuntamento-cima{display:flex;flex-direction:column;gap:4px}
 .oggi-per-te .appuntamento-cima{margin-top:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
@@ -1126,8 +1138,6 @@ html,body{overflow-x:clip}
 .riga-appuntamento .grow{min-width:0}
 .riga-appuntamento .fr{color:var(--ink3);font-size:18px;flex:none}
 .riga-appuntamento:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
-.oggi-strategia .prossima-azioni .btn{white-space:nowrap}
-.bin-riga .segno-ok{color:var(--verde);font-weight:800}
 .card.motivo-lista{display:flex;align-items:center;gap:10px;border:2px dashed var(--scelta)}
 /* la festa del Path to Bronze (strategia, punto 5): dopo, le sue linee nuove in cima alla strategia */
 .dopo-ptb{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;border:1px solid var(--verde)}

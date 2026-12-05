@@ -22,11 +22,20 @@
   apre, e **«Il mio mese»** (dal 5 dicembre 2026 al posto della Verifica: pulsanti «Oggi» / «Il mio mese» in cima alla
   scheda Oggi), con, in quest'ordine, l'anello dei VP con la tappa e i numeri della settimana, le abitudini, la serie, la
   tabella Stabilità CL21 con «Su cosa lavorare», il diario, i prossimi giorni e in corso, «La mia analisi» in fondo (nel
-  percorso di partenza «Il mio mese» mostra la Verifica di prima). «Da fare oggi» (le azioni del Seguimi) compare in «Oggi»
-  solo per chi ha scelto «Seguimi giorno per giorno» nel **Profilo** (dove c'è anche la scelta di condividere
-  con l'upline). L'«Analisi della persona» è una pagina a parte, aperta solo a richiesta (da «Il mio mese» e dalla scheda
+  percorso di partenza «Il mio mese» mostra la Verifica di prima). **La scheda Oggi** (5 dicembre 2026, fuori dal percorso
+  di partenza) risponde a «chi sento oggi e perché» in circa una schermata a 360 px: in cima una striscia di numeri
+  (`vStrisciaOggi`: VP e data della mappa, per i leader VP di gruppo e %, contatti e piani della settimana sull'obiettivo,
+  la serie in settimane) che apre «Il mio mese»; poi **una lista sola** (`righeOggi` / `vListaOggi`): l'appuntamento in
+  cima e la riga grigia come prima, poi al massimo 5 righe e «Altre N ›», in quest'ordine: in ritardo → gruppo (i motivi
+  di «Da seguire oggi», le persone che aiuti, le linee vicine) → clienti → Lista → complimenti. Ogni persona una volta
+  sola, il motivo sotto il nome, le azioni di sempre (Fatto, × «Togli dalla scheda Oggi»; «Più tardi» resta
+  sull'appuntamento in cima, per gli altri c'è l'agenda nella scheda della persona). Le abitudini in una riga a parte
+  (non contano nelle 5), «N su M fatte» sotto la lista; vuota: «Oggi nessuno da sentire. Scegli qualcuno dalla tua
+  Lista ›». In fondo una cosa sola (la domanda del giorno o «Per iniziare», `vInFondo`). Le azioni del Seguimi («Da fare
+  oggi») entrano nella stessa lista solo per chi ha scelto «Seguimi giorno per giorno» nel **Profilo** (dove c'è anche
+  la scelta di condividere con l'upline). Nel percorso di partenza la scheda Oggi resta quella di prima. L'«Analisi della persona» è una pagina a parte, aperta solo a richiesta (da «Il mio mese» e dalla scheda
   partner): solo dati, senza calcoli né consigli.
-  Eccezione voluta da Stefano (13 novembre 2026): **«Da seguire oggi»** in «Oggi», solo per chi ha qualcuno sotto
+  Eccezione voluta da Stefano (13 novembre 2026): **«Da seguire oggi»** in «Oggi» (dal 5 dicembre 2026 righe della lista unica), solo per chi ha qualcuno sotto
   (`haPartnerSotto`): le persone che segue e che oggi hanno un motivo, compreso **un complimento da fare**. Mostra solo il
   fatto (chi e perché), mai come fare; il testo non deve far credere che contatti o piani facciano ottenere la percentuale.
   Eccezione voluta da Stefano (18 novembre 2026): **«La tua strategia»** a partenza completata, dal 5 dicembre 2026
