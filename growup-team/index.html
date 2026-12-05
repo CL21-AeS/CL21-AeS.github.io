@@ -541,6 +541,7 @@ ul.stabilita .tuo b,ul.stabilita .tuo .campo-cl21{font-family:var(--f-numeri);fo
 .voci-passi li.fatta b{color:var(--ink3);text-decoration:line-through;font-weight:600}
 .passo-aperto{background:var(--wash, var(--bg));border-radius:12px;padding:10px 12px;margin:8px 0 2px 32px}
 .stato-attesa{display:flex;gap:8px;align-items:center;font-size:13px;border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
+.avviso-attesa .stato-attesa{border-top:0;margin-top:0;padding-top:0}
 .aiuto-btn{flex:none;width:24px;height:24px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink2);
   font:800 12px/1 var(--f-testo);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;vertical-align:middle}
 .aiuto-btn.on{background:var(--scelta);border-color:var(--scelta);color:var(--scelta-ink)}
@@ -677,6 +678,9 @@ span.una-riga{display:inline-block;vertical-align:bottom}
   font-size:13px;font-weight:800;color:#fff}
 .per-iniziare-l li.fatto .segno{background:var(--progresso);border-color:var(--progresso)}
 .per-iniziare-l li.fatto b{color:var(--ink2)}
+/* scheda Oggi semplice, punto 1: il link da salvare si apre sotto la sua riga */
+.per-iniziare-l li.per-iniziare-corpo{display:block;border-top:0;padding:10px 12px;margin:0 0 4px 34px}
+.per-iniziare-l li .btn.small{flex:none}
 .tessere.tre{grid-template-columns:repeat(3,minmax(0,1fr))}
 .tessere.tre{gap:8px}
 .tessere.tre .tessera{padding:10px}

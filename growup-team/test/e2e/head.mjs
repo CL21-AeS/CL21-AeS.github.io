@@ -105,7 +105,7 @@ const apriMese = async pg => { const b = pg.locator("button[data-act=apri-mese]"
 const apriDopo = pg => apriRiga(pg, "apri-dopo");
 /* consegna 6: «Da dove parti?» è un blocco vero: cifra, mese e perché, poi «Inizia il mio percorso» */
 const perche = async pg => {
-  await pg.getByText("Da dove parti?").waitFor();
+  await pg.getByText("Dove vuoi arrivare?").waitFor();
   await pg.fill("form[data-form=obiettivo] input[name=cifra]", "300");
   await pg.fill("form[data-form=obiettivo] input[name=entro]", (new Date().getFullYear() + 1) + "-06");
   await pg.fill("form[data-form=obiettivo] textarea[name=perche]", "Per la famiglia");
