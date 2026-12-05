@@ -33,7 +33,11 @@
   (non contano nelle 5), «N su M fatte» sotto la lista; vuota: «Oggi nessuno da sentire. Scegli qualcuno dalla tua
   Lista ›». In fondo una cosa sola (la domanda del giorno o «Per iniziare», `vInFondo`). Le azioni del Seguimi («Da fare
   oggi») entrano nella stessa lista solo per chi ha scelto «Seguimi giorno per giorno» nel **Profilo** (dove c'è anche
-  la scelta di condividere con l'upline). Nel percorso di partenza la scheda Oggi resta quella di prima. L'«Analisi della persona» è una pagina a parte, aperta solo a richiesta (da «Il mio mese» e dalla scheda
+  la scelta di condividere con l'upline). Nel percorso di partenza la scheda Oggi resta quella di prima. **Regola**: la scheda Oggi
+  sta in circa una schermata a 360 px, al massimo una e mezza (lo controlla la sezione 141 dei test con Giulia «Due mesi
+  dopo» e i Valenti: niente doppioni, niente testi a capo). Una cosa nuova per la scheda Oggi va in «Il mio mese», nella
+  scheda della persona o come motivo di una riga, non in un riquadro in più. Misure e come tornare indietro: `STATO.md`,
+  «La scheda Oggi semplice». L'«Analisi della persona» è una pagina a parte, aperta solo a richiesta (da «Il mio mese» e dalla scheda
   partner): solo dati, senza calcoli né consigli.
   Eccezione voluta da Stefano (13 novembre 2026): **«Da seguire oggi»** in «Oggi» (dal 5 dicembre 2026 righe della lista unica), solo per chi ha qualcuno sotto
   (`haPartnerSotto`): le persone che segue e che oggi hanno un motivo, compreso **un complimento da fare**. Mostra solo il
