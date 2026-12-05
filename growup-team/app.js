@@ -682,7 +682,7 @@ const CONSIGLI = {
       "Proponi un prodotto che usi tu e racconta come ti trovi: è il modo più semplice per iniziare."] },
   fermo:{
     io:["Questo mese non ci sono ancora VP personali: si riparte dal tuo ordine e da quelli dei tuoi clienti.",
-      "Guarda i clienti da sentire nella pagina Io: chi sta finendo un prodotto è il primo da chiamare."],
+      "Guarda i clienti da sentire nella scheda Oggi: chi sta finendo un prodotto è il primo da chiamare."],
     lui:["Questo mese non ha ancora VP personali.", "Più che i numeri, conta capire come sta: fissa una chiamata e ascolta prima di proporre."] },
   personali:{
     io:["Per la tappa servono {vp_personali} VP personali: te ne mancano {manca}.",
@@ -1446,7 +1446,7 @@ function vIngresso(){
       <p class="small" style="margin-top:0">Il tuo nome e il tuo codice Amway Partner li ha già scritti chi ti ha invitato: l'app li usa
         per metterti al posto giusto nel gruppo.</p>
       ${campiQualifica(true)}
-      <p class="nota">Dichiara il punto giusto: è una tua responsabilità e lo potrai correggere tu dalla pagina Io.</p>
+      <p class="nota">Dichiara il punto giusto: è una tua responsabilità e lo potrai correggere tu dalla scheda Oggi.</p>
 
       <label class="check"><input type="checkbox" name="privacy" required>
         <span>Ho letto l'<button type="button" class="btn link" data-act="privacy" style="min-height:0;padding:0">informativa privacy</button>
@@ -1530,7 +1530,7 @@ function vBarraFissa(){
 function vSelettore(){
   return `<div class="schede" role="tablist" aria-label="Pagina">
     <button role="tab" aria-selected="${st.vista === "obiettivo"}" class="${st.vista === "obiettivo" ? "on" : ""}" data-act="vista-obiettivo">Obiettivo</button>
-    <button role="tab" aria-selected="${st.vista === "io"}" class="${st.vista === "io" ? "on" : ""}" data-act="vista-io">Io</button>
+    <button role="tab" aria-selected="${st.vista === "io"}" class="${st.vista === "io" ? "on" : ""}" data-act="vista-io">Oggi</button>
     <button role="tab" aria-selected="${st.vista === "persone"}" class="${st.vista === "persone" ? "on" : ""}" data-act="vista-persone">Persone</button>
     <button role="tab" aria-selected="${st.vista === "gruppo" || st.vista === "scheda"}" class="${st.vista === "gruppo" || st.vista === "scheda" ? "on" : ""}" data-act="vista-gruppo">Gruppo</button>
   </div>`;
@@ -2528,7 +2528,7 @@ function vFesta(){
     ${versioneSemplice() ? `<p class="festa-tutta-app"><b>Ora hai tutta l'app.</b></p>` : ""}
     <ul class="festa-l">${voci.map(([t, d]) => `<li><span class="segno" aria-hidden="true">✓</span><span><b>${t}</b>${d ? `<br><span class="small">${esc(d)}</span>` : ""}</span></li>`).join("")}</ul>
     ${vStrategiaFesta()}
-    <p class="small">Da oggi la pagina Io è il tuo cruscotto e il Seguimi ti accompagna giorno per giorno, con le azioni di ogni giorno.
+    <p class="small">Da adesso la scheda Oggi è il tuo cruscotto e il Seguimi ti accompagna giorno per giorno, con le azioni di ogni giorno.
       Se non lo vuoi, lo togli dal Profilo.</p>
     <button class="btn primary wide" data-act="festa-fine">Vai al cruscotto</button>
   </div>`;
@@ -2667,7 +2667,7 @@ function motivoVoce(x){
 function rigaCliente(x){
   return `<li class="su-io"><button class="persona" data-act="apri-cliente" data-id="${esc(x.p.id)}">
       <span class="grow"><b>${esc(x.p.nome)}</b> <span class="pill mini tag tag-cliente">Cliente</span><br><span class="small${inAgenda(x.p) ? " agenda-testo" : ""}">${esc(x.motivo)}</span></span></button>
-      <button class="x" data-act="togli-da-io" data-id="${esc(x.p.id)}" aria-label="Togli ${esc(x.p.nome)} da Io">×</button></li>`;
+      <button class="x" data-act="togli-da-io" data-id="${esc(x.p.id)}" aria-label="Togli ${esc(x.p.nome)} dalla scheda Oggi">×</button></li>`;
 }
 function vOggiLista(){
   const v = vociOggi(), altri = v.presto.length + v.corso.length, aperto = !!st.dopoAperto, percorso = prossimaPercorso();
@@ -2683,7 +2683,7 @@ function vOggiLista(){
     ${dalPercorso.act ? `<div class="prossima-azioni"><button class="btn primary" data-act="${dalPercorso.act}"${dalPercorso.dove ? ` data-dove="${dalPercorso.dove}"` : ""}>${esc(dalPercorso.btn)}</button></div>` : ""}`
     : prima ? `<div class="spread"><span class="eyebrow pesca">La prossima cosa</span>
       <span class="row" style="gap:6px;align-items:center"><span class="small">1 di ${totale} oggi</span>
-      <button class="x" data-act="togli-da-io" data-id="${esc(prima.p.id)}" aria-label="Togli ${esc(prima.p.nome)} da Io">×</button></span></div>
+      <button class="x" data-act="togli-da-io" data-id="${esc(prima.p.id)}" aria-label="Togli ${esc(prima.p.nome)} dalla scheda Oggi">×</button></span></div>
     <button class="prossima-titolo" data-act="${prima.k === "cliente" ? "apri-cliente" : "apri-persona"}" data-id="${esc(prima.p.id)}">${esc(prima.p.nome)}
       <span class="pill mini tag tag-${prima.k}">${prima.k === "cliente" ? "Cliente" : "Lista"}</span></button>
     <p class="small${inAgenda(prima.p) ? " agenda-testo" : ""}" style="margin:0">${prima.k === "cliente" ? esc(motivoVoce(prima)) : motivoVoce(prima)}</p>
@@ -4201,7 +4201,7 @@ function analizzaReport(rep, piuRecente){
   if(io.codice_amway !== prima.codice)
     return { errore:`Questo report è di ${prima.nome} (${prima.codice}), ma il tuo codice nell'app è ${io.codice_amway}. `
       + `Ognuno importa il report scaricato dal proprio accesso al sito Amway. Se il report è tuo, il codice nell'app è sbagliato: `
-      + (io.is_admin ? "correggilo in fondo alla pagina Io." : "chiedi a Stefano e Alessia di correggerlo.") };
+      + (io.is_admin ? "correggilo in fondo alla scheda Oggi." : "chiedi a Stefano e Alessia di correggerlo.") };
   /* 049: il perimetro. Valgono solo le righe che, di sponsor in sponsor nel file, risalgono a chi importa: la mia mappa
      contiene solo me e la mia downline, una riga che non ci arriva (file modificato) si ignora. Il database fa lo stesso. */
   const collegati = new Set([prima.codice]);
@@ -5457,7 +5457,7 @@ function vAppuntamentoCima(c){
   const titolo = c.stato === "passato" ? azioneAppuntamento(p).replace(/^./, x => x.toUpperCase()) : `${alleOra(p.prossima_ora)} ${azioneAppuntamento(p)}`;
   return `<div class="appuntamento-cima" data-stato="${c.stato}">
     <div class="spread"><span class="eyebrow pesca">${esc(quandoCima(c))}</span>
-      <button class="x" data-act="togli-da-io" data-id="${esc(p.id)}" aria-label="Togli ${esc(p.nome)} da Io">×</button></div>
+      <button class="x" data-act="togli-da-io" data-id="${esc(p.id)}" aria-label="Togli ${esc(p.nome)} dalla scheda Oggi">×</button></div>
     <button class="prossima-titolo" data-act="${kc ? "apri-cliente" : "apri-persona"}" data-id="${esc(p.id)}">${esc(titolo)}
       <span class="pill mini tag tag-${kc ? "cliente" : "lista"}">${kc ? "Cliente" : "Lista"}</span></button>
     ${motivo ? `<p class="small motivo-cima" style="margin:0">${esc(motivo)}</p>` : ""}
@@ -5510,7 +5510,7 @@ function rigaPersona(p, suIo, tag){
           ? ` · <span class="${inAgenda(p) ? "agenda-testo" : ""}">${esc(quandoAgenda(p))}</span>` : fermo ? ` · <span class="fermo-testo">fermo da ${fermo} giorni</span>` : ""}`}${scadenzaDi(p.id) !== null ? ` · <span class="scade">${testoScadenza(scadenzaDi(p.id))}</span>` : ""}</span></span>
       ${p.esito ? (p.esito === "partner" || p.esito === "cliente" ? `<span class="esito-si" role="img" aria-label="${ESITI[p.esito]}">✓</span>` : "")
         : `<span class="punti" aria-hidden="true">${FASI.map((x, i) => `<i class="${i <= indiceFase(p.fase) ? "on" : ""}"></i>`).join("")}</span>`}
-    </button>${suIo ? `<button class="x" data-act="togli-da-io" data-id="${esc(p.id)}" aria-label="Togli ${esc(p.nome)} da Io">×</button>` : btnAgenda(p)}</li>`;
+    </button>${suIo ? `<button class="x" data-act="togli-da-io" data-id="${esc(p.id)}" aria-label="Togli ${esc(p.nome)} dalla scheda Oggi">×</button>` : btnAgenda(p)}</li>`;
 }
 
 function vPersone(){
@@ -5612,8 +5612,8 @@ function vPersona(){
       <button class="x" data-act="togli-passo" data-id="${esc(s.id)}" aria-label="Togli il passo">×</button></li>`).join("")}</ul>`
       : `<p class="muted" style="margin:6px 0 0">Ancora nessun passo. Il primo è il contatto.</p>`}
   </div>
-  <div class="row" style="gap:6px;justify-content:center">
-    ${p.fase !== "lista" ? `<button class="btn small ghost" data-act="${p.nascosta_io ? "rimetti-in-io" : "togli-da-io"}" data-id="${esc(p.id)}">${p.nascosta_io ? "Rimetti in Io" : "Togli da Io"}</button>` : ""}
+  <div class="row wrap" style="gap:6px;justify-content:center">
+    ${p.fase !== "lista" ? `<button class="btn small ghost" data-act="${p.nascosta_io ? "rimetti-in-io" : "togli-da-io"}" data-id="${esc(p.id)}">${p.nascosta_io ? "Rimetti nella scheda Oggi" : "Togli dalla scheda Oggi"}</button>` : ""}
     <button class="btn small ghost" data-act="persona-cancella">Togli dalla lista</button>
   </div>`;
 }
@@ -5940,7 +5940,7 @@ async function togliAppuntamento(p, daIo){
     await api.modificaPersona(p.id, Object.assign({}, AGENDA_VUOTA, daIo ? { nascosta_io:true } : {}));
     if(g) await salvaAzioniOggi(g, (g.azioni || []).filter(a => !(a.tipo === "followup" && a.id === p.id)));
     await dopoPersone();
-    toast(daIo ? `Appuntamento con ${nome} tolto da Io` : "Tolto dall'agenda", async () => {
+    toast(daIo ? `Appuntamento con ${nome} tolto dalla scheda Oggi` : "Tolto dall'agenda", async () => {
       try{
         await api.modificaPersona(p.id, prima);
         if(g && azioniPrima) await salvaAzioniOggi(g, azioniPrima);
@@ -6507,11 +6507,11 @@ Object.assign(AZIONI, {
     /* con un appuntamento in agenda: si toglie davvero (agenda e Io), con conferma e Annulla */
     const p = st.persone.find(x => x.id === el.dataset.id);
     if(p && p.prossima_data) return togliAppuntamento(p, true);
-    try{ await api.modificaPersona(el.dataset.id, { nascosta_io:true }); await dopoPersone(`${nomeSaluto((st.persone.find(x => x.id === el.dataset.id) || {}).nome || "")} tolto da Io`); }
+    try{ await api.modificaPersona(el.dataset.id, { nascosta_io:true }); await dopoPersone(`${nomeSaluto((st.persone.find(x => x.id === el.dataset.id) || {}).nome || "")} tolto dalla scheda Oggi`); }
     catch(e){ toast(messaggio(e)); }
   },
   async "rimetti-in-io"(el){
-    try{ await api.modificaPersona(el.dataset.id, { nascosta_io:false }); await dopoPersone("Di nuovo in Io"); }
+    try{ await api.modificaPersona(el.dataset.id, { nascosta_io:false }); await dopoPersone("Di nuovo nella scheda Oggi"); }
     catch(e){ toast(messaggio(e)); }
   },
   async "persona-cancella"(){
@@ -7415,7 +7415,7 @@ function vCliente(){
   </div>` : ""}
   <div class="row wrap" style="gap:6px;justify-content:center">
     <button class="btn small ghost" data-act="apri-persona" data-id="${esc(p.id)}">Il suo percorso nella lista</button>
-    <button class="btn small ghost" data-act="${p.nascosta_io ? "rimetti-in-io" : "togli-da-io"}" data-id="${esc(p.id)}">${p.nascosta_io ? "Rimetti in Io" : "Togli da Io"}</button>
+    <button class="btn small ghost" data-act="${p.nascosta_io ? "rimetti-in-io" : "togli-da-io"}" data-id="${esc(p.id)}">${p.nascosta_io ? "Rimetti nella scheda Oggi" : "Togli dalla scheda Oggi"}</button>
     <button class="btn small ghost" data-act="cliente-non-compra">${p.non_compra ? "Torna cliente" : "Non compra più"}</button>
   </div>`;
 }
@@ -7516,7 +7516,7 @@ function vSheetClienti(s){
       <div class="row" style="gap:8px">
         <label class="field grow"><span>Giorno</span><input name="giorno" type="number" min="1" max="31" inputmode="numeric" value="${esc(gg ? Number(gg) : "")}"></label>
         <label class="field grow"><span>Mese</span><select name="mese"><option value=""></option>${MESI_LUNGHI.map((x, i) => `<option value="${i + 1}"${Number(mm) === i + 1 ? " selected" : ""}>${x}</option>`).join("")}</select></label></div>
-      <p class="nota">Senza anno. Qualche giorno prima te lo ricordo su Io, con gli auguri pronti.</p>
+      <p class="nota">Senza anno. Qualche giorno prima te lo ricordo nella scheda Oggi, con gli auguri pronti.</p>
       <div class="row" style="margin-top:16px">${annulla}<button class="btn primary grow">Salva</button></div>
     </form>`; }
   if(s === "durata" && st.durataCodice){ const nome = (st.righe.find(r => r.codice === st.durataCodice) || {}).nome || st.durataCodice;
@@ -8620,7 +8620,7 @@ function vOggiPerTe(){
     ${anche.length ? `<div class="blocco-numeri anche"><h3>Anche da sentire</h3>
       <ul class="persone">${anche.map(x => `<li class="su-io"><button class="persona" data-act="${x.cliente ? "apri-cliente" : "apri-persona"}" data-id="${esc(x.p.id)}">
         <span class="grow"><span class="tipo-oggi">${esc(x.etichetta)}</span><br><b>${esc(x.p.nome)}</b>${x.motivo ? `<br><span class="small">${esc(x.motivo)}</span>` : ""}</span></button>
-        <button class="x" data-act="togli-da-io" data-id="${esc(x.p.id)}" aria-label="Togli ${esc(x.p.nome)} da Io">×</button></li>`).join("")}</ul></div>` : ""}
+        <button class="x" data-act="togli-da-io" data-id="${esc(x.p.id)}" aria-label="Togli ${esc(x.p.nome)} dalla scheda Oggi">×</button></li>`).join("")}</ul></div>` : ""}
     ${altri ? `<button class="riga-apri" data-act="guida-vai" data-dove="lista"><span class="grow">${altri === 1 ? "Un'altra persona in corso" : `Altri ${altri} in corso`} nella Lista</span>
       <span class="fr" aria-hidden="true">›</span></button>` : ""}
   </div>`;
@@ -9599,7 +9599,7 @@ function vBinari(){
   const pp = prima && (prima.k === "cliente" ? prima.y.p : prima.p), kc = prima && prima.k === "cliente";
   const testa = prima ? `<div class="spread"><span class="eyebrow pesca">La prossima cosa</span>
       <span class="row" style="gap:6px;align-items:center"><span class="small">1 di ${totale} oggi</span>
-      <button class="x" data-act="togli-da-io" data-id="${esc(pp.id)}" aria-label="Togli ${esc(pp.nome)} da Io">×</button></span></div>
+      <button class="x" data-act="togli-da-io" data-id="${esc(pp.id)}" aria-label="Togli ${esc(pp.nome)} dalla scheda Oggi">×</button></span></div>
     <button class="prossima-titolo" data-act="${kc ? "apri-cliente" : "apri-persona"}" data-id="${esc(pp.id)}">${esc(pp.nome)}
       <span class="pill mini tag tag-${kc ? "cliente" : "lista"}">${kc ? "Cliente" : "Lista"}</span></button>
     <p class="small${inAgenda(pp) ? " agenda-testo" : ""}" style="margin:0">${kc ? esc(motivoVoce(prima.y)) : motivoVoce({ k:"lista", p:pp })}</p>
