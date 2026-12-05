@@ -1220,10 +1220,13 @@ begin
       alle63 timestamptz := (fine63 + time '08:31') at time zone 'Europe/Rome';
       mesi63 text[] := array['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
       del63 date;
+      prima63 numeric := (select vp_mancanti from public.notifiche_previste where partner_id = b and giorno = fine63);
     begin
       insert into public.monthly_goals (partner_id, mese, obiettivo_vp) values (b, date_trunc('month', oggi39)::date, 150)
         on conflict (partner_id, mese) do update set obiettivo_vp = 150;
-      insert into public.notifiche_previste (partner_id, giorno, vp_mancanti) values (b, fine63, 999);
+      -- il penultimo giorno del mese fine63 è oggi39 e la riga di B c'è già: si aggiorna e alla fine si rimette com'era
+      insert into public.notifiche_previste (partner_id, giorno, vp_mancanti) values (b, fine63, 999)
+        on conflict (partner_id, giorno) do update set vp_mancanti = 999;
       del63 := (select (dati_al at time zone 'Europe/Rome')::date from public.numeri_mese where partner_id = b and mese = date_trunc('month', oggi39)::date);
       execute 'set local role service_role';
       corpo39 := (select corpo from public.notifiche_da_inviare(alle63) where partner_id = b and chiave like 'mattino-%');
@@ -1239,6 +1242,11 @@ begin
       execute 'reset role';
       perform growup_test.ok(coalesce(corpo39, '') not like '%VP%', '063: senza la mappa del mese niente «mancano X VP»');
       update public.numeri_mese set mese = mese + interval '1 year' where partner_id = b and mese = (date_trunc('month', oggi39) - interval '1 year')::date;
+      if prima63 is null then
+        delete from public.notifiche_previste where partner_id = b and giorno = fine63;
+      else
+        update public.notifiche_previste set vp_mancanti = prima63 where partner_id = b and giorno = fine63;
+      end if;
     end;
     delete from public.notifiche_telefoni; delete from public.notifiche_previste; delete from public.notifiche_inviate;
   end;
