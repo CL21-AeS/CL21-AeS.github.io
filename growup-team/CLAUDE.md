@@ -19,12 +19,14 @@
   proporla a meno che Stefano non la chieda.
 - L'app non dà suggerimenti nelle schermate di tutti i giorni: mostra dati, percorso e mancanze. Eccezioni, che si
   aprono solo a richiesta: il riquadro «Come arrivarci» (pagina Obiettivo e scheda partner), chiuso finché non lo si
-  apre, e la **Verifica** (ex Guida: pulsante «Verifica» in cima a Io, separata da «Il mio giorno»), con la tabella
-  Stabilità CL21, le abitudini e «La mia analisi» in fondo. «Da fare oggi» (le azioni del Seguimi) compare in «Il mio
-  giorno» solo per chi ha scelto «Seguimi giorno per giorno» nel **Profilo** (dove c'è anche la scelta di condividere
-  con l'upline). L'«Analisi della persona» è una pagina a parte, aperta solo a richiesta (dalla Verifica e dalla scheda
+  apre, e **«Il mio mese»** (dal 5 dicembre 2026 al posto della Verifica: pulsanti «Oggi» / «Il mio mese» in cima alla
+  scheda Oggi), con, in quest'ordine, l'anello dei VP con la tappa e i numeri della settimana, le abitudini, la serie, la
+  tabella Stabilità CL21 con «Su cosa lavorare», il diario, i prossimi giorni e in corso, «La mia analisi» in fondo (nel
+  percorso di partenza «Il mio mese» mostra la Verifica di prima). «Da fare oggi» (le azioni del Seguimi) compare in «Oggi»
+  solo per chi ha scelto «Seguimi giorno per giorno» nel **Profilo** (dove c'è anche la scelta di condividere
+  con l'upline). L'«Analisi della persona» è una pagina a parte, aperta solo a richiesta (da «Il mio mese» e dalla scheda
   partner): solo dati, senza calcoli né consigli.
-  Eccezione voluta da Stefano (13 novembre 2026): **«Da seguire oggi»** in «Il mio giorno», solo per chi ha qualcuno sotto
+  Eccezione voluta da Stefano (13 novembre 2026): **«Da seguire oggi»** in «Oggi», solo per chi ha qualcuno sotto
   (`haPartnerSotto`): le persone che segue e che oggi hanno un motivo, compreso **un complimento da fare**. Mostra solo il
   fatto (chi e perché), mai come fare; il testo non deve far credere che contatti o piani facciano ottenere la percentuale.
   Eccezione voluta da Stefano (18 novembre 2026): **«La tua strategia»** in cima a Io (a partenza completata; dal 28 novembre
@@ -47,7 +49,7 @@
   il suo promemoria (tra 30 minuti e 2 ore prima), resta in cima a ora passata finché non si tocca Fatto o Più tardi; prima, una
   riga grigia sopra «La prossima cosa». Motivo neutro, mai la stessa persona due volte. Una sola regola: `appuntamentoOggi()`.
 - **Versione semplificata per chi inizia**: nei primi 30 giorni del percorso di partenza una parte dell'app si nasconde
-  (Verifica, Storico, percorso completo dell'Obiettivo, Gruppo senza partner sotto). La regola sta
+  («Il mio mese», Storico, percorso completo dell'Obiettivo, Gruppo senza partner sotto). La regola sta
   in una sola funzione, `versioneSemplice()` in `app.js`: ogni cosa nuova da nascondere a chi inizia passa da lì. Si
   nasconde e basta (niente lucchetti, niente database); admin, avviati e chi ha finito il percorso vedono tutto.
 - **Le mappe dei mesi chiusi** (4 dicembre 2026): Amway non le cambia più, quindi il mese di una mappa lo decide solo il report

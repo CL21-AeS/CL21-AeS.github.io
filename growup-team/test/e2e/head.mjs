@@ -40,7 +40,7 @@ const invitoPer = (da, nome, codice, extra) => {
 const errori = [];
 /* se un passo si blocca (per esempio un file dell'app che non arriva), si vede perché e il test esce con errore */
 process.on("uncaughtException", e => { console.log("FAIL: test interrotto:", String(e).split("\n")[0],
-    ((e && e.stack || "").split("\n").find(r => r.includes("test.mjs")) || "").trim());
+    ((e && e.stack || "").split("\n").filter(r => r.includes("test.mjs")).join(" | ") || ""));
   if(errori.length) console.log("ERRORI CONSOLE:", errori); process.exit(1); });
 let ok = 0; const check = (c, m) => { if(!c){ console.log("FAIL:", m); process.exitCode = 1; } else { ok++; } };
 const browser = await chromium.launch();
@@ -95,12 +95,24 @@ const delGiornoIt = d => { const g = giornoMappaIt(d), n = parseInt(g, 10); retu
 const riapri = async page => { await page.evaluate(() => sessionStorage.setItem("__test_db", JSON.stringify(window.__DBOUT || window.__DB))); await page.reload(); };
 const sync = async page => Object.assign(DB, await page.evaluate(() => JSON.parse(JSON.stringify(window.__DBOUT || window.__DB))));
 /* ottimizzazione 1: tappa e diario si aprono toccandoli; gli ordini stanno nel foglio «Ordini» */
+/* scheda Oggi semplice, punto 2 (5 dicembre 2026): numeri, tappa, serie, diario e «Prossimi giorni e in corso» stanno in
+   «Il mio mese»; se nella scheda Oggi la riga non c'è, si passa a «Il mio mese» */
+/* con una finestra aperta il pulsante si tocca da sotto (come se la finestra fosse stata aperta da «Il mio mese») */
+const alMese = async pg => { const b = pg.locator("button[data-act=sez-io][data-sez=guida][aria-pressed=false]");
+  if(!(await b.count())) return;
+  if(await pg.locator(".sheet").count()) await b.first().evaluate(e => e.click()); else await b.first().click(); };
+const alGiorno = async pg => { if(await pg.locator("button[data-act=sez-io][data-sez=giorno][aria-pressed=false]").count())
+  await pg.locator("button[data-act=sez-io][data-sez=giorno]").first().click(); };
 const apriRiga = async (pg, act) => { const b = pg.locator(`button[data-act=${act}]`).first();
   if(await pg.locator(".sheet").count()) return;
+  if(!(await b.count())) await alMese(pg);
   if(await b.getAttribute("aria-expanded") === "false") await b.click(); };
-const apriTappa = pg => apriRiga(pg, "apri-tappa");
+/* la tappa sta nei numeri di «Il mio mese»: si apre se è sullo schermo (per guardarla: prima alMese) */
+const tappaMese = async pg => { await alMese(pg); await apriRiga(pg, "apri-tappa"); };
+const apriTappa = async pg => { if(await pg.locator("button[data-act=apri-tappa]").count()) await apriRiga(pg, "apri-tappa"); };
 /* consegna 2: «Il mio mese» e «Prossimi giorni e in corso» sono righe che si aprono */
-const apriMese = async pg => { const b = pg.locator("button[data-act=apri-mese]").first();   // anche con un foglio aperto sopra
+const apriMese = async pg => { if(!(await pg.locator(".sheet").count()) && !(await pg.locator("button[data-act=apri-mese], .mio-mese").count())) await alMese(pg);
+  const b = pg.locator("button[data-act=apri-mese]").first();   // anche con un foglio aperto sopra
   if(await b.count() && await b.getAttribute("aria-expanded") === "false") await b.evaluate(x => x.click()); };
 const apriDopo = pg => apriRiga(pg, "apri-dopo");
 /* consegna 6: «Da dove parti?» è un blocco vero: cifra, mese e perché, poi «Inizia il mio percorso» */

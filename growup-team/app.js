@@ -1656,18 +1656,20 @@ function vHome(){
   ${vStruttura()}
   ${vInAttesa()}
   ${vStoricoGruppo()}
-  ${vInvita()}` : st.sezIo === "guida" ? vGuida() : `
-  ${percorsoAttivo() ? vDomandaCondividi() + vDomandaNotifiche() : vInFondo() + vAttesaMappa()}
-  ${vIoInCima()}
-  ${vStrategia()}
+  ${vInvita()}` : st.sezIo === "guida" ? (percorsoAttivo() ? vGuida() : vIlMioMese()) : percorsoAttivo() ? `
+  ${vDomandaCondividi()}
+  ${vDomandaNotifiche()}
   ${festaDaFare() ? vFesta() : ""}
-  ${percorsoAttivo() ? vPercorso() : vCruscotto()}
-  ${binariAttivi() ? "" : st.seguimi.attivo && oggiSeguimi() ? vOggiPerTe() : vOggiLista()}
-  ${binariAttivi() ? "" : vDaSeguire()}
+  ${vPercorso()}
+  ${st.seguimi.attivo && oggiSeguimi() ? vOggiPerTe() : vOggiLista()}
+  ${vDaSeguire()}
   ${vSerie()}
   ${vMioMese()}
   ${vPromemoriaChiusura()}
-  ${vOggi()}`}
+  ${vOggi()}` : `
+  ${vInFondo()}
+  ${vIoInCima()}
+  ${vStrategia()}`}
   `;
 }
 
@@ -2552,9 +2554,9 @@ function vFesta(){
     ${versioneSemplice() ? `<p class="festa-tutta-app"><b>Ora hai tutta l'app.</b></p>` : ""}
     <ul class="festa-l">${voci.map(([t, d]) => `<li><span class="segno" aria-hidden="true">✓</span><span><b>${t}</b>${d ? `<br><span class="small">${esc(d)}</span>` : ""}</span></li>`).join("")}</ul>
     ${vStrategiaFesta()}
-    <p class="small">Da adesso la scheda Oggi è il tuo cruscotto e il Seguimi ti accompagna giorno per giorno, con le azioni di ogni giorno.
-      Se non lo vuoi, lo togli dal Profilo.</p>
-    <button class="btn primary wide" data-act="festa-fine">Vai al cruscotto</button>
+    <p class="small">Da adesso la scheda Oggi ti dice chi sentire ogni giorno, i tuoi numeri sono in «Il mio mese» e il Seguimi ti
+      accompagna giorno per giorno. Se non lo vuoi, lo togli dal Profilo.</p>
+    <button class="btn primary wide" data-act="festa-fine">Vai alla scheda Oggi</button>
   </div>`;
 }
 /* «Come lo conosci?»: la fonte del nome (058), facoltativa, con le parole per il modulo e per il conteggio nel cruscotto
@@ -2608,8 +2610,22 @@ function vCruscotto(){
 /* «Il mio mese»: una riga che si apre, con i VP della mappa, il gruppo, i nuovi clienti, storico e obiettivo.
    I nuovi clienti sono solo un numero: un cliente si registra da Persone → Clienti o chiudendo una persona della Lista
    come Cliente (il passo lo conta il database). */
-function vMioMese(){
-  const m = meseDi(oggi()), c = clientiMese(m), nm = numeriMese(m), aperto = !!st.meseAperto;
+function vMioMese(dentro){
+  const m = meseDi(oggi()), c = clientiMese(m), nm = numeriMese(m), aperto = dentro || !!st.meseAperto;
+  /* scheda Oggi semplice, punto 2: dentro «Il mio mese» il riquadro è sempre aperto e si chiama «Gruppo e clienti» (i VP
+     personali e la data della mappa sono già nell'anello, subito sopra); «Report da importare» sta in cima alla sezione */
+  if(dentro) return `<div class="card mio-mese gruppo-clienti">
+    <div class="spread"><span class="eyebrow">Gruppo e clienti</span>
+      <div class="row" style="gap:6px">${versioneSemplice() ? "" : `<button class="btn small ghost" data-act="storico">Storico</button>`}
+        <button class="btn small ghost" data-act="obiettivo-mese">Obiettivo</button></div></div>
+    <div class="blocco-numeri">
+      ${nm.mappa && (nm.gruppo > nm.personali || nm.linee.length)
+        ? `<div class="spread"><span>VP di gruppo</span><b class="num">${num(nm.gruppo)}</b></div>` : !nm.mappa ? `<p class="small" style="margin:0">VP di gruppo: ${esc(testoMappa(m, null))}</p>` : ""}
+      ${vLineeQualificate(m)}
+      <div class="spread" style="margin-top:10px"><span>Nuovi clienti nel mese</span><b class="num">${num(c)}</b></div>
+      ${clientiTotali() >= 3 ? "" : `<p class="small" style="margin:4px 0 0">I tuoi primi 3 clienti (anche in mesi diversi) completano la tappa «Primi clienti»: ${num(clientiTotali())} su 3.</p>`}
+    </div>
+  </div>`;
   const riassunto = [!nm.mappa ? testoMappa(m, null) : nm.gruppo > nm.personali || nm.linee.length ? `VP di gruppo ${num(nm.gruppo)}` : "",
     `nuovi clienti ${num(c)}`].filter(Boolean).join(" · ");
   return `<div class="card mio-mese">
@@ -8372,7 +8388,7 @@ function settimanaGiorni(spost){ const l = piuGiorni(settimana(), 7 * (spost || 
 const SETTIMANE_INDIETRO = 8;   // formazione e sponsor si possono spuntare anche nelle settimane prima (mai nel futuro)
 function vSezioniIo(){
   const b = (k, t) => `<button class="btn small${(st.sezIo || "giorno") === k ? " on" : ""}" data-act="sez-io" data-sez="${k}" aria-pressed="${(st.sezIo || "giorno") === k}">${t}</button>`;
-  return `<div class="row scelte-rapide sezioni-io" style="gap:6px">${b("giorno", "Il mio giorno")}${b("guida", "Verifica")}</div>`;
+  return `<div class="row scelte-rapide sezioni-io" style="gap:6px">${b("giorno", "Oggi")}${b("guida", "Il mio mese")}</div>`;
 }
 const STAB_MESI_INDIETRO = 12;
 function vGuidaStabilita(){
@@ -8435,7 +8451,7 @@ function vGuidaStabilita(){
       `<p><b>${esc(r.nome)}</b>: hai ${num(val(r))}, ne servono ${num(r.soglie[raggiunto])}</p>`).join("")}</div>` : ""}
   </div>`;
 }
-function vGuidaAbitudini(){
+function vGuidaAbitudini(senzaContatti){
   const sp = st.guidaSett || 0, sett = settimanaGiorni(sp), pp = (st.passi || []).filter(x => !x.importato && x.tipo === "followup" && x.data >= settimana());
   /* contatti, piani e follow-up vengono dalla Lista (barra pesca); formazione e sponsor li spunti tu (barra verde) */
   const riga = (nome, fatto, obj, spiega, extra, k) => { obj = Number(obj) || 0; const x = obj ? pctOk(Math.round(fatto / obj * 100)) : 0;
@@ -8455,20 +8471,47 @@ function vGuidaAbitudini(){
         sp < 0 ? `<button class="btn small ghost" data-act="guida-sett" data-d="1" aria-label="Settimana dopo">Dopo ›</button>` : ""}</span></div>
     ${aiutoTesto("abitudini", `Quante volte hai fatto ogni abitudine questa settimana, rispetto al tuo obiettivo. Contatti, piani e follow-up si
       contano da soli da quello che segni nella Lista (barra pesca). Formazione e chiamata con lo sponsor le segni tu toccando il
-      giorno (barra verde). Per cambiare un obiettivo tocca il numero (contatti e piani: «Modifica gli obiettivi» in Il mio giorno).
+      giorno (barra verde). Per cambiare un obiettivo tocca il numero${senzaContatti ? "" : " (contatti e piani: «Modifica gli obiettivi»)"}.
       Meglio un obiettivo piccolo che rispetti. Lo vedi solo tu, a meno che tu non scelga di condividerlo dal Profilo.`)}
     ${sp ? `<p class="small" style="margin:6px 0 0">Contatti, piani e follow-up si vedono nella settimana in corso. Qui puoi spuntare
       formazione e chiamata con lo sponsor dei giorni che ti eri dimenticato.</p>` : `
-    ${riga("Contatti nuovi", fattoSettimana("contatto"), st.goal.obiettivo_contatti, "Dalla tua Lista · consigliato 2 al giorno", "", "contatti")}
-    ${riga("Piani", fattoSettimana("piano"), st.goal.obiettivo_piani, "Dalla tua Lista · consigliato 3 a settimana", "", "piani")}
+    ${senzaContatti ? "" : `${riga("Contatti nuovi", fattoSettimana("contatto"), st.goal.obiettivo_contatti, "Dalla tua Lista · consigliato 2 al giorno", "", "contatti")}
+    ${riga("Piani", fattoSettimana("piano"), st.goal.obiettivo_piani, "Dalla tua Lista · consigliato 3 a settimana", "", "piani")}`}
     ${riga("Follow-up", pp.length, obiettivoAbitudine("followup"), "Risentire chi ha visto il piano · dalla tua Lista · consigliato 1 al giorno", "", "followup")}`}
     ${riga("Formazione", fatti("formazione"), obiettivoAbitudine("formazione"), ABITUDINI.formazione.spiega, giorni("formazione"), "formazione")}
     ${riga("Chiamata con il tuo sponsor", fatti("sponsor"), obiettivoAbitudine("sponsor"), "Consigliato 1 a settimana", giorni("sponsor"), "sponsor")}
   </div>`;
 }
-/* Verifica (ex Guida): la stabilità della rete, le abitudini e, in fondo, «La mia analisi» */
+/* Verifica (ex Guida): la stabilità della rete, le abitudini e, in fondo, «La mia analisi». Dalla scheda Oggi semplice (punto 2)
+   è il contenuto di «Il mio mese» solo durante il percorso di partenza; fuori dal percorso «Il mio mese» è vIlMioMese. */
 function vGuida(){ return `${vGuidaStabilita()}${vGuidaAbitudini()}
   <button class="analisi-link" data-act="apri-analisi" data-id="${esc(st.profilo.id)}">La mia analisi <span aria-hidden="true">›</span></button>`; }
+/* «Il mio mese» (scheda Oggi semplice, punto 2, 5 dicembre 2026): al posto di «Verifica», fuori dal percorso di partenza.
+   In cima i promemoria (mappa di chiusura per l'admin, in attesa della mappa, report da importare); poi, in quest'ordine:
+   l'anello dei VP con la tappa e i numeri della settimana, gruppo e clienti, le abitudini della settimana, la serie, la tabella
+   Stabilità, il diario, i prossimi giorni e in corso, «La mia analisi». Tutto questo è uscito dalla parte «Oggi». */
+function vIlMioMese(){
+  return `${vPromemoriaChiusura()}${vAttesaMappa()}${vReportDaImportare()}
+  ${vCruscotto()}
+  ${vMioMese(true)}
+  ${vGuidaAbitudini(true)}
+  ${vSerie()}
+  ${vGuidaStabilita()}
+  ${vOggi()}
+  ${vProssimiGiorni()}
+  <button class="analisi-link" data-act="apri-analisi" data-id="${esc(st.profilo.id)}">La mia analisi <span aria-hidden="true">›</span></button>`;
+}
+/* i prossimi giorni e chi è in corso nella Lista (prima in fondo alla lista di oggi), in una riga che si apre */
+function vProssimiGiorni(){
+  const d = daFare(), altri = d.presto.length + d.corso.length, aperto = !!st.dopoAperto;
+  if(!altri) return "";
+  return `<div class="card prossimi-giorni">
+    <button class="riga-apri prima" data-act="apri-dopo" aria-expanded="${aperto}"><span class="grow"><span class="eyebrow">Prossimi giorni e in corso · ${num(altri)}</span></span>
+      <span class="fr" aria-hidden="true">${aperto ? "▴" : "▾"}</span></button>
+    ${aperto ? [["Prossimi giorni", d.presto], ["In corso", d.corso]].filter(([, l]) => l.length).map(([t, l]) => `<p class="small da-fare-t">${t}</p>
+      <ul class="persone">${l.map(p => rigaPersona(p, true)).join("")}</ul>`).join("") : ""}
+  </div>`;
+}
 function vSheetGuida(s){
   if(s === "guida-cl21"){ const w = st.guida.cl21 || {};
     const campo = (k, t) => `<label class="field"><span>${t}</span><input name="${k}" type="number" min="0" max="100000" inputmode="numeric" value="${w[k] != null ? w[k] : ""}"></label>`;
@@ -8661,7 +8704,7 @@ function vSeguimiProfilo(){
       <span class="grow" style="text-align:left">${testo}${sotto ? `<br><span class="small">${sotto}</span>` : ""}</span><span class="toggle${on ? " on" : ""}"></span></button>`;
   return `<div class="card guida-seguimi">
     <span class="eyebrow">Fatti seguire giorno per giorno</span>
-    <p class="small" style="margin:4px 0 0">Ogni mattina, in cima a «Il mio giorno», le azioni del giorno prese dai tuoi dati. Lo togli quando vuoi.</p>
+    <p class="small" style="margin:4px 0 0">Ogni mattina, nella scheda Oggi, le azioni del giorno prese dai tuoi dati. Lo togli quando vuoi.</p>
     ${sw("seguimi-attivo", !!s.attivo, "Seguimi giorno per giorno", "")}
     ${sw("abitudini-seguimi", abitudiniAccese(), "Formazione e chiamata con lo sponsor", "Le abitudini della settimana: formazione 15 minuti e una chiamata con il tuo sponsor")}
   </div>
@@ -8708,7 +8751,7 @@ Object.assign(AZIONI, {
   async "seguimi-attivo"(){
     const r = { attivo:!st.seguimi.attivo, condividi:!!st.seguimi.condividi };
     try{ await api.salvaSeguimi(r); st.seguimi = r; if(r.attivo) await preparaOggi(); render();
-      toast(r.attivo ? "Seguimi attivo: trovi le azioni di oggi in «Il mio giorno»" : "Seguimi tolto"); }catch(e){ toast(messaggio(e)); }
+      toast(r.attivo ? "Seguimi attivo: trovi le azioni di oggi nella scheda Oggi" : "Seguimi tolto"); }catch(e){ toast(messaggio(e)); }
   },
   /* scheda Oggi semplice, punto 1: formazione e chiamata con lo sponsor insieme. Accese: gli obiettivi consigliati (5 giorni,
      1 chiamata); spente: 0. Si salvano come gli obiettivi delle abitudini (guida_obiettivi). */
@@ -9632,7 +9675,7 @@ function vBinari(){
   try{ b = binariOggi(); }catch(e){ return vOggiLista() + vDaSeguire(); }
   /* l'appuntamento in cima e la riga grigia (con il Seguimi stanno in «Da fare oggi»); chi è lì non si ripete nei binari */
   const ap = b.seguimi ? NESSUN_APPUNTAMENTO : appuntamentoOggi(b.oggi), idDi = x => x.k === "cliente" ? x.y.p.id : x.k === "lista" ? x.p.id : null;
-  const aperto = !!st.dopoAperto, voci = b.persone.concat(b.fatturato).filter(x => x.k === "lista" || x.k === "cliente");
+  const voci = b.persone.concat(b.fatturato).filter(x => x.k === "lista" || x.k === "cliente");
   const prima = ap.cima ? null : voci.find(x => !ap.ids.has(idDi(x)) && !ap.futuri.has(idDi(x))) || null, totale = voci.length;
   const daTogliere = x => x === prima || ap.ids.has(idDi(x));
   const persone = b.persone.filter(x => !daTogliere(x)), fatturato = b.fatturato.filter(x => !daTogliere(x));
@@ -9656,10 +9699,6 @@ function vBinari(){
     ${conAppuntamenti(ap, testa ? `<div class="prossima-cosa">${testa}</div>` : "")}
     ${binario("Persone", "Lista", persone, prima || ap.cima || ap.dopo ? "Nient'altro in programma oggi." : "Niente in programma oggi.", true)}
     ${binario("Fatturato", "clienti e VP", fatturato, [ap.cima, ap.dopo].some(x => x && x.p.esito === "cliente") ? "Nessun altro cliente da sentire oggi." : "Nessun cliente da sentire oggi.")}
-    ${b.altri ? `<button class="riga-apri" data-act="apri-dopo" aria-expanded="${aperto}"><span class="grow">Prossimi giorni e in corso · ${num(b.altri)}</span>
-      <span class="fr" aria-hidden="true">${aperto ? "▴" : "▾"}</span></button>
-    ${aperto ? [["Prossimi giorni", b.presto], ["In corso", b.corso]].filter(([, l]) => l.length).map(([t, l]) => `<p class="small da-fare-t">${t}</p>
-      <ul class="persone">${l.map(p => rigaPersona(p, true)).join("")}</ul>`).join("") : ""}` : ""}
   </div>`;
 }
 /* L'ordine di Io (scelta di Stefano, 28 novembre 2026): a partenza completata, subito sotto le due domande, prima «Oggi per

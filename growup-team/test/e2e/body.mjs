@@ -81,19 +81,19 @@ check(!(await page.locator("#app").innerText()).includes("La visione"), "obietti
 check(await page.getByText("«Per la famiglia»").isVisible(), "il perché si vede a chi l'ha scritto");
 await page.screenshot({ path: S + "/e2e/25-obiettivo.png", fullPage:true });
 await page.click("button[data-act=vista-io]");
-await page.getByText("Ciao Anna").waitFor(); await apriTappa(page);
+await page.getByText("Ciao Anna").waitFor(); await tappaMese(page);
 check(await page.locator(".miei-numeri button[data-act=obiettivo-da-io]").getByText("300 €").isVisible() && !(await page.locator(".obiettivo-breve").count()),
   "su Io: il mio obiettivo è la prima riga di «I miei numeri»");
 await page.click("button[data-act=vista-profilo]");
 check(await page.locator("button[data-act=copia-dati]").count() === 0, "chi non è admin non vede la copia dei dati");
 check(await page.locator("button[data-act=listino]").count() === 0, "chi non è admin non vede il listino");
 check(await page.getByText("Solo Admin", { exact:true }).count() === 0, "chi non è admin non vede le scritte Solo Admin");
-await page.click("button[data-act=vista-io]");
+await page.click("button[data-act=vista-io]"); await page.click("button[data-act=sez-io][data-sez=giorno]");
 await sync(page);
 const anna = DB.partners.find(p => p.nome === "Anna Bianchi");
 check(anna.sponsor_id === "R", "Anna sotto Stefano e Alessia");
 await page.click("text=Fatto, l'ho salvato");
-check(await page.getByText(/Mancano \d+ giorni per non pagare/).isVisible(), "conto alla rovescia");
+await alMese(page); check(await page.getByText(/Mancano \d+ giorni per non pagare/).isVisible(), "conto alla rovescia (in «Il mio mese»)");
 
 // 2. Attività (regressione)
 // + Contatto: apre "un nome", la persona entra già contattata e il contatto conta nella settimana; si resta su Io
@@ -149,7 +149,7 @@ check(await page.locator(".cruscotto .anello b.num").innerText() === "62,5" && a
   "063: i VP della mappa nell'anello, con la data della mappa");
 check(await page.getByText("Primi clienti").first().isVisible(), "063: primo ordine dalla mappa -> tappa 2");
 { // la tappa «Primi clienti»: il requisito con il suo conteggio, senza «+ Cliente»
-  await sync(page); await apriTappa(page);
+  await sync(page); await tappaMese(page);
   const cl = Math.min(3, DB.activities.filter(a => a.partner_id === anna.id && a.tipo === "cliente").reduce((t, a) => t + (a.quantita || 1), 0));
   const reqC = page.locator("ul.req li", { hasText:"I tuoi primi 3 clienti" });
   check(await reqC.isVisible() && (await reqC.locator(".num").innerText()) === cl + " / 3", "percorso: «I tuoi primi 3 clienti» con il conteggio (" + cl + " / 3)");
@@ -169,8 +169,8 @@ await mappaIn(page, anna.id, 100);
 await page.locator("button[data-act=ordini] b", { hasText:"100 VP · mese" }).waitFor(); check(true, "063: la mappa nuova porta i VP a 100");
 const mappaAnna2 = await mappaIn(page, anna.id, 80);
 await page.locator("button[data-act=ordini] b", { hasText:"80 VP · mese" }).waitFor(); check(true, "063: e poi a 80, sempre e solo dalla mappa");
-await apriMese(page); check(await page.locator(".card", { hasText:"Il mio mese" }).getByText("/ 100").isVisible(), "obiettivo invariato");
-check(await page.locator(".card.mio-mese .vp-report").innerText() === "Mappa " + delGiornoIt(mappaAnna2.dati_al), "063: in «Il mio mese» la data della mappa");
+await alMese(page); check((await page.locator(".cruscotto .anello small").innerText()).trim() === "di 100 VP", "obiettivo invariato");
+check((await page.locator(".cruscotto .mappa-riga > span").first().innerText()).trim() === "VP: mappa " + delGiornoIt(mappaAnna2.dati_al), "063: in «Il mio mese» la data della mappa");
 { /* «mappa dell'8 …», «del 1° …», «dell'11 …» */
   const nomeM = new Intl.DateTimeFormat("it-IT", { timeZone:"Europe/Rome", month:"long" }).format(new Date()), dett = [];
   for(const [g, t] of [["08", "dell'8"], ["01", "del 1°"], ["11", "dell'11"]]){
@@ -179,7 +179,7 @@ check(await page.locator(".card.mio-mese .vp-report").innerText() === "Mappa " +
   }
   check(dett.length === 3, "063: «mappa dell'8 …», «del 1° …», «dell'11 …» (" + dett.join(", ") + ")");
 }
-await apriMese(page); await page.locator(".card", { hasText:"Il mio mese" }).screenshot({ path: S + "/e2e/7-mese.png" });
+await apriMese(page); await page.locator(".card.mio-mese").first().screenshot({ path: S + "/e2e/7-mese.png" });
 check(!(await page.getByText("La mia struttura").count()), "struttura non nella pagina Io");
 await page.click("button[data-act=vista-profilo]");
 check(await page.getByText("Il mio link personale").isVisible(), "link personale nel Profilo (omino in alto a destra)");
@@ -295,10 +295,10 @@ await page.selectOption("select[name=qualifica]", "pin:6");
 await page.check("input[name=privacy]");
 await page.click("form button.primary");
 await perche(page);
-await page.getByText("Ciao Marco").waitFor(); await apriTappa(page);
+await page.getByText("Ciao Marco").waitFor(); await tappaMese(page);
 check(await page.getByText("6% raggiunto").isVisible(), "pin di Marco mostrato");
 check(await page.getByText("Path to Bronze").first().isVisible(), "pin senza Bronze -> Path to Bronze");
-await apriMese(page); check(await page.locator(".card", { hasText:"Il mio mese" }).locator(".vp-report").isVisible(), "033: Marco ha i VP del report importato da Anna (vincono su quelli scritti a mano)");
+await alMese(page); check((await page.locator(".cruscotto .mappa-riga").innerText()).includes("VP: mappa "), "033: Marco ha i VP del report importato da Anna (vincono su quelli scritti a mano)");
 await page.click("button[data-act=vista-gruppo]");
 check(await page.locator(".albero.struttura li", { hasText:"Luca Verdi" }).count() === 1, "033: Marco vede Luca sotto di sé, anche se l'ha importato Anna");
 await page.click("button[data-act=vista-io]");
@@ -315,7 +315,7 @@ await page.selectOption("select[name=qualifica]", "pin:12");
 check(await page.getByText("(facoltativa)").isVisible(), "data facoltativa per chi ha già un pin");
 await page.check("input[name=privacy]"); await page.click("form button.primary");
 await perche(page);
-await page.getByText("Ciao Bea").waitFor(); await apriTappa(page);
+await page.getByText("Ciao Bea").waitFor(); await tappaMese(page);
 check(await page.getByText("12% raggiunto").isVisible(), "pin 12% mostrato");
 await sync(page); await ctx.close();
 
@@ -329,7 +329,7 @@ await page.fill("input[name=mese]", (() => { const d = new Date(); d.setUTCDate(
 await page.fill("input[name=pagamenti]", "3");
 await page.check("input[name=privacy]"); await page.click("form button.primary");
 await perche(page);
-await page.getByText("Ciao Ciro").waitFor(); await apriTappa(page);
+await page.getByText("Ciao Ciro").waitFor(); await tappaMese(page);
 check(await page.getByText("Pagamenti 3 di 12, restano 15 mesi su 18").isVisible(), "pagamenti");
 await page.screenshot({ path: S + "/e2e/5-avviato.png", fullPage:true });
 check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "niente scroll orizzontale");
@@ -526,7 +526,7 @@ const lineeR = (a, b, c) => [{ codice:"7000011", vpg:a }, { codice:"7000021", vp
 mappa("R", 120, 570, { percentuale:3, linee:lineeR(250, 120, 80) }); mappa("l1", 150, 250, { linee:[{ codice:"7000012", vpg:100 }] }); mappa("l1b", 100); mappa("l2", 120); mappa("l3", 80);
 for(let i = 0; i < 3; i++) DB.activities.push({ id:"c" + i, partner_id:"R", tipo:"cliente", quantita:1, data:oggiStr });
 ({ ctx, page } = await apri({}, "#chiave=" + "a".repeat(32)));
-await page.getByText("Ciao Stefano e Alessia").waitFor(); await apriTappa(page);
+await page.getByText("Ciao Stefano e Alessia").waitFor(); await tappaMese(page);
 check(await page.locator(".miei-numeri .riga-apri", { hasText:"Path to Bronze" }).isVisible(), "radice alla tappa Path to Bronze");
 check(await page.locator(".req li", { hasText:"3 linee frontali" }).getByText("2 / 3").isVisible(), "linee attive vere: 2 su 3");
 check(await page.locator(".spinta").innerText() === "Linee attive: 2 su 3. Manca 1 linea da 100 VP per il Path to Bronze.", "linee mancanti come dato, senza consiglio");
@@ -559,19 +559,19 @@ await sync(page); await ctx.close();
 // la terza linea arriva a 120: Path to Bronze fatto; poi tanti VP su una sola linea: 9% ma non Foundation
 mappa("R", 120, 1310, { percentuale:9, linee:lineeR(950, 120, 120) }); mappa("l1", 150, 950, { linee:[{ codice:"7000012", vpg:800 }] }); mappa("l1b", 800); mappa("l3", 120);
 ({ ctx, page } = await apri({}, "#chiave=" + "a".repeat(32)));
-await page.getByText("Ciao Stefano e Alessia").waitFor(); await apriTappa(page);
+await page.getByText("Ciao Stefano e Alessia").waitFor(); await tappaMese(page);
 check(await page.getByText("✓ Path to Bronze").isVisible(), "Path to Bronze riconosciuto dai numeri");
-check(await page.getByText("9% questo mese").isVisible(), "1.310 VP di gruppo = 9%");
-check(await page.getByText(/9% raggiunto · Bronze Foundation 9% non qualificato: mancano 2 linee da almeno 200 VP/).isVisible(), "percentuale e qualifica distinte");
+await tappaMese(page); check(await page.getByText("9% questo mese").isVisible(), "1.310 VP di gruppo = 9%");
+await tappaMese(page); check(await page.getByText(/9% raggiunto · Bronze Foundation 9% non qualificato: mancano 2 linee da almeno 200 VP/).isVisible(), "percentuale e qualifica distinte");
 await page.screenshot({ path: S + "/e2e/9-distinti.png", fullPage:true });
 await sync(page); await ctx.close();
 // storico: un mese chiuso da Bronze Foundation 9% -> tappa successiva e pagamenti
 /* 063: lo storico viene dalle mappe dei mesi passati */
 mappa("R", 150, 1300, { mese:mesePrec, percentuale:9, linee:lineeR(600, 300, 400) });
 ({ ctx, page } = await apri({}, "#chiave=" + "a".repeat(32)));
-await page.getByText("Ciao Stefano e Alessia").waitFor(); await apriTappa(page);
+await page.getByText("Ciao Stefano e Alessia").waitFor(); await tappaMese(page);
 check(await page.locator(".miei-numeri .riga-apri", { hasText:"Bronze Foundation 12%" }).isVisible(), "dopo un mese da Foundation 9% si punta al 12%");
-check(await page.getByText(/Pagamenti 1 di 12, restano 17 mesi su 18/).isVisible(), "pagamenti contati dallo storico");
+await tappaMese(page); check(await page.getByText(/Pagamenti 1 di 12, restano 17 mesi su 18/).isVisible(), "pagamenti contati dallo storico");
 await apriMese(page); await page.click("button[data-act=storico]");
 await page.getByText("Il mio storico").waitFor();
 check(await page.locator(".storico li").count() >= 2, "storico: mese chiuso e mese in corso");
@@ -1038,7 +1038,7 @@ await sync(page);
 const bianca = DB.partners.find(p => p.codice_amway === "4100001");
 await page.screenshot({ path: S + "/e2e/28-platino.png", fullPage:true });
 await page.click("button[data-act=vista-io]");
-check(await page.locator(".tappa-aperta .pill", { hasText:/^mappa del/ }).first().isVisible() && await page.getByText("18% questo mese").isVisible(), "pagina Io: percentuale ufficiale dalla mappa, con la data");
+await tappaMese(page); check(await page.locator(".tappa-aperta .pill", { hasText:/^mappa del/ }).first().isVisible() && await page.getByText("18% questo mese").isVisible(), "pagina Io: percentuale ufficiale dalla mappa, con la data");
 await ctx.close();
 // Nora entra con l'invito della radice: resta in attesa finché la mappa non la mette sotto Bianca
 ({ ctx, page } = await apri({}, invitoPer("R", "Nora Sotto", "4000002")));
@@ -1153,13 +1153,13 @@ check(DB.activities.filter(a => a.partner_id === "R" && a.tipo === "contatto").l
 check(await page.locator(".percorso-persona li.qui").innerText() === "Contattato", "il percorso mostra dove è Luigi");
 await page.click("button[data-act=vista-io]");
 /* consegna 2: Luigi ha la data nei prossimi giorni → nella riga «Prossimi giorni e in corso» della lista di oggi */
-const cardIo = page.locator(".card.oggi-lista");
+const cardIo = page.locator(".card.prossimi-giorni");   // (5 dicembre 2026) in «Il mio mese»
 await apriDopo(page);
 check(await cardIo.getByText("Luigi Verdi").isVisible(), "Io: Luigi, contattato, compare come promemoria");
 await cardIo.locator("li", { hasText:"Luigi Verdi" }).locator("button[data-act=togli-da-io]").click();
 /* 2 dicembre 2026 (sezione 123): Luigi ha un appuntamento, quindi la × toglie da Io anche l'appuntamento (con conferma e Annulla) */
 await page.getByText("Appuntamento con Luigi tolto").waitFor();
-check(!(await page.locator(".oggi-lista li", { hasText:"Luigi Verdi" }).count()), "tolto da Io: non compare più");
+check(!(await page.locator(".oggi-lista li, .prossimi-giorni li", { hasText:"Luigi Verdi" }).count()), "tolto da Io: non compare più");
 await sync(page);
 check(!DB.persone.find(x => x.nome === "Luigi Verdi").prossima_data && DB.persone.find(x => x.nome === "Luigi Verdi").fase === "contattato", "tolto da Io con l'appuntamento: agenda vuota, la fase resta");
 await page.click("button[data-act=vista-persone]");
@@ -1207,7 +1207,7 @@ await page.evaluate(() => { const el = document.querySelector("#app");
     el.dispatchEvent(new TouchEvent(tipo, { bubbles:true, cancelable:true, touches:tipo === "touchend" ? [] : [k], changedTouches:[k] })); };
   t("touchstart", 80); t("touchend", 320); });
 /* la persona era stata aperta da Io: col dito si torna a Io */
-await page.locator(".card", { hasText:"Il mio mese" }).waitFor();
+await page.locator(".sezioni-io").waitFor();
 check(!(await page.locator("button[data-act=passo]").count()), "scheda persona aperta da Io: col dito si torna a Io");
 await page.click("button[data-act=vista-persone]");
 check(await page.getByText("Scarica una copia della mia lista").isVisible(), "la copia della lista è un piccolo link");
@@ -1430,9 +1430,11 @@ await page.getByText("Ciao Stefano e Alessia").waitFor(); await apriTappa(page);
 const cardCli = page.locator(".card.oggi-lista");
 await page.screenshot({ path: S + "/e2e/46-io-chiaro.png", fullPage:true });
 /* consegna 2: il cruscotto e «La prossima cosa» */
+await alMese(page);
 check(await page.locator(".cruscotto .anello[role=img]").getAttribute("aria-label").then(t => /^VP personali: (\S+ su \S+, mappa del.+|nessuna mappa di \S+)$/.test(t)), "cruscotto: l'anello dei VP ha la sua descrizione");
 check(await page.locator(".cruscotto .tessera .bar[role=progressbar]").count() === 2, "cruscotto: contatti e piani della settimana");
 check((await page.locator(".tappa-riga").innerText()).includes("su 1 requisito") && !(await page.locator(".tappa-riga").innerText()).includes("1 requisiti"), "tappa: «requisito» al singolare");
+await alGiorno(page);
 const primaCosa = async () => (await page.locator(".oggi-lista .prossima-titolo").innerText()).trim();
 const p1 = await primaCosa();
 check(p1.startsWith("Vera Verifica") && await page.locator(".oggi-lista .prossima-titolo .tag-cliente").isVisible(), "la prossima cosa: il primo di oggi con l'etichetta Cliente");
@@ -1542,7 +1544,7 @@ await page.click("button[data-act=vista-io]");
   const rigaC = page.locator(".mio-mese .blocco-numeri .spread", { hasText:"Nuovi clienti nel mese" });
   check(nuovi >= 1 && (await rigaC.locator("b.num").innerText()) === String(nuovi), "Il mio mese: i nuovi clienti contano anche quelli registrati da Clienti (" + nuovi + ")");
   check(!(await page.locator(".mio-mese button[data-act=cliente]").count()) && !(await rigaC.locator("button").count()), "Il mio mese: niente più «+ Cliente», solo il numero");
-  await page.locator("button[data-act=apri-mese]").first().click();
+  await alGiorno(page);
 }
 await page.locator('.oggi-lista button[aria-label="Togli Bea Compleanno dalla scheda Oggi"]').click();
 await page.getByText("Bea tolto dalla scheda Oggi").waitFor();
@@ -1832,7 +1834,7 @@ await page.click("button[data-act=vista-gruppo]");
 check(await page.evaluate(() => document.getAnimations().length > 0), "cambiando pagina il contenuto si muove");
 await page.click("button[data-act=vista-io]");
 const fatti = Number((await page.locator("button[data-act=contatto-rapido] b").innerText()).match(/\d+/)[0]);
-await page.click("button[data-act=obiettivi]");
+await alMese(page); await page.click("button[data-act=obiettivi]");
 check(await page.evaluate(() => document.querySelector("#sheet .sheet-box").getAnimations().length > 0), "il foglio sale dal basso");
 await page.fill(".sheet input[name=contatti]", String(fatti + 1));
 await page.fill(".sheet input[name=piani]", "50");
@@ -1936,9 +1938,9 @@ check(await page.locator("[data-mostra=prossima]").isVisible()
 await page.selectOption("select[name=prossima]", "smeraldo");
 await page.check("input[name=privacy]"); await page.click("form button.primary");
 await perche(page);
-await page.getByText("Ciao Pia").waitFor(); await apriTappa(page);
+await page.getByText("Ciao Pia").waitFor(); await tappaMese(page);
 check(await page.getByText("Platino raggiunto 🎉").isVisible() && await page.getByText("Prossima qualifica: Smeraldo").isVisible(), "Io: Platino raggiunto e la prossima qualifica");
-check(await page.getByText("Volume Rubino questo mese: importa il report mappe per vederlo.").isVisible(), "senza report: il Volume Rubino si vede importando le mappe");
+await tappaMese(page); check(await page.getByText("Volume Rubino questo mese: importa il report mappe per vederlo.").isVisible(), "senza report: il Volume Rubino si vede importando le mappe");
 await page.click("button[role=tab][data-act=vista-obiettivo]");
 const prossima = page.locator(".prossima-qualifica");
 check(await prossima.locator("h2").innerText() === "Smeraldo" && await prossima.getByText("3 linee frontali al 21%").isVisible(), "Obiettivo: la prossima qualifica con i requisiti");
@@ -1952,7 +1954,7 @@ check(pia.qualifica_iniziale === "platino" && pia.prossima_qualifica === "smeral
 DB.numeri = (DB.numeri || []).concat([{ visto_da:pia.id, partner_id:pia.id, mese:oggiStr.slice(0, 7), vpg:21000, percentuale:21, linee:[] }]);
 const telefonoPia = () => apri({ storageState:{ cookies:[], origins:[{ origin:"http://127.0.0.1:8765", localStorage:[{ name:"mock.session", value:sessPia }] }] } }, "");
 ({ ctx, page } = await telefonoPia());
-await page.getByText("Ciao Pia").waitFor(); await apriTappa(page);
+await page.getByText("Ciao Pia").waitFor(); await tappaMese(page);
 check(await page.getByText("Volume Rubino questo mese: 21.000 su 20.000 VP ✓").isVisible(), "Volume Rubino dal report: 21.000 su 20.000 ✓");
 await ctx.close();
 // lo sponsor la vede nella scheda
@@ -1990,10 +1992,10 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.fill("input[name=mese]", mm(-3));
   await page.check("input[name=privacy]"); await page.click("form button.primary");
   await perche(page);
-  await page.getByText("Ciao Gaia").waitFor(); await apriTappa(page);
+  await page.getByText("Ciao Gaia").waitFor(); await tappaMese(page);
   const reqOro = page.locator(".req li", { hasText:"Mesi da Argento (21%)" });
   check(await page.locator(".miei-numeri .riga-apri b", { hasText:/^Oro$/ }).isVisible() && (await reqOro.locator(".num").innerText()) === "0 / 3", "dopo Argento la tappa è Oro: 0 mesi su 3");
-  check(await page.locator(".report-da-importare .mesi-report li").count() === 3 && !(await page.locator(".report-da-importare li.ok").count()),
+  await tappaMese(page); check(await page.locator(".report-da-importare .mesi-report li").count() === 3 && !(await page.locator(".report-da-importare li.ok").count()),
     "report da importare: i 3 mesi dalla prima qualifica Argento");
   // il report di un mese chiuso: solo numeri (033: chi è nella mappa può importare)
   await confermaCodice(page, "7200001");
@@ -2012,7 +2014,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   numeroG(gaiaId, mm(-2), 21); numeroG(gaiaId, mm(-1), 21);
   const telefonoGaia = () => apri({ storageState:{ cookies:[], origins:[{ origin:"http://127.0.0.1:8765", localStorage:[{ name:"mock.session", value:sessGaia }] }] } }, "");
   ({ ctx, page } = await telefonoGaia());
-  await page.getByText("Ciao Gaia").waitFor(); await apriTappa(page);
+  await page.getByText("Ciao Gaia").waitFor(); await tappaMese(page);
   check(await page.getByText("✓ Oro").isVisible() && await page.locator(".miei-numeri .riga-apri b", { hasText:/^Platino$/ }).isVisible()
     && (await page.locator(".req li", { hasText:"Mesi da Argento (21%)" }).locator(".num").innerText()) === "3 / 6", "3 mesi al 21%: Oro fatto, tappa Platino 3 su 6");
   check(!(await page.locator(".report-da-importare").count()), "tutti i report importati: il riquadro sparisce");
@@ -2022,13 +2024,13 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   DB.numeri.push({ visto_da:gaiaId, partner_id:"g21", mese:mm(-4), vpg:9000, percentuale:21, linee:[] });
   DB.numeri.push({ visto_da:gaiaId, partner_id:gaiaId, mese:mm(-4), vpg:12000, percentuale:21, linee:[{ codice:"7200099", vpg:9000 }] });
   ({ ctx, page } = await telefonoGaia());
-  await page.getByText("Ciao Gaia").waitFor(); await apriTappa(page);
+  await page.getByText("Ciao Gaia").waitFor(); await tappaMese(page);
   check((await page.locator(".req li", { hasText:"Mesi da Argento (21%)" }).locator(".num").innerText()) === "3 / 6",
     "038: 21% con una linea al 21% e 3.000 VP rimanenti: solo 21%, non conta come mese da Argento");
   await ctx.close();
   DB.numeri.find(x => x.partner_id === gaiaId && x.mese === mm(-4)).linee = [{ codice:"7200099", vpg:7000 }];
   ({ ctx, page } = await telefonoGaia());
-  await page.getByText("Ciao Gaia").waitFor(); await apriTappa(page);
+  await page.getByText("Ciao Gaia").waitFor(); await tappaMese(page);
   check((await page.locator(".req li", { hasText:"Mesi da Argento (21%)" }).locator(".num").innerText()) === "4 / 6",
     "038: con 5.000 VP rimanenti fuori dalla linea al 21% il mese conta");
   await ctx.close();
@@ -2051,7 +2053,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   check(!(await page.locator(".sheet select[name=prossima] option", { hasText:/^Oro$/ }).count()), "Platino riconosciuto: la prossima qualifica, solo sopra Platino");
   await page.selectOption(".sheet select[name=prossima]", "rubino");
   await page.click(".sheet button.primary");
-  await page.getByText("Prossima qualifica salvata").waitFor(); await apriTappa(page);
+  await page.getByText("Prossima qualifica salvata").waitFor(); await tappaMese(page);
   check(await page.getByText("Platino raggiunto 🎉").isVisible() && await page.getByText("Prossima qualifica: Rubino").isVisible(), "Io: Platino raggiunto, prossima Rubino");
   await sync(page); await ctx.close();
   const g2 = DB.partners.find(p => p.id === gaiaId);
@@ -2143,8 +2145,8 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   DB.numeri = DB.numeri.filter(x => !(x.visto_da === "pf" && x.partner_id === "pf" && x.mese === ora))
     .concat([{ visto_da:"pf", partner_id:"pf", mese:ora, vpg:5000, percentuale:21,
       linee:[{ codice:"7400002", vpg:10500 }, { codice:"7400003", vpg:7000 }, { codice:"7400004", vpg:900 }] }]);
-  const apriPf = async () => { ({ ctx, page } = await apri({}, "#chiave=" + chiavePf)); await page.getByText("Ciao Pino").waitFor(); await apriTappa(page);
-    if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]"); };
+  const apriPf = async () => { ({ ctx, page } = await apri({}, "#chiave=" + chiavePf)); await page.getByText("Ciao Pino").waitFor(); 
+    if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]"); await tappaMese(page); };
   await apriPf();
   check(await page.getByText(`Prossima qualifica: Smeraldo · linee al 21% per almeno 6 mesi: 0 / 3`).isVisible(), "Io: Smeraldo, linee al 21% da 6 mesi");
   await page.click("button[role=tab][data-act=vista-obiettivo]");
@@ -2217,7 +2219,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.selectOption("select[name=qualifica]", "pin:3");
   await page.check("input[name=privacy]"); await page.click("form button.primary");
   await perche(page);
-  await page.getByText("Ciao Quinto").waitFor(); await apriTappa(page);
+  await page.getByText("Ciao Quinto").waitFor(); await tappaMese(page);
   check(await page.locator(".avviso-attesa .stato-attesa").isVisible(), "Quinto: in attesa della mappa");
   await scegliFile(page, "quinto.csv", creaCsv(meseFile, [persona(1, "9", "7500001", "PROVA, QUINTO", "50,00")]));
   await page.locator(".sheet .errore").waitFor();
@@ -2239,10 +2241,10 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   DB.persone = (DB.persone || []).concat([{ id:"cl39", proprietario:"R", nome:"Clara Bozza", fase:"contattato", esito:"cliente", lasciati:[], creato_il:unOraFa }]);
   ({ ctx, page } = await apri({}, "#chiave=" + "a".repeat(32)));
   await page.getByText("Ciao Stefano e Alessia").waitFor(); await apriTappa(page);
-  await apriMese(page); const mese = page.locator(".card", { hasText:"Il mio mese" });
-  const vpFatti = async () => (await mese.locator(".obiettivo", { hasText:"VP personali" }).locator(".num").innerText()).split("/")[0].trim();
+  await alMese(page); const mese = page.locator(".cruscotto");
+  const vpFatti = async () => (await mese.locator(".anello b.num").innerText()).trim();
   check(await vpFatti() === "300", "063: l'ordine scritto non si somma: 300 VP dalla mappa");
-  check((await mese.locator(".vp-report").innerText()) === "Mappa " + delGiornoIt(unOraFa), "063: la riga dice da quale mappa viene il numero");
+  check((await mese.locator(".mappa-riga > span").first().innerText()).trim() === "VP: mappa " + delGiornoIt(unOraFa), "063: la riga dice da quale mappa viene il numero");
   check(!(await page.locator("#bozza-ordine").count()) && !(await page.locator("#miei-ordini").count()), "bozze e storico non sono nella pagina Io");
   // «Le mie bozze»: l'elenco vuoto, «+ Nuova bozza»
   await apriOrdini(page, "apri-bozze");
@@ -2315,8 +2317,8 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.getByText("Ordine confermato: è nello storico").waitFor();
   const storico = page.locator(".sheet #miei-ordini");
   check(await storico.isVisible() && (await storico.innerText()).includes("Fine mese") && (await storico.innerText()).includes("42,50 VP"), "063: l'ordine confermato è nello storico, con il nome e la data");
-  await apriMese(page); const mese2 = page.locator(".card", { hasText:"Il mio mese" });
-  check((await mese2.locator(".obiettivo", { hasText:"VP personali" }).locator(".num").innerText()).startsWith("300"), "063: dopo la conferma i VP restano quelli della mappa (300)");
+  await alMese(page); const mese2 = page.locator(".cruscotto");
+  check((await mese2.locator(".anello b.num").innerText()).startsWith("300"), "063: dopo la conferma i VP restano quelli della mappa (300)");
   // confermo la bozza di Clara: entra anche nella sua scheda
   await page.click(".sheet #miei-ordini button[data-act=ordini]");
   await page.click(".sheet button[data-act=apri-bozze]");
@@ -2359,8 +2361,8 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await storico.locator("button[data-act=mio-togli]").click();
   await page.click(".sheet [data-act=mio-togli-ok]");
   await page.getByText("Ordine tolto").waitFor();
-  await apriMese(page); check(await page.locator("#miei-ordini").getByText("Ancora nessun ordine confermato").isVisible()
-    && (await page.locator(".card", { hasText:"Il mio mese" }).locator(".obiettivo", { hasText:"VP personali" }).locator(".num").innerText()).startsWith("300"),
+  await alMese(page); check(await page.locator("#miei-ordini").getByText("Ancora nessun ordine confermato").isVisible()
+    && (await page.locator(".cruscotto .anello b.num").innerText()).startsWith("300"),
     "ordini tolti: via dallo storico, i VP restano quelli della mappa");
   await sync(page);
   check(!DB.ordiniMiei.length && !DB.righeMie.length, "nel database: via gli ordini e i prodotti");
@@ -2387,8 +2389,9 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   let t = await storicoR();
   check(!/Diamante|Fondatore/.test(t), "storico: niente più Diamante Fondatore inventato (" + t + ")");
   await page.click(".sheet [data-act=chiudi]");
-  await apriMese(page); const parti = await page.locator(".card", { hasText:"Il mio mese" }).locator(".obiettivo", { hasText:"VP personali" }).locator(".bar > i").evaluateAll(l => l.map(i => parseFloat(i.style.width)));
-  check(parti.length === 1 && parti[0] === 100 && (await page.locator(".card", { hasText:"Il mio mese" }).locator(".obiettivo", { hasText:"VP personali" }).locator(".num").innerText()).startsWith("400"),
+  /* (5 dicembre 2026) i VP del mese sono nell'anello di «Il mio mese»: oltre l'obiettivo l'anello è pieno */
+  await alMese(page); const parti = await page.locator(".cruscotto .anello circle.pieno").evaluateAll(l => l.map(c => { const [a, b] = c.getAttribute("stroke-dasharray").split(" ").map(Number); return Math.round(a / b * 100); }));
+  check(parti.length === 1 && parti[0] === 100 && (await page.locator(".cruscotto .anello b.num").innerText()).startsWith("400"),
     "063: oltre l'obiettivo la barra è piena con i soli VP della mappa (400), l'ordine scritto non conta (" + parti.join(" + ") + ")");
   await ctx.close();
   numeroR(21000);
@@ -2416,10 +2419,11 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.getByText("Ciao Stefano e Alessia").waitFor(); await apriTappa(page);
   check(await page.locator(".sezioni-io button[data-sez=giorno]").getAttribute("aria-pressed") === "true", "Io: si apre su «Il mio giorno»");
   check(await page.locator(".guida-stabilita").count() === 0, "la Verifica non è nella pagina di tutti i giorni");
-  check((await page.locator(".sezioni-io button[data-sez=guida]").innerText()).trim() === "Verifica", "consegna 3: la linguetta si chiama «Verifica»");
+  check((await page.locator(".sezioni-io button[data-sez=guida]").innerText()).trim() === "Il mio mese" && (await page.locator(".sezioni-io button[data-sez=giorno]").innerText()).trim() === "Oggi",
+    "scheda Oggi semplice, punto 2: le linguette sono «Oggi» e «Il mio mese»");
   await page.click(".sezioni-io button[data-sez=guida]");
   await page.locator(".guida-stabilita").waitFor();
-  check(await page.locator(".card", { hasText:"Il mio mese" }).count() === 0, "in «Verifica» solo la Verifica");
+  check(await page.locator(".cruscotto").count() === 1 && !(await page.locator(".per-iniziare, .oggi-lista, .oggi-strategia").count()), "«Il mio mese»: i numeri e la Stabilità, niente della scheda Oggi");
   check(await page.locator(".guida-piano, .guida-passi").count() === 0 && !(await page.locator("#app").innerText()).includes("Cosa fare adesso"),
     "consegna 3: tolti «Il tuo piano» e «Cosa fare adesso»");
   check(await page.locator("#app button[data-act=seguimi-attivo], #app button[data-act=seguimi-condividi]").count() === 0, "consegna 3: Seguimi e Condividi non sono più nella Verifica");
@@ -2521,8 +2525,8 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.getByText("Obiettivo salvato").waitFor();
   check((await page.locator(".guida-abitudini [data-k=formazione] .spread").innerText()).replace(/\s+/g, " ").includes("1 / 3 giorni"), "abitudini: 1 giorno su 3, obiettivo scelto da me");
   check((await page.locator(".guida-abitudini").innerText()).includes("Risentire chi ha visto il piano"), "follow-up con la spiegazione");
-  check(await page.locator(".guida-abitudini .abitudine .bar[role=progressbar]").count() === 5 && await page.locator(".guida-abitudini .bar.lista").count() === 3,
-    "abitudini: una barra per ognuna, pesca per quelle dalla Lista");
+  check(await page.locator(".guida-abitudini .abitudine .bar[role=progressbar]").count() === 3 && await page.locator(".guida-abitudini .bar.lista").count() === 1,
+    "abitudini in «Il mio mese»: una barra per ognuna (contatti e piani sono nei numeri della settimana), pesca per quelle dalla Lista");
   check(await page.locator(`.guida-abitudini [data-k=sponsor] button.adesso[data-giorno="${oggiG}"]`).count() === 1, "abitudini: oggi segnato nei cerchi dei giorni");
   check(await page.evaluate(() => { const b = [...document.querySelectorAll(".guida-abitudini [data-k=sponsor] .giorni-guida button")].map(x => x.getBoundingClientRect().top);
     return Math.max(...b) - Math.min(...b) < 1; }), "abitudini: i cerchi dei giorni sono tutti alla stessa altezza, anche oggi");
@@ -2531,7 +2535,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   check(DB.guidaFatti.length === 1 && DB.guidaObiettivi.some(x => x.chiave === "formazione" && x.a_settimana === 3)
     && DB.numeriCl21.some(x => x.convention === 40), "nel database: spunta, obiettivo e numeri scritti");
   await page.click(".sezioni-io button[data-sez=giorno]");
-  await page.locator(".card", { hasText:"Il mio mese" }).waitFor(); check(true, "si torna a «Il mio giorno»");
+  await page.locator(".sezioni-io button[data-sez=giorno][aria-pressed=true]").waitFor(); check(!(await page.locator(".guida-stabilita").count()), "si torna alla scheda Oggi");
   await ctx.close();
   DB.partners = DB.partners.filter(p => !["g41a", "g41b"].includes(p.id));
   /* senza nessuna mappa: i codici oltre 200 VP non si contano */
@@ -2717,9 +2721,12 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
     "«Anche da sentire»: gli altri follow-up in ritardo, senza ripetere le azioni (" + nomiAnche.join(", ") + ")");
   check(await dfo.locator(".anche li", { hasText:"Follow-up · in ritardo" }).count() === 2, "«Anche da sentire»: con l'etichetta");
   check(await dfo.locator("button.riga-apri", { hasText:"Altri 3 in corso nella Lista" }).isVisible(), "riga «Altri 3 in corso nella Lista»");
-  const ordineBlocchi = await page.evaluate(() => [...document.querySelectorAll("#app .card")].map(c => c.classList.contains("da-fare-oggi") ? "fare"
+  const blocchi = () => page.evaluate(() => [...document.querySelectorAll("#app .card")].map(c => c.classList.contains("da-fare-oggi") ? "fare"
     : c.classList.contains("miei-numeri") ? "numeri" : c.classList.contains("diario") ? "diario" : c.classList.contains("promemoria-chiusura") ? "import" : "").filter(Boolean).join(","));
-  check(ordineBlocchi === "fare,numeri,import,diario", "Il mio giorno (28 novembre 2026): Da fare oggi in cima con i binari, poi cruscotto, promemoria, Diario (" + ordineBlocchi + ")");
+  const ordineBlocchi = await blocchi();
+  check(ordineBlocchi === "fare", "Oggi (5 dicembre 2026): Da fare oggi; cruscotto, promemoria e Diario sono in «Il mio mese» (" + ordineBlocchi + ")");
+  await alMese(page); const ordineMese = await blocchi();
+  check(ordineMese === "import,numeri,diario", "Il mio mese: promemoria in cima, poi i numeri, il Diario più giù (" + ordineMese + ")");
   const prom45 = (await page.locator(".promemoria-chiusura span").first().innerText()).replace(/\s+/g, " ").trim();
   check(prom45 === `! Manca la mappa di chiusura di ${nomeMesePrima45}: importala quando puoi`,
     "admin: in ambra «! Manca la mappa di chiusura di …: importala quando puoi», senza date (" + prom45 + ")");
@@ -2731,7 +2738,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "promemoria a 360 px: niente scorrimento di lato");
   const rit45 = { light:[], dark:[] }, card45 = page.locator(".promemoria-chiusura").first(); await card45.scrollIntoViewIfNeeded();
   for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(80);
-    rit45[tema].push({ titolo:"Solo admin · Il mio giorno", png:await card45.screenshot() }); }
+    rit45[tema].push({ titolo:"Solo admin · Il mio mese", png:await card45.screenshot() }); }
   await page.emulateMedia({ colorScheme:"light" }); await page.setViewportSize({ width:390, height:844 });
   await tavola(S + "/e2e/134-promemoria-chiusura-light.png", rit45.light); await tavola(S + "/e2e/134-promemoria-chiusura-dark.png", rit45.dark, true);
   check(!(await page.locator(".tappa-aperta").count()) && !(await page.locator("ul.oggi").count()), "tappa e diario chiusi di base");
@@ -2744,7 +2751,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.locator(".sheet-box").screenshot({ path: S + "/e2e/45-ordini.png" });
   check(await page.locator(".sheet label.scelta-ordini", { hasText:"Ordini dal sito Amway" }).locator("input.file-amway").count() === 1,
     "dal foglio Ordini: «Ordini dal sito Amway» apre subito la scelta dei file");
-  await page.click(".sheet [data-act=chiudi]");
+  await page.click(".sheet [data-act=chiudi]"); await alGiorno(page);
   await dfo.locator("button.riga-apri", { hasText:"Altri 3 in corso" }).click();
   check(await page.locator("button[data-act=vista-persone][aria-selected=true]").isVisible(), "la riga apre la Lista");
   // dopo aver aperto l'ordine di un cliente, «+ Ordine» apre sempre il foglio Ordini, mai l'ordine del cliente
@@ -2808,7 +2815,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.click("button[data-act=vista-io]"); await page.click(".sezioni-io button[data-sez=guida]");
   await page.click("button[data-act=aiuto][data-k=abitudini]");
   const sopra = await page.evaluate(() => { const t = document.querySelector(".aiuto-testo"), c = t && t.closest(".card");
-    const righe = c ? [...c.querySelectorAll("*")].filter(x => /Contatti nuovi/.test(x.textContent) && !x.children.length) : [];
+    const righe = c ? [...c.querySelectorAll("*")].filter(x => /Follow-up/.test(x.textContent) && !x.children.length) : [];
     return !!t && /Quante volte hai fatto ogni abitudine/.test(t.textContent) && righe.length > 0
       && !!(t.compareDocumentPosition(righe[0]) & Node.DOCUMENT_POSITION_FOLLOWING); });
   check(sopra, "abitudini: la spiegazione si apre sotto il titolo, sopra le righe");
@@ -2841,8 +2848,8 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.getByText("Ciao Stefano e Alessia").waitFor();
   check(!(await page.locator(".fondo").count()) && await page.locator(".testata button.omino").isVisible(), "niente più fondo pagina: l'omino in alto a destra");
   await apriMese(page);
-  check(await page.locator(".mio-mese .obiettivo", { hasText:"VP personali" }).count() === 1 && await page.locator(".miei-numeri .anello[aria-label^='VP personali']").count() === 1
-    && !(await page.getByText("VP fatturati").count()), "«VP personali» al posto di «VP fatturati» (anello del cruscotto e Il mio mese)");
+  check(await page.locator(".miei-numeri .anello[aria-label^='VP personali']").count() === 1
+    && !(await page.getByText("VP fatturati").count()), "«VP personali» al posto di «VP fatturati» (anello del cruscotto in «Il mio mese»)");
   await page.click(".testata button.omino");
   await page.locator(".testata h1", { hasText:"Il mio profilo" }).waitFor();
   check(await page.getByText("Il mio link personale").isVisible() && await page.locator("button[data-act=partenza]").isVisible()
@@ -3245,7 +3252,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.selectOption("select[name=qualifica]", "pin:3");
   await page.check("input[name=privacy]"); await page.click("form button.primary");
   await perche(page);
-  await page.getByText("Ciao Xena").waitFor(); await apriTappa(page);
+  await page.getByText("Ciao Xena").waitFor(); await tappaMese(page);
   await sync(page);
   const xena = DB.partners.find(p => p.codice_amway === "7600061");
   check(xena.sponsor_id === "pl52" && xena.area_platino === "pl52" && !xena.confermato_il, "052: Xena entra sotto il Platino, in attesa");
@@ -3686,7 +3693,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
     [-4, -5, -6].flatMap(w => [0, 2, 3, 4, 6].map(i => passo("se" + (-w) + "x" + i, g(w, i)))));
   DB.guidaFatti = [{ partner_id:"R", chiave:"formazione", giorno:g(-2, 5) }];
   ({ ctx, page } = await apri({}, "#chiave=" + "a".repeat(32)));
-  await page.getByText("Ciao Stefano e Alessia").waitFor(); await apriTappa(page);
+  await page.getByText("Ciao Stefano e Alessia").waitFor(); await alMese(page);
   const serie = page.locator(".card.serie");
   await serie.waitFor();
   check((await serie.locator(".serie-titolo").innerText()).trim() === "2 settimane di fila", "serie: 2 settimane valide di fila (" + (await serie.locator(".serie-titolo").innerText()).trim() + ")");
@@ -3697,7 +3704,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   check((await serie.innerText()).includes("La serie continua se arrivi a 5 entro domenica"), "serie: dice cosa serve questa settimana");
   const ordine = await page.evaluate(() => [...document.querySelectorAll("#app .card")].map(c => c.classList.contains("cruscotto") ? "cruscotto"
     : c.classList.contains("oggi-lista") ? "oggi" : c.classList.contains("serie") ? "serie" : c.classList.contains("mio-mese") ? "mese" : "").filter(Boolean).join(","));
-  check(/cruscotto,(oggi,)?serie,mese/.test(ordine), "serie: sotto la lista di oggi, prima del mio mese (" + ordine + ")");
+  check(ordine === "cruscotto,mese,serie", "serie in «Il mio mese»: dopo l'anello e i numeri (" + ordine + ")");
   await serie.screenshot({ path: S + "/e2e/59-serie.png" });
   await serie.locator("button[data-act=aiuto][data-k=serie]").click();
   check((await serie.innerText()).includes("almeno 5 giorni su 7"), "serie: il «?» spiega la regola");
@@ -3746,7 +3753,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   check(!/punto con la tua upline/i.test(await page.locator("#app").innerText()) && !(await page.locator("[data-act=punto-fissa], [data-act=punto-fatto]").count()),
     "avviata senza gruppo: il punto con l'upline non c'è né in «Per iniziare» né in «La prossima cosa» (anche con un giorno salvato per oggi)");
   check(!(await page.locator(".oggi-lista .prossima-titolo", { hasText:"upline" }).count()), "avviata: «La prossima cosa» non è il punto con l'upline");
-  check(await page.locator(".cruscotto .tessera.nomi-nuovi").isVisible(), "avviata: nel cruscotto la tessera dei nomi nuovi");
+  await alMese(page); check(await page.locator(".cruscotto .tessera.nomi-nuovi").isVisible(), "avviata: nel cruscotto la tessera dei nomi nuovi");
   await page.screenshot({ path: S + "/e2e/60-avviata.png", fullPage:true });
   await sync(page);
   check((p => p.punto_upline === giorniFa(0) && !p.punto_upline_fatto)(DB.partners.find(p => p.id === "av6")), "nel database: il punto con l'upline salvato prima resta com'era");
@@ -3758,7 +3765,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.check(".sheet input[name=fonte][value=dal_vivo]", { force:true });
   await page.click(".sheet button.primary");
   await page.getByText("Nome Dal Vivo nella tua lista").waitFor();
-  await page.click("button[data-act=vista-io]");
+  await page.click("button[data-act=vista-io]"); await alMese(page);
   check((await page.locator(".cruscotto .tessera.nomi-nuovi b").innerText()).trim() === "1" && (await page.locator(".cruscotto .fonti-riga").innerText()).includes("1 incontrato di recente"),
     "il cruscotto conta il nome nuovo e la sua fonte");
   await sync(page);
@@ -3857,14 +3864,14 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await festa.waitFor();
   check((await festa.locator("h1").innerText()).replace(/\s+/g, " ").trim() === "Si parte, Nora!" && await festa.locator(".festa-l li").count() === 3, "la festa: i tre passi che contano");
   await page.screenshot({ path: S + "/e2e/61-festa.png" });
-  check(await festa.locator("button").count() === 1 && (await festa.locator("button").innerText()).trim() === "Vai al cruscotto"
+  check(await festa.locator("button").count() === 1 && (await festa.locator("button").innerText()).trim() === "Vai alla scheda Oggi"
     && (await festa.innerText()).includes("lo togli dal Profilo"), "la festa: un solo pulsante, il Seguimi si toglie dal Profilo");
   check(await festa.locator(".festa-tutta-app").innerText() === "Ora hai tutta l'app.", "84: la festa dice anche «Ora hai tutta l'app.»");
   await festa.locator("button[data-act=festa-fine]").click();
   await festa.waitFor({ state:"detached" });
   await page.getByText("Seguimi attivo").waitFor();
-  check(await page.locator(".card.cruscotto:not(.percorso-partenza)").isVisible() && !(await page.locator(".percorso-partenza").count()), "dopo la festa: il cruscotto di tutti");
-  check(await page.locator("button[data-act=sez-io][data-sez=guida]").isVisible(), "84: dopo la festa tutta l'app (la linguetta Verifica c'è)");
+  await alMese(page); check(await page.locator(".card.cruscotto:not(.percorso-partenza)").isVisible() && !(await page.locator(".percorso-partenza").count()), "dopo la festa: il cruscotto di tutti, in «Il mio mese»");
+  check(await page.locator("button[data-act=sez-io][data-sez=guida]").isVisible(), "84: dopo la festa tutta l'app («Il mio mese» c'è)");
   await sync(page);
   check(!!DB.partners.find(p => p.id === "np7").partenza_completata_il && DB.seguimi.some(x => x.partner_id === "np7" && x.attivo), "nel database: partenza completata e Seguimi acceso da solo");
   check(!errori.length, "percorso: nessun errore nella pagina");
@@ -4071,8 +4078,8 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   ({ ctx, page } = await apri({}, "#chiave=" + "d6".repeat(16)));
   await page.getByText("Ciao Riprendi").waitFor();
   if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
-  await page.click("button[data-act=apri-dopo]");
-  check((await page.locator("#app").innerText()).includes("fermo da 20 giorni") && await page.locator(".persone li.fermo").count() >= 1, "su Io anche il contatto fermo è in ambra");
+  await alMese(page); await page.click("button[data-act=apri-dopo]");
+  check((await page.locator("#app").innerText()).includes("fermo da 20 giorni") && await page.locator(".persone li.fermo").count() >= 1, "in «Il mio mese» (prossimi giorni e in corso) anche il contatto fermo è in ambra");
   await page.click("button[data-act=vista-persone]");
   await page.click("button[data-act=apri-persona]:has-text('Fresco Cinque')");
   await page.click(".fermo-box button[data-act=chiudi-contatto]");
@@ -6578,7 +6585,8 @@ for(const tema of ["light", "dark"]){
   check(!(await pg.locator(".primi-passi, .per-iniziare, .domanda-condividi, .card.percorso-partenza").count()), "prova Giulia, due mesi dopo: niente Primi passi, «Per iniziare» o domanda");
   /* Il mio giorno: «Da fare oggi» con i motivi sotto i nomi, la serie */
   const t0 = await app();
-  check(/Da fare oggi/i.test(t0) && /\d settimane di fila/i.test(t0), "prova Giulia, due mesi dopo: «Da fare oggi» del Seguimi e la serie di settimane");
+  check(/Da fare oggi/i.test(t0), "prova Giulia, due mesi dopo: «Da fare oggi» del Seguimi");
+  await alMese(pg); check(/\d settimane di fila/i.test(await app()), "prova Giulia, due mesi dopo: in «Il mio mese» la serie di settimane"); await alGiorno(pg);
   const motiviSotto = await pg.evaluate(() => { const c = [...document.querySelectorAll("#app .card")].find(x => /Da fare oggi/i.test(x.innerText));
     return c ? [...c.querySelectorAll("li")].filter(li => li.querySelector(".small")).length : 0; });
   check(motiviSotto >= 3, "prova Giulia, due mesi dopo: in «Da fare oggi» i motivi sotto i nomi (" + motiviSotto + " righe)");
@@ -6664,7 +6672,8 @@ for(const tema of ["light", "dark"]){
     check(ds.length >= 3 && ds.some(r => r.includes("Sara Conti") && r.includes("Incontro con lo sponsor non ancora fissato")) && ds.some(r => r.includes("Non aggiorna"))
       && ds.some(r => /Complimento/i.test(r)), `prova (${etichetta}): «Da seguire oggi» con un nuovo fermo, uno che non aggiorna e un complimento (${ds.join(" | ")})`);
     const t = (await pg.locator("#app").innerText()).replace(/\s+/g, " ");
-    check(/Da fare oggi/i.test(t) && /settimane? di fila|La tua serie/i.test(t), `prova (${etichetta}): Il mio giorno con «Da fare oggi» e la serie`);
+    check(/Da fare oggi/i.test(t), `prova (${etichetta}): Oggi con «Da fare oggi»`);
+    await alMese(pg); check(/settimane? di fila|La tua serie/i.test((await pg.locator("#app").innerText()).replace(/\s+/g, " ")), `prova (${etichetta}): in «Il mio mese» la serie`); await alGiorno(pg);
     await pg.locator("button[data-act=vista-gruppo]").first().click();
     check(await pg.locator(".nuovi-partenza", { hasText:"Luca Bassi" }).isVisible() && await pg.locator(".nuovi-partenza", { hasText:"Sara Conti" }).isVisible(),
       `prova (${etichetta}): Luca e Sara tra i nuovi in partenza di Giulia`);
@@ -7261,7 +7270,7 @@ for(const tema of ["light", "dark"]){
   check(tPers.includes("Dino Fermo") && tPers.includes("! Da sentire") && await pers.locator(".ds-blocco button.aiuto-btn[data-k=da-seguire]").count() === 1,
     "Persone: i motivi di «Da seguire oggi», con il loro «?»");
   check((await fatt.textContent()).includes("Carlo Cliente") && !tPers.includes("Carlo Cliente"), "Fatturato: i propri clienti");
-  check(await page.locator("#app button[data-act=apri-mese]").count() === 1, "«Il mio mese» resta sotto");
+  check(await page.locator("button[data-act=sez-io][data-sez=guida]").count() === 1, "«Il mio mese» resta in cima, accanto a «Oggi»");
   // le linee vicine alla soglia negli ultimi 10 giorni del mese (Leo: 95 su 100)
   const [aa, mm] = meseOra().split("-").map(Number), ultimo = `${meseOra()}-${String(new Date(Date.UTC(aa, mm, 0)).getUTCDate()).padStart(2, "0")}`;
   const linFine = await page.evaluate(g => GROWUP_TEST.binariOggi(g).fatturato.filter(x => x.k === "linea").map(x => x.l.nome), ultimo);
@@ -9186,9 +9195,13 @@ async function tavola(path, ritagli, scuro){
   seguimi(20, false);
   ({ ctx, page } = await apriCome(20));
   let o = await ordineDopo(page);
-  check(o.join(",") === "oggi-strategia,strategia,miei-numeri,serie,mio-mese,diario", "119 Seguimi spento: l'ordine completo di Io");
-  check(o[0] === "oggi-strategia" && o[1] === "strategia" && o.indexOf("miei-numeri") > 1 && unaVolta(o) && !o.includes("da-fare-oggi") && !o.includes("oggi-lista")
-    && !o.includes("da-seguire") && !o.some(x => x.startsWith("?")), "119 Seguimi spento: «Oggi per la tua strategia», «La tua strategia», poi il cruscotto; ogni sezione una volta (" + o.join(",") + ")");
+  check(o.join(",") === "oggi-strategia,strategia", "119 Seguimi spento: l'ordine completo di Oggi (cruscotto, serie, mese e diario sono in «Il mio mese»)");
+  check(o[0] === "oggi-strategia" && o[1] === "strategia" && !o.includes("miei-numeri") && unaVolta(o) && !o.includes("da-fare-oggi") && !o.includes("oggi-lista")
+    && !o.includes("da-seguire") && !o.some(x => x.startsWith("?")), "119 Seguimi spento: «Oggi per la tua strategia», «La tua strategia»; ogni sezione una volta (" + o.join(",") + ")");
+  await alMese(page); const om = await ordine(page);
+  check(om[0] === "miei-numeri" && om.includes("serie") && om.includes("mio-mese") && om.includes("diario") && !om.includes("oggi-strategia") && !om.includes("strategia"),
+    "119 «Il mio mese»: in cima il cruscotto, poi serie, mese e diario; niente strategia (" + om.join(",") + ")");
+  await alGiorno(page);
   check((await page.locator("#app .card.oggi-strategia .prossima-cosa").innerText()).includes("Anna Agenda")
     && (await page.locator("#app .card.oggi-strategia").innerText()).includes("Carlo Cliente"), "119 Seguimi spento: nei binari la Lista e i Clienti di oggi");
   await foto(page, "Seguimi spento");
@@ -9199,9 +9212,9 @@ async function tavola(path, ritagli, scuro){
   ({ ctx, page } = await apriCome(20));
   await page.locator("#app .card.da-fare-oggi").waitFor();
   o = await ordineDopo(page);
-  check(o.join(",") === "da-fare-oggi,oggi-strategia,strategia,miei-numeri,serie,mio-mese,diario", "119 Seguimi acceso: l'ordine completo di Io");
-  check(o[0] === "da-fare-oggi" && o[1] === "oggi-strategia" && o[2] === "strategia" && o.indexOf("miei-numeri") > 2 && unaVolta(o) && !o.includes("oggi-lista")
-    && !o.includes("da-seguire") && !o.some(x => x.startsWith("?")), "119 Seguimi acceso: «Da fare oggi», binari, strategia, poi il cruscotto; niente doppioni (" + o.join(",") + ")");
+  check(o.join(",") === "da-fare-oggi,oggi-strategia,strategia", "119 Seguimi acceso: l'ordine completo di Oggi");
+  check(o[0] === "da-fare-oggi" && o[1] === "oggi-strategia" && o[2] === "strategia" && !o.includes("miei-numeri") && unaVolta(o) && !o.includes("oggi-lista")
+    && !o.includes("da-seguire") && !o.some(x => x.startsWith("?")), "119 Seguimi acceso: «Da fare oggi», binari, strategia; niente doppioni (" + o.join(",") + ")");
   check(await page.locator("#app .card.da-fare-oggi").count() === 1 && !(await page.locator("#app .card.oggi-strategia .prossima-cosa").count())
     && !(await page.locator("#app .card.oggi-strategia").innerText()).includes("Carlo Cliente"), "119 Seguimi acceso: i binari non ripetono Lista e Clienti");
   await foto(page, "Seguimi acceso");
@@ -10356,7 +10369,7 @@ const controllaModello = async (pg, chi, vp) => {
   await entra(14, "Vera");
   x = await stato();
   check(!x.tappe.includes("primo_ordine") && x.attuale === "primi_clienti" && x.indice === 0, "130: iscritto da anni: niente tappa «Primo ordine» (" + JSON.stringify(x) + ")");
-  check(/Tappa 1 di 9/.test(await page.locator("#app").innerText()), "130: iscritto da anni: in Io «Tappa 1 di 9»");
+  await tappaMese(page); check(/Tappa 1 di 9/.test(await page.locator("#app").innerText()), "130: iscritto da anni: in Io «Tappa 1 di 9»");
   await obiettivo();
   check(!(await page.locator("ol.percorso > li", { hasText:"Primo ordine" }).count()) && (await page.locator("ol.percorso > li").first().innerText()).includes("Primi clienti"),
     "130: iscritto da anni: il percorso parte da «Primi clienti»");
@@ -10436,8 +10449,8 @@ const controllaModello = async (pg, chi, vp) => {
     if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
     check(await page.evaluate(() => GROWUP_TEST.primaDataAperta()) === "2026-11-01", `132: il ${giorno} il mese precedente è aperto dal 1° novembre`);
     const testi = [];
-    for(const vista of ["io", "gruppo", "obiettivo", "profilo"]){
-      await page.click(`button[data-act=vista-${vista}]`); await page.waitForTimeout(250);
+    for(const vista of ["io", "mese", "gruppo", "obiettivo", "profilo"]){
+      if(vista === "mese") await alMese(page); else await page.click(`button[data-act=vista-${vista}]`); await page.waitForTimeout(250);
       testi.push(await page.locator("#app").innerText());
     }
     const tutto = testi.join("\n");
@@ -10566,7 +10579,7 @@ const controllaModello = async (pg, chi, vp) => {
   ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio }, "#chiave=" + "9d".repeat(16)));
   await page.getByText("Ciao Zeno").waitFor(); await page.waitForTimeout(300);
   if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
-  const t1 = (await prom().locator("span").first().innerText()).replace(/\s+/g, " ").trim();
+  await alMese(page); const t1 = (await prom().locator("span").first().innerText()).replace(/\s+/g, " ").trim();
   check(t1 === testoProm, "135: admin, novembre senza mappa di chiusura: «" + testoProm + "» (" + t1 + ")");
   check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "135: a 360 px niente scorrimento di lato");
   await foto(prom().first(), "10 dicembre · solo admin: manca la mappa di chiusura");
@@ -10581,7 +10594,7 @@ const controllaModello = async (pg, chi, vp) => {
     "135: dicembre non cambia");
   while(await page.locator(".sheet").count()){ await page.click(".sheet [data-act=chiudi]"); await page.waitForTimeout(250); }
   await page.locator(".toast").first().waitFor({ state:"detached" }).catch(() => {});
-  await page.click("button[data-act=vista-io]"); await page.waitForTimeout(250);
+  await page.click("button[data-act=vista-io]"); await alMese(page); await page.waitForTimeout(250);
   check(!(await prom().count()), "135: con la mappa di chiusura di novembre il promemoria sparisce");
   await fotoPagina("10 dicembre · admin, mappa di chiusura importata: niente promemoria");
   // 3. la stessa mappa di nuovo: nessuna chiamata al database, nessun dato cambiato, nessun avviso ripetuto
@@ -10599,7 +10612,7 @@ const controllaModello = async (pg, chi, vp) => {
     "135: nessuna chiamata al database e nessun dato cambiato (numeri, persone, avvisi, memoria del telefono)");
   await foto(page.locator(".sheet .sheet-box").first(), "10 dicembre · la stessa mappa di nuovo");
   await page.click(".sheet [data-act=chiudi]");
-  await page.click("button[data-act=vista-io]"); await page.waitForTimeout(250);
+  await page.click("button[data-act=vista-io]"); await alMese(page); await page.waitForTimeout(250);
   check(!(await prom().count()), "135: dopo il secondo import il promemoria resta sparito");
   check(!errori.length, "135: admin, nessun errore nella pagina");
   await ctx.close();
@@ -10614,8 +10627,8 @@ const controllaModello = async (pg, chi, vp) => {
     check(await page.evaluate(() => !GROWUP_TEST.versioneSemplice()), "135: il partner vede tutta l'app (non è nella versione semplificata)");
     check(await page.evaluate(() => GROWUP_TEST.vPromemoriaChiusura()) === "", `135: non admin, ${quando}: nessun promemoria`);
     const testi = [];
-    for(const vista of ["io", "gruppo", "obiettivo", "profilo"]){
-      await page.click(`button[data-act=vista-${vista}]`); await page.waitForTimeout(250);
+    for(const vista of ["io", "mese", "gruppo", "obiettivo", "profilo"]){
+      if(vista === "mese") await alMese(page); else await page.click(`button[data-act=vista-${vista}]`); await page.waitForTimeout(250);
       testi.push(await page.locator("#app").innerText());
     }
     check(!(await page.locator(".promemoria-chiusura, .promemoria-import").count()) && !/mappa di chiusura|L'ultimo report è del|importala quando puoi/i.test(testi.join("\n")),
@@ -10917,6 +10930,41 @@ const controllaModello = async (pg, chi, vp) => {
 
   await tavola(S + "/e2e/137-primo-ingresso-light.png", ritagli.light); await tavola(S + "/e2e/137-primo-ingresso-dark.png", ritagli.dark, true);
   DB.partners = salvaPartners; DB.seguimi = salvaSeguimi; DB.guidaObiettivi = salvaGuida;
+}
+
+// 138. Scheda Oggi semplice, punto 2 (5 dicembre 2026): «Il mio mese» al posto di «Verifica». Pulsanti «Oggi» / «Il mio mese»;
+//      in «Il mio mese», in quest'ordine: l'anello dei VP con la tappa e i numeri della settimana (poi gruppo e clienti), le
+//      abitudini, la serie, la Stabilità con «Su cosa lavorare», il diario, i prossimi giorni e in corso, «La mia analisi».
+//      Niente di tutto questo resta in «Oggi». Con la prova (Giulia «Due mesi dopo») a 360 px, chiaro e scuro.
+{
+  const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
+  const pg = await c.newPage(); const err = [];
+  pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
+  await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });
+  await pg.goto(BASE + "prova/"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=giulia]");
+  await pg.getByText("ti diamo il benvenuto in Growup").waitFor();
+  await pg.click(".prova-barra [data-prova=due-mesi]");
+  await pg.getByText("Ciao Giulia").waitFor();
+  const sez = await pg.locator(".sezioni-io button[data-act=sez-io]").allInnerTexts();
+  check(sez.map(x => x.trim()).join("|") === "Oggi|Il mio mese", "138: i pulsanti sono «Oggi» e «Il mio mese» (" + sez.join("|") + ")");
+  const parti = ["cruscotto", "guida-abitudini", "serie", "guida-stabilita", "diario", "prossimi-giorni"];
+  const inOggi = await pg.evaluate(p => p.filter(k => document.querySelector("#app > .card." + k)), parti);
+  check(!inOggi.length && !(await pg.locator("#app > .analisi-link").count()), "138: in «Oggi» nessuna parte del mese (" + inOggi.join(",") + ")");
+  await alMese(pg); await pg.locator("#app > .card.cruscotto").waitFor();
+  const ordine = await pg.evaluate(p => [...document.querySelectorAll("#app > .card, #app > .analisi-link")]
+    .map(e => e.matches(".analisi-link") ? "analisi" : p.find(k => e.classList.contains(k)) || (e.classList.contains("mio-mese") ? "gruppo" : "?" + e.className)), parti);
+  check(ordine.join(",") === "cruscotto,gruppo,guida-abitudini,serie,guida-stabilita,diario,prossimi-giorni,analisi",
+    "138: «Il mio mese» nell'ordine scelto (" + ordine.join(",") + ")");
+  check((await pg.locator(".cruscotto").innerText()).includes("Tappa") && await pg.locator(".cruscotto .anello").count() === 1, "138: in cima l'anello dei VP con la tappa");
+  check(/Per sostenere il \d+%/i.test(await pg.locator(".guida-stabilita").innerText()), "138: la Stabilità con «Su cosa lavorare» (per sostenere la percentuale)");
+  for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80);
+    check(await pg.evaluate(() => document.documentElement.scrollWidth <= 360 && ![...document.querySelectorAll("#app *")].some(e => e.getBoundingClientRect().right > 360.5)),
+      `138: «Il mio mese» a 360 px (${tema}): niente esce di lato`); }
+  await alGiorno(pg);
+  check(await pg.locator("button[data-act=sez-io][data-sez=giorno][aria-pressed=true]").count() === 1 && !(await pg.locator("#app > .card.cruscotto").count()), "138: «Oggi» torna alla scheda di tutti i giorni");
+  check(!err.length, "138: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await c.close();
 }
 
 await browser.close();
