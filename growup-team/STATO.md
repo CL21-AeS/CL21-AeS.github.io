@@ -3,6 +3,52 @@
 Ultimo aggiornamento: 5 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+
+## La scheda Oggi semplice (5 dicembre 2026, scelta di Stefano, 6 PR dalla #286 alla #291, app v162–v166, database non toccato)
+
+Obiettivo: la scheda Oggi risponde a una sola domanda, **«chi sento oggi e perché»**, e sta in circa una schermata a 360 px.
+Niente è stato tolto: i pezzi sono stati spostati. Durante il percorso di partenza (e nella versione semplificata) la scheda Oggi
+resta com'era; «Il mio mese» mostra lì la vecchia Verifica.
+1. **Primo ingresso di chi è già in attività** (PR #286, v162): un solo «Per iniziare» (salva il link personale, importa la mappa
+   se hai qualcuno sotto, scegli come lavorare), che sparisce quando è fatto; le domande di una volta sola **una al giorno**
+   (installa, notifiche, condivisione del Seguimi, obiettivi «Sì, confermo»: `domandaDelGiorno`, chiave
+   `growup-team.domanda-giorno.<id>`), mai insieme a «Per iniziare» e mai prima del link; nessun avviso a comparsa al primo
+   ingresso; formazione e chiamata con lo sponsor spente da chi dichiara il 15% (`abitudineSpenta`, si riaccendono dal Profilo);
+   «Entra in Growup» e benvenuto senza «per partire bene»; il passo 2 si chiama «Dove vuoi arrivare?».
+2. **«Il mio mese» al posto di «Verifica»** (PR #287, v163): le linguette sono «Oggi» e «Il mio mese» (dentro restano `giorno` e
+   `guida`). In «Il mio mese», in ordine: anello dei VP con la tappa e i numeri della settimana, gruppo e clienti, abitudini
+   della settimana, serie, tabella Stabilità con «Su cosa lavorare», diario, prossimi giorni e in corso, «La mia analisi».
+3. **«La tua strategia» nella scheda Obiettivo** (PR #288, v164), subito prima di «Il modello da duplicare», con tutto quello che aveva
+   (caselle, «Come vuoi lavorare?», Cambia, Vedi tutto, le linee che aprono la scheda, «Come aiutarlo a qualificare»). Il
+   riquadro «Oggi per la tua strategia» (i binari) non c'è più: i suoi motivi sono nella lista di Oggi (punto 5).
+4. **La vista da leader** (PR #289, v165): chi ha **dichiarato** il 21% o più (Argento e oltre; conta la dichiarazione, non la mappa,
+   `vistaLeader`) vede le linee della strategia su **10.000 VP** (i VP veri della linea, `vpLineaVeri`), con sotto la
+   percentuale della persona frontale e i suoi mesi al 21% nel Performance Year (`lineaLeader`).
+5. **La nuova scheda Oggi** (PR #290, v166), tre parti: la **striscia** in cima (VP del mese con la data della mappa, per i leader VP di
+   gruppo e percentuale; contatti e piani della settimana con l'obiettivo; la serie; tocca e apre «Il mio mese»); **una
+   lista** senza titolo (`righeOggi`): in cima l'appuntamento con l'ora come prima, poi al massimo 5 righe e «Altre N ›»,
+   nell'ordine appuntamenti in ritardo → persone del gruppo da sentire (motivi di «Da seguire oggi», persone che aiuti, linee
+   vicine alla soglia) → clienti → contatti della Lista (azioni del Seguimi) → complimenti; **ogni persona una volta**, vince
+   il primo motivo; la riga «Abitudini» (solo se accese, non conta nelle 5); in fondo «N su M fatte» (le persone viste oggi su
+   questo telefono, chiave `growup-team.oggi-visti.<id>`); senza nessuno «Oggi nessuno da sentire. Scegli qualcuno dalla tua
+   Lista ›»; **in fondo una cosa sola** (la domanda del giorno o «Per iniziare»). Prende il posto di «Da fare oggi», «Anche
+   da sentire», «Altri N in corso», dei binari e di «Da seguire oggi», con gli stessi dati e le stesse azioni. Il «?» di
+   «Da seguire oggi» sta accanto a «N su M fatte» quando nella lista c'è qualcuno del gruppo. «Più tardi» resta
+   sull'appuntamento in cima; sulle altre righe ci sono la spunta (Fatto) e la × (Togli dalla scheda Oggi), e per spostare a
+   più tardi si usa l'agenda nella scheda della persona. La striscia ha un comando suo (`striscia-mese`).
+6. **Misure e controllo finale** (PR #291). **Misure a 360 × 780** (la barra della prova esclusa, scheda Oggi intera): Giulia «Due mesi dopo» da 4072 px (5,2
+   schermate) a **1018 px (1,3)**; i Valenti da 4359 px (5,6) a **1031 px (1,3)**. L'obiettivo era circa una schermata, al
+   massimo una e mezza. Nessuna persona due volte, nessun testo a capo nella striscia e nelle righe (il motivo lungo si
+   tronca con «…»), niente fuori dai 360 px: lo controlla la sezione 141 dei test, con Giulia e i Valenti.
+
+**Test**: verdi, tranne tre controlli che falliscono anche sul codice di partenza: 132 (dipende dalla data), «manca solo la
+mappa: niente festa» (a volte fallisce da solo) e «Lia da sentire, ordina ogni 40 giorni» (a seconda dell'ora legge 39).
+
+**Come tornare indietro**: il codice di partenza è il commit `f78f844` (il tag non si è potuto salvare: il push dei tag è
+rifiutato). Si può annullare una PR alla volta dall'ultima (GitHub «Revert»), oppure riportare `growup-team/` com'era con
+`git checkout f78f844 -- growup-team` e una PR nuova. Il database non è stato toccato: niente da annullare lì. La prova va
+alla versione 5 dei dati (i dati salvati della prova ripartono da capo).
+
 ## Test 063 del database: passa in qualsiasi giorno del mese (5 dicembre 2026, solo `tests_rls.sql`, app e database non toccati)
 
 Il blocco «063: «mancano X VP» negli ultimi giorni del mese» falliva il penultimo giorno del mese (`fine63` = oggi, riga di prova
