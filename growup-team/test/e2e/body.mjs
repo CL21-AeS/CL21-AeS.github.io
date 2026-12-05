@@ -988,7 +988,7 @@ check(DB.activities.filter(a => a.tipo === "rettifica").length === nRett, "reimp
 await scegliFile(page, "di-altri.csv", creaCsv(meseFile, [persona(1, "1", "7777777", "ALTRO, ALDO", "1")]));
 await page.locator(".sheet .errore").waitFor();
 check(await page.locator(".sheet .errore").getByText("il tuo codice nell'app è 1234567").isVisible()
-  && await page.locator(".sheet .errore").getByText("correggilo in fondo alla pagina Oggi").isVisible(), "import: il report di un altro partner è rifiutato (admin: correggi)");
+  && await page.locator(".sheet .errore").getByText("correggilo in fondo alla scheda Oggi").isVisible(), "import: il report di un altro partner è rifiutato (admin: correggi)");
 check(await page.locator(".sheet").getByText("Telefono, email, indirizzo e data di rinnovo non si salvano mai.").isVisible(), "import: la privacy è scritta nel foglio");
 await page.click(".sheet button[data-act=chiudi]");
 await page.click("button[data-act=vista-gruppo]");

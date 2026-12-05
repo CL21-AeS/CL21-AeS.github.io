@@ -682,7 +682,7 @@ const CONSIGLI = {
       "Proponi un prodotto che usi tu e racconta come ti trovi: è il modo più semplice per iniziare."] },
   fermo:{
     io:["Questo mese non ci sono ancora VP personali: si riparte dal tuo ordine e da quelli dei tuoi clienti.",
-      "Guarda i clienti da sentire nella pagina Oggi: chi sta finendo un prodotto è il primo da chiamare."],
+      "Guarda i clienti da sentire nella scheda Oggi: chi sta finendo un prodotto è il primo da chiamare."],
     lui:["Questo mese non ha ancora VP personali.", "Più che i numeri, conta capire come sta: fissa una chiamata e ascolta prima di proporre."] },
   personali:{
     io:["Per la tappa servono {vp_personali} VP personali: te ne mancano {manca}.",
@@ -1446,7 +1446,7 @@ function vIngresso(){
       <p class="small" style="margin-top:0">Il tuo nome e il tuo codice Amway Partner li ha già scritti chi ti ha invitato: l'app li usa
         per metterti al posto giusto nel gruppo.</p>
       ${campiQualifica(true)}
-      <p class="nota">Dichiara il punto giusto: è una tua responsabilità e lo potrai correggere tu dalla pagina Oggi.</p>
+      <p class="nota">Dichiara il punto giusto: è una tua responsabilità e lo potrai correggere tu dalla scheda Oggi.</p>
 
       <label class="check"><input type="checkbox" name="privacy" required>
         <span>Ho letto l'<button type="button" class="btn link" data-act="privacy" style="min-height:0;padding:0">informativa privacy</button>
@@ -2528,7 +2528,7 @@ function vFesta(){
     ${versioneSemplice() ? `<p class="festa-tutta-app"><b>Ora hai tutta l'app.</b></p>` : ""}
     <ul class="festa-l">${voci.map(([t, d]) => `<li><span class="segno" aria-hidden="true">✓</span><span><b>${t}</b>${d ? `<br><span class="small">${esc(d)}</span>` : ""}</span></li>`).join("")}</ul>
     ${vStrategiaFesta()}
-    <p class="small">Da adesso la pagina Oggi è il tuo cruscotto e il Seguimi ti accompagna giorno per giorno, con le azioni di ogni giorno.
+    <p class="small">Da adesso la scheda Oggi è il tuo cruscotto e il Seguimi ti accompagna giorno per giorno, con le azioni di ogni giorno.
       Se non lo vuoi, lo togli dal Profilo.</p>
     <button class="btn primary wide" data-act="festa-fine">Vai al cruscotto</button>
   </div>`;
@@ -4201,7 +4201,7 @@ function analizzaReport(rep, piuRecente){
   if(io.codice_amway !== prima.codice)
     return { errore:`Questo report è di ${prima.nome} (${prima.codice}), ma il tuo codice nell'app è ${io.codice_amway}. `
       + `Ognuno importa il report scaricato dal proprio accesso al sito Amway. Se il report è tuo, il codice nell'app è sbagliato: `
-      + (io.is_admin ? "correggilo in fondo alla pagina Oggi." : "chiedi a Stefano e Alessia di correggerlo.") };
+      + (io.is_admin ? "correggilo in fondo alla scheda Oggi." : "chiedi a Stefano e Alessia di correggerlo.") };
   /* 049: il perimetro. Valgono solo le righe che, di sponsor in sponsor nel file, risalgono a chi importa: la mia mappa
      contiene solo me e la mia downline, una riga che non ci arriva (file modificato) si ignora. Il database fa lo stesso. */
   const collegati = new Set([prima.codice]);
@@ -7516,7 +7516,7 @@ function vSheetClienti(s){
       <div class="row" style="gap:8px">
         <label class="field grow"><span>Giorno</span><input name="giorno" type="number" min="1" max="31" inputmode="numeric" value="${esc(gg ? Number(gg) : "")}"></label>
         <label class="field grow"><span>Mese</span><select name="mese"><option value=""></option>${MESI_LUNGHI.map((x, i) => `<option value="${i + 1}"${Number(mm) === i + 1 ? " selected" : ""}>${x}</option>`).join("")}</select></label></div>
-      <p class="nota">Senza anno. Qualche giorno prima te lo ricordo su Oggi, con gli auguri pronti.</p>
+      <p class="nota">Senza anno. Qualche giorno prima te lo ricordo nella scheda Oggi, con gli auguri pronti.</p>
       <div class="row" style="margin-top:16px">${annulla}<button class="btn primary grow">Salva</button></div>
     </form>`; }
   if(s === "durata" && st.durataCodice){ const nome = (st.righe.find(r => r.codice === st.durataCodice) || {}).nome || st.durataCodice;

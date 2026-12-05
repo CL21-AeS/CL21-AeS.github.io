@@ -8,7 +8,7 @@
   entreranno tutti più avanti, prima alcuni tester e poi tutti. Non servono passaggi, adattamenti o migrazioni per
   utenti già esistenti; il primo ingresso (nuovi iscritti e partner in attività da anni) è l'esperienza più importante.
 - **La pagina «Io» si chiama «Oggi»** (5 dicembre 2026, scelta di Stefano): nella scheda in alto e in tutti i testi che si
-  vedono («Togli dalla scheda Oggi», «Rimetti nella scheda Oggi», «tolto dalla scheda Oggi»…). Nel codice, nei commenti e in queste note resta `io`
+  vedono («Togli dalla scheda Oggi», «Rimetti nella scheda Oggi», «tolto dalla scheda Oggi»…; sempre «scheda Oggi», mai «pagina Oggi»). Nel codice, nei commenti e in queste note resta `io`
   (`st.vista === "io"`, `nascosta_io`, `togli-da-io`): quando qui si legge «Io» si intende la pagina Oggi.
 - Sicurezza: RLS su ogni tabella, nel codice solo la chiave publishable, ogni regola nuova in `supabase/tests_rls.sql`.
 - Il repository è pubblico: mai dati reali (nomi, codici Amway, numeri, codici d'invito) in file, test, commit o PR.
