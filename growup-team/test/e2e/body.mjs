@@ -6228,8 +6228,8 @@ for(const tema of ["light", "dark"]){
   check(await box().locator("button[data-act=ds-apri]").count() === 3 && await box().locator("button[data-act=ds-fatto]").count() === 3,
     "da seguire: «Apri scheda» e «Fatto» su ogni riga");
   check(!(await box().locator("a[href*='wa.me']").count()), "da seguire: niente WhatsApp (il numero non è visibile all'upline)");
-  check(await page.evaluate(() => !!document.querySelector(".card.oggi-strategia .binario-oggi .ds-blocco") && !document.querySelector(".card.da-seguire")),
-    "da seguire: a partenza completata nel binario Persone di «Oggi per la tua strategia», nessun riquadro a parte");
+  check(await page.evaluate(() => !document.querySelector(".card.oggi-strategia") && !!document.querySelector(".card.da-seguire")),
+    "da seguire: a partenza completata il riquadro «Da seguire oggi» nella scheda Oggi (i binari non ci sono più, 5 dicembre 2026)");
   check(!(await box().innerText()).includes("famiglia"), "da seguire: mai il testo del perché");
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "da seguire, 360 px: niente scroll orizzontale");
   // «Apri scheda»: la stessa scheda del tocco sulle notifiche
@@ -6896,8 +6896,8 @@ for(const tema of ["light", "dark"]){
   DB.passi = (DB.passi || []).concat([{ id:"98s1", persona_id:"98p1", proprietario:id(70), tipo:"piano", data:giorno(-5) }, { id:"98s2", persona_id:"98p2", proprietario:id(70), tipo:"cliente", data:giorno(-4) }]);
   DB.activities = (DB.activities || []).concat([{ id:"98a1", partner_id:id(70), tipo:"piano", quantita:1, data:giorno(-5) }, { id:"98a2", partner_id:id(70), tipo:"cliente", quantita:1, data:giorno(-4) }]);
 
-  const apriCome = async (n, opz) => { const r = await apri(Object.assign({ viewport:{ width:360, height:780 } }, opz || {}), "#chiave=" + String(n).padStart(2, "0").repeat(16));
-    await r.page.locator(".testata h1").waitFor(); return r; };
+  const apriCome = async (n, opz, inOggi) => { const r = await apri(Object.assign({ viewport:{ width:360, height:780 } }, opz || {}), "#chiave=" + String(n).padStart(2, "0").repeat(16));
+    await r.page.locator(".testata h1").waitFor(); if(!inOggi) await alObiettivo(r.page); return r; };
   /* niente a capo a 360 px: pulsanti, etichette, pill, tappe, tipi di casella, VP delle linee */
   const aCapo = pg => pg.evaluate(() => {
     const out = [];
@@ -6914,9 +6914,8 @@ for(const tema of ["light", "dark"]){
   ({ ctx, page } = await apriCome(20));
   const card = page.locator("#app .card.strategia");
   await card.waitFor();
-  check(await page.evaluate(() => { const c = [...document.querySelectorAll("#app .card")];
-    return c[1] === document.querySelector("#app .card.oggi-strategia") && c[2] === document.querySelector("#app .card.strategia"); }),
-    "strategia: la card viene subito dopo «Oggi per la tua strategia», in cima a Io");
+  check(await page.evaluate(() => { const s = document.querySelector("#app .card.strategia"); return !!s && /modello-duplicare/.test(s.nextElementSibling.className); }),
+    "strategia: la card nella scheda Obiettivo, subito prima di «Il modello da duplicare»");
   check(await card.locator(".strategia-titolo").textContent() === "Fai il tuo Path to Bronze", "strategia: titolo «Fai il tuo Path to Bronze» (nessuna qualifica dichiarata)");
   check(await card.locator(".tappe4 .t4").count() === 4 && await card.locator(".t4.corso").getAttribute("aria-label") === "Path to Bronze: in corso"
     && (await card.locator(".t4.corso>span").textContent()).startsWith("● "), "strategia: la barra delle 4 tappe, quella in corso con ● (anche senza colore)");
@@ -6954,7 +6953,7 @@ for(const tema of ["light", "dark"]){
   check(!(await aCapo(page)).length, "schermata intera a 360 px: niente a capo (" + (await aCapo(page)).join("; ") + ")");
   await page.screenshot({ path:S + "/e2e/98-strategia-intera-light.png" });
   await page.goBack(); await page.waitForTimeout(300);
-  check(!(await page.locator(".sheet .strategia-intera").count()) && await page.locator("#app .card.strategia").count() === 1, "Indietro chiude la schermata intera e resta in Io");
+  check(!(await page.locator(".sheet .strategia-intera").count()) && await page.locator("#app .card.strategia").count() === 1, "Indietro chiude la schermata intera e resta nella scheda Obiettivo");
   // «Cambia»: la terza casella diventa «Nuovo in profondità» per la linea 2; si ricorda riaprendo
   await card.locator("button[data-act=strategia-cambia]").click();
   await page.locator(".sheet form[data-form=strategia]").waitFor();
@@ -6987,7 +6986,7 @@ for(const tema of ["light", "dark"]){
   check(await prof.count() === 1 && await prof.locator(".casella-nome").textContent() === "da trovare" && (await prof.locator(".grow>.small").textContent()) === "per la linea 2 (Leo Linea)",
     "Nuovo in profondità: tratteggiata, «da trovare · per la linea 2 (Leo Linea)»");
   check(await page.locator("#app .card.strategia .strategia-titolo").textContent() === "Fai il tuo Path to Bronze", "titolo: resta «Fai il tuo Path to Bronze» (qualifica sotto Foundation)");
-  await riapri(page); await page.locator("#app .card.strategia").waitFor();
+  await riapri(page); await page.locator(".testata h1").waitFor(); await alObiettivo(page); await page.locator("#app .card.strategia").waitFor();
   check(await page.locator("#app .card.strategia .casella.c-profondita").count() === 1, "Cambia: le caselle scelte restano riaprendo");
   // «Lista ›» apre la Lista
   await page.locator("#app .card.strategia .casella.c-profondita button[data-act=strategia-lista]").click();
@@ -7035,7 +7034,7 @@ for(const tema of ["light", "dark"]){
 
   // --- Argento: niente barra, 5 caselle
   ({ ctx, page } = await apriCome(40));
-  await page.locator("#app .card.strategia").waitFor();
+  await page.locator(".testata h1").waitFor(); await alObiettivo(page); await page.locator("#app .card.strategia").waitFor();
   check(!(await page.locator("#app .card.strategia .tappe4").count()), "strategia Argento: niente barra delle tappe");
   await page.click("#app .card.strategia button[data-act=strategia-cambia]");
   check(await page.locator(".sheet .quante-caselle").count() === 1, "Cambia da Argento: si sceglie quante caselle");
@@ -7061,27 +7060,27 @@ for(const tema of ["light", "dark"]){
 
   // --- senza mappa
   ({ ctx, page } = await apriCome(60));
-  await page.locator("#app .card.strategia").waitFor();
+  await page.locator(".testata h1").waitFor(); await alObiettivo(page); await page.locator("#app .card.strategia").waitFor();
   check((await page.locator("#app .card.strategia").textContent()).includes("La tua strategia compare quando arriva la mappa."), "strategia senza mappa: «compare quando arriva la mappa»");
   await ctx.close();
 
   // --- il nuovo: festa della partenza con «Ecco la tua strategia», poi la card
   DB.traguardiAperti = true;
-  ({ ctx, page } = await apriCome(70));
+  ({ ctx, page } = await apriCome(70, null, true));
   await page.locator(".festa").first().waitFor();
-  check(!(await page.locator("#app .card.strategia").count()), "nuovo: nella festa nessuna card in Io");
+  check(!(await page.locator("#app .card.strategia").count()), "nuovo: nella festa nessuna card in Oggi");
   const festa = page.locator(".festa .strategia-festa");
   check(await festa.count() === 1 && (await festa.textContent()).includes("Ecco la tua strategia") && await festa.locator("li").count() === 3,
     "festa della partenza: «Ecco la tua strategia» con le tre caselle");
   await page.screenshot({ path:S + "/e2e/98-festa-strategia-light.png" });
-  await page.click(".festa [data-act=festa-fine]");
-  await page.locator("#app .card.strategia").waitFor();
+  await page.click(".festa [data-act=festa-fine]"); await alObiettivo(page);
+  await page.locator(".testata h1").waitFor(); await alObiettivo(page); await page.locator("#app .card.strategia").waitFor();
   check(await page.locator("#app .card.strategia .casella.c-nuova").count() === 3, "nuovo dopo la partenza: la card con 3 «Nuova linea frontale»");
   await ctx.close();
   DB.traguardiAperti = false;
   // il nuovo prima della partenza completata: tutto come prima, nessuna card
   const g = DB.partners.find(p => p.id === id(70)); g.partenza_completata_il = null; g.incontro_sponsor = null;
-  ({ ctx, page } = await apriCome(70));
+  ({ ctx, page } = await apriCome(70, null, true));
   await page.waitForTimeout(300);
   check(!(await page.locator("#app .card.strategia").count()) && await page.locator(".percorso-partenza").count() === 1, "nuovo nel percorso: nessuna card, tutto come prima");
   await ctx.close();
@@ -7133,7 +7132,7 @@ for(const tema of ["light", "dark"]){
   const eventiPrima = (DB.notificheEventi || []).length;
 
   const apriCome = async (n, opz) => { const r = await apri(Object.assign({ viewport:{ width:360, height:780 } }, opz || {}), "#chiave=" + String(n).padStart(2, "0").repeat(16));
-    await r.page.locator(".testata h1").waitFor(); return r; };
+    await r.page.locator(".testata h1").waitFor(); await alObiettivo(r.page); return r; };
 
   // --- Bea: «Cambia» salva nel database; su un altro telefono le caselle ci sono
   ({ ctx, page } = await apriCome(20));
@@ -7167,7 +7166,7 @@ for(const tema of ["light", "dark"]){
     "067 (API): «Nuovo in profondità» solo per una propria linea frontale");
   await ctx.close();
   ({ ctx, page } = await apriCome(20));   // un altro telefono (memoria vuota)
-  await page.locator("#app .card.strategia").waitFor();
+  await page.locator(".testata h1").waitFor(); await alObiettivo(page); await page.locator("#app .card.strategia").waitFor();
   check(await page.locator("#app .card.strategia .casella.c-aiuta").count() === 2 && await page.locator("#app .card.strategia .casella.c-profondita").count() === 1,
     "067: su un altro telefono le caselle scelte ci sono");
   check(!(await page.locator("#app .card.strategia .invitato-aiuta").count()), "invitati: nessuna domanda per chi è già in una casella");
@@ -7177,7 +7176,7 @@ for(const tema of ["light", "dark"]){
   // --- senza la tabella: si salva sul telefono; quando la tabella c'è, la scelta passa nel database
   DB.caselle = DB.caselle.filter(x => x.partner_id !== id(20)); DB.senzaCaselle = true;
   ({ ctx, page } = await apriCome(20));
-  await page.locator("#app .card.strategia").waitFor();
+  await page.locator(".testata h1").waitFor(); await alObiettivo(page); await page.locator("#app .card.strategia").waitFor();
   await page.click("#app .card.strategia button[data-act=strategia-cambia]");
   await page.locator(".sheet fieldset.casella-scelta").nth(2).locator("select.sel-linea").selectOption("nuova");
   await page.waitForTimeout(150);
@@ -7188,7 +7187,7 @@ for(const tema of ["light", "dark"]){
   await page.locator(".sheet form[data-form=strategia]").waitFor({ state:"detached" });
   check(await page.evaluate(() => Object.keys(localStorage).some(k => k.includes("growup-team.strategia."))), "senza la tabella: le caselle restano sul telefono");
   await page.evaluate(() => { window.__DB.senzaCaselle = false; });
-  await riapri(page); await page.locator("#app .card.strategia").waitFor();
+  await riapri(page); await page.locator(".testata h1").waitFor(); await alObiettivo(page); await page.locator("#app .card.strategia").waitFor();
   await sync(page);
   check(DB.caselle.filter(x => x.partner_id === id(20)).length === 3 && DB.caselle.some(x => x.partner_id === id(20) && x.tipo === "profondita" && x.linea_id === id(22)),
     "con la tabella: la scelta del telefono passa nel database");
@@ -7201,7 +7200,7 @@ for(const tema of ["light", "dark"]){
 
   // --- Cora: Tina, invitata dopo la scelta, è nella mappa → la casella diventa «Persona che aiuti» (Vito, di 200 giorni fa, no)
   ({ ctx, page } = await apriCome(30));
-  await page.locator("#app .card.strategia").waitFor();
+  await page.locator(".testata h1").waitFor(); await alObiettivo(page); await page.locator("#app .card.strategia").waitFor();
   await page.waitForTimeout(300);
   const aiuta = page.locator("#app .card.strategia .casella.c-aiuta");
   check(await aiuta.count() === 1 && await aiuta.locator(".casella-nome").textContent() === "Tina Arrivata",
@@ -7217,11 +7216,11 @@ for(const tema of ["light", "dark"]){
   DB.numeri = DB.numeri.filter(x => !tutti.includes(x.partner_id));
   DB.caselle = (DB.caselle || []).filter(x => !tutti.includes(x.partner_id));
 }
-// 100. La tua strategia, punto 4: «Oggi per la tua strategia» al posto della lista di oggi, in due binari. Persone: le
-//      caselle vuote con «Lista ›» e il motivo (che la Lista mostra in cima), «Senti…» per le persone che aiuti con il loro
-//      Path to Bronze, gli appuntamenti della Lista, i motivi di «Da seguire oggi» (il riquadro a parte non c'è più).
-//      Fatturato: i clienti; negli ultimi 10 giorni del mese le linee vicine alla soglia. «Il mio mese» resta sotto.
-//      Il nuovo nel percorso vede tutto com'era. Anteprime a 360 px, chiaro e scuro.
+// 100. «Oggi per la tua strategia» non c'è più (5 dicembre 2026, scheda Oggi semplice, punto 3): nella scheda Oggi tornano la
+//      lista di oggi e «Da seguire oggi»; i motivi dei binari (binariOggi: caselle vuote, persone che aiuti, appuntamenti,
+//      clienti, linee vicine alla soglia negli ultimi 10 giorni del mese) restano calcolati e vanno nella lista unica (punto 5).
+//      «La tua strategia» sta nella scheda Obiettivo: «Lista ›» di una casella apre la Lista con il motivo in cima.
+//      Il nuovo nel percorso vede tutto com'era.
 {
   const id = n => "a0000000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
   const giorno = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), quando = n => new Date(Date.now() + n * 864e5).toISOString();
@@ -7252,43 +7251,25 @@ for(const tema of ["light", "dark"]){
     await r.page.locator(".testata h1").waitFor(); return r; };
 
   ({ ctx, page } = await apriCome(20));
-  const b = page.locator("#app .card.oggi-strategia");
-  await b.waitFor();
-  check(!(await page.locator("#app .oggi-lista:not(.oggi-strategia)").count()) && !(await page.locator("#app .card.da-seguire").count()),
-    "binari: al posto della lista di oggi; il riquadro «Da seguire oggi» non c'è più");
-  check((await b.locator(".prossima-cosa .prossima-titolo").innerText()).startsWith("Anna Agenda") && await b.locator(".prossima-cosa button[data-act=agenda-fatto]").count() === 1,
-    "binari: in cima «La prossima cosa» di sempre (il primo appuntamento di oggi, con Fatto e Più tardi)");
-  check(await page.evaluate(() => { const c = [...document.querySelectorAll("#app > .card, #app .card")]; return c.indexOf(document.querySelector(".card.oggi-strategia")) < c.indexOf(document.querySelector(".card.strategia")); }),
-    "binari: sopra la card della strategia");
-  const [pers, fatt] = [b.locator(".binario-oggi").nth(0), b.locator(".binario-oggi").nth(1)];
-  check((await pers.locator("h3").textContent()) === "Persone" && (await fatt.locator("h3").textContent()) === "Fatturato", "binari: Persone e Fatturato");
-  const tPers = (await pers.textContent()).replace(/\s+/g, " ");
-  check(tPers.includes("Un nome per una nuova linea") && await pers.locator("button[data-act=strategia-lista][data-motivo='per una nuova linea']").count() === 1,
-    "Persone: la casella vuota con «Lista ›» e il motivo");
-  check(tPers.includes("Senti Lia Linea") && tPers.includes("80 / 100 VP personali") && tPers.includes("1 su 3 linee nuove") && tPers.includes("Un nome in profondità per la linea 2"),
-    "Persone: «Senti…» per chi aiuti (con il suo Path to Bronze); in profondità nella linea di chi non costruisce");
-  check(tPers.includes("Dino Fermo") && tPers.includes("! Da sentire") && await pers.locator(".ds-blocco button.aiuto-btn[data-k=da-seguire]").count() === 1,
-    "Persone: i motivi di «Da seguire oggi», con il loro «?»");
-  check((await fatt.textContent()).includes("Carlo Cliente") && !tPers.includes("Carlo Cliente"), "Fatturato: i propri clienti");
+  await page.locator("#app .oggi-lista").first().waitFor();
+  check(!(await page.locator("#app .card.oggi-strategia").count()) && !(await page.locator("#app .card.strategia").count()),
+    "Oggi: niente binari e niente card della strategia (sta nella scheda Obiettivo)");
+  const tOggi = (await page.locator("#app .oggi-lista").first().innerText()).replace(/\s+/g, " ");
+  check(tOggi.includes("Anna Agenda") && tOggi.includes("Carlo Cliente"), "Oggi: nella lista di oggi l'appuntamento della Lista e il cliente");
+  check((await page.locator("#app .card.da-seguire").innerText()).includes("Dino Fermo"), "Oggi: «Da seguire oggi» con chi non aggiorna");
   check(await page.locator("button[data-act=sez-io][data-sez=guida]").count() === 1, "«Il mio mese» resta in cima, accanto a «Oggi»");
-  // le linee vicine alla soglia negli ultimi 10 giorni del mese (Leo: 95 su 100)
+  // i motivi dei binari restano calcolati (la lista unica del punto 5 li usa)
+  const bo = await page.evaluate(() => { const x = GROWUP_TEST.binariOggi(); return { p:x.persone.map(y => y.k), f:x.fatturato.map(y => y.k) }; });
+  check(bo.p.includes("casella") && bo.p.includes("aiuta") && bo.p.includes("seguire") && bo.f.includes("cliente"),
+    "binariOggi: caselle vuote, persone che aiuti, da seguire e clienti (" + JSON.stringify(bo) + ")");
   const [aa, mm] = meseOra().split("-").map(Number), ultimo = `${meseOra()}-${String(new Date(Date.UTC(aa, mm, 0)).getUTCDate()).padStart(2, "0")}`;
   const linFine = await page.evaluate(g => GROWUP_TEST.binariOggi(g).fatturato.filter(x => x.k === "linea").map(x => x.l.nome), ultimo);
   const linInizio = await page.evaluate(g => GROWUP_TEST.binariOggi(g).fatturato.filter(x => x.k === "linea").length, meseOra() + "-01");
-  check(JSON.stringify(linFine) === JSON.stringify(["Leo Linea"]) && linInizio === 0, "Fatturato: negli ultimi 10 giorni del mese le linee vicine alla soglia (solo Leo, a 5 VP)");
-  // niente a capo a 360 px nei pulsanti e nelle etichette
-  const aCapo = await page.evaluate(() => [...document.querySelectorAll(".oggi-strategia button, .oggi-strategia .pill, .oggi-strategia h3")].filter(e => !e.querySelector("br, .grow") && !e.matches(".prossima-titolo")).filter(e => {
-    const g = document.createRange(); g.selectNodeContents(e); return new Set([...g.getClientRects()].filter(r => r.width > 1).map(r => Math.round(r.top))).size > 1; }).map(e => e.textContent.trim()));
-  check(!aCapo.length && await page.evaluate(() => document.documentElement.scrollWidth <= 360), "binari a 360 px: niente a capo (" + aCapo.join("; ") + ")");
-  await page.screenshot({ path:S + "/e2e/100-binari-light.png", fullPage:true });
-  await page.emulateMedia({ colorScheme:"dark" }); await page.waitForTimeout(100);
-  await page.screenshot({ path:S + "/e2e/100-binari-dark.png", fullPage:true });
-  await page.emulateMedia({ colorScheme:"light" });
-  // «Fatto» su una persona che aiuti: per oggi non c'è più
-  await pers.locator("button[data-act=strategia-oggi-fatto]").first().click();
-  check(!(await pers.textContent()).includes("Senti Lia Linea"), "«Fatto» su una persona che aiuti: per oggi sparisce");
-  // la Lista con il motivo
-  await pers.locator("button[data-act=strategia-lista]").first().click();
+  check(JSON.stringify(linFine) === JSON.stringify(["Leo Linea"]) && linInizio === 0, "binariOggi: negli ultimi 10 giorni del mese le linee vicine alla soglia (solo Leo, a 5 VP)");
+  // la strategia nella scheda Obiettivo; «Lista ›» apre la Lista con il motivo
+  await page.click("button[data-act=vista-obiettivo]");
+  const card = page.locator("#app .card.strategia"); await card.waitFor();
+  await card.locator("button[data-act=strategia-lista]").first().click();
   const m = page.locator("#app .card.motivo-lista");
   check(await m.count() === 1 && (await m.textContent()).includes("Un nome per una nuova linea"), "Lista: in cima il motivo della strategia");
   await m.locator("button[data-act=motivo-lista-chiudi]").click();
@@ -7302,7 +7283,7 @@ for(const tema of ["light", "dark"]){
   await page.waitForTimeout(300);
   check(!(await page.locator("#app .card.oggi-strategia").count()) && await page.locator("#app .oggi-lista").count() === 1, "nuovo nel percorso: la lista di oggi com'era, nessun binario");
   await ctx.close();
-  check(!errori.length, "binari: nessun errore nella pagina");
+  check(!errori.length, "100: nessun errore nella pagina");
   DB.partners = DB.partners.filter(p => !tutti.includes(p.id));
   DB.numeri = DB.numeri.filter(x => !tutti.includes(x.partner_id));
   DB.persone = DB.persone.filter(p => !["s100a", "s100b"].includes(p.id));
@@ -7342,7 +7323,7 @@ for(const tema of ["light", "dark"]){
   mappa(id(30), 100, 500, { linee:linee([[31, 130], [32, 120], [33, 100]]) });
   const eventiPrima = (DB.notificheEventi || []).length;
   const apriCome = async (n, opz) => { const r = await apri(Object.assign({ viewport:{ width:360, height:780 } }, opz || {}), "#chiave=" + String(n).padStart(2, "0").repeat(16));
-    await r.page.locator(".testata h1").waitFor(); return r; };
+    await r.page.locator(".testata h1").waitFor(); await alObiettivo(r.page); return r; };
   DB.traguardiAperti = true;
 
   // --- Bea: la festa di Giada (con «riduci animazioni»: niente coriandoli)
@@ -7376,7 +7357,7 @@ for(const tema of ["light", "dark"]){
   await page.locator("#app .card.strategia .dopo-ptb button[data-act=ptb-no]").click();
   check(!(await page.locator("#app .dopo-ptb").count()), "«Non ora»: le sue linee non si propongono più");
   // una volta sola
-  await riapri(page); await page.locator(".testata h1").waitFor(); await page.waitForTimeout(500);
+  await riapri(page); await page.locator(".testata h1").waitFor(); await alObiettivo(page); await page.locator(".testata h1").waitFor(); await page.waitForTimeout(500);
   check(!(await page.locator(".festa.traguardo").count()), "festa Path to Bronze: una volta sola");
   await ctx.close();
   check((DB.notificheEventi || []).length === eventiPrima, "festa Path to Bronze: nessuna notifica (nemmeno allo sponsor)");
@@ -7446,7 +7427,7 @@ for(const tema of ["light", "dark"]){
   mappa(id(70), 110, 500, { linee:linee([[71, 130], [72, 120], [73, 100]]) });
   DB.caselle = (DB.caselle || []).concat([50, 60, 70].map((n, i) => ({ partner_id:id(40), posizione:i + 1, tipo:"aiuta", persona_id:id(n), linea_id:id(n), creato_il:quando(-20) })));
   const apriCome = async (n, opz) => { const r = await apri(Object.assign({ viewport:{ width:360, height:780 } }, opz || {}), "#chiave=" + String(n).padStart(2, "0").repeat(16));
-    await r.page.locator(".testata h1").waitFor(); return r; };
+    await r.page.locator(".testata h1").waitFor(); await alObiettivo(r.page); return r; };
   DB.traguardiAperti = true;
 
   // --- Rita: linee vecchie
@@ -7555,7 +7536,7 @@ for(const tema of ["light", "dark"]){
     { partner_id:id(10), posizione:3, tipo:"nuova_linea", persona_id:null, linea_id:null, creato_il:quando(-5) },
     { partner_id:id(11), posizione:1, tipo:"aiuta", persona_id:id(22), linea_id:id(22), creato_il:quando(-5) }]);
   const apriCome = async n => { const r = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + String(n).padStart(2, "0").repeat(16));
-    await r.page.locator(".testata h1").waitFor(); return r; };
+    await r.page.locator(".testata h1").waitFor(); await alObiettivo(r.page); return r; };
 
   ({ ctx, page } = await apriCome(10));
   const card = page.locator("#app .card.strategia");
@@ -7606,7 +7587,7 @@ for(const tema of ["light", "dark"]){
   check(r.manca.includes("VP di gruppo: 250 su 2.400") && r.manca.includes("linea 1 (Rino Rovo): 150 su 200 VP") && r.manca.includes("manca la terza linea"),
     "Leo: cosa manca rispetto a Bronze Foundation 12% («linea 1 (…): 150 su 200 VP», «manca la terza linea»)");
   // dalla schermata intera: la scheda si apre e il foglio si chiude
-  await page.click("button[data-act=vista-io]");
+  await page.click("button[data-act=vista-obiettivo]");
   await page.locator("#app .card.strategia button[data-act=strategia-apri]").click();
   await page.locator(".sheet .strategia-intera").waitFor();
   await page.locator(".sheet button.linea-apri", { hasText:"Leo Larice" }).click();
@@ -7619,7 +7600,7 @@ for(const tema of ["light", "dark"]){
   // toccando la persona nella sua casella (come su un telefono) si apre la sua scheda, non la strategia; anche dalla schermata intera
   for(const intera of [false, true]){
     ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, hasTouch:true, isMobile:true }, "#chiave=" + "10".repeat(16)));
-    await page.locator("#app .card.strategia").waitFor();
+    await page.locator(".testata h1").waitFor(); await alObiettivo(page); await page.locator("#app .card.strategia").waitFor();
     if(intera){ await page.locator("#app .card.strategia button[data-act=strategia-apri]").tap(); await page.locator(".sheet .strategia-intera").waitFor(); }
     await page.locator(`${intera ? ".sheet" : "#app .card.strategia"} li.casella.c-aiuta`, { hasText:"Pino Pioppo" }).tap();
     await page.locator("#app .card.aiuta-qualificare").waitFor({ timeout:5000 }).catch(() => {});
@@ -7633,12 +7614,12 @@ for(const tema of ["light", "dark"]){
   for(const [tipo, classe] of [["profondita", "c-profondita"], ["nuova_linea", "c-nuova"]]) for(const intera of [false, true]){
     Object.assign(terza, { tipo, linea_id:tipo === "profondita" ? id(12) : null });
     ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, hasTouch:true, isMobile:true }, "#chiave=" + "10".repeat(16)));
-    await page.locator("#app .card.strategia").waitFor();
+    await page.locator(".testata h1").waitFor(); await alObiettivo(page); await page.locator("#app .card.strategia").waitFor();
     if(intera){ await page.locator("#app .card.strategia button[data-act=strategia-apri]").tap(); await page.locator(".sheet .strategia-intera").waitFor(); }
     const cas = page.locator(`${intera ? ".sheet" : "#app .card.strategia"} li.casella.${classe}`);
     await cas.locator(".casella-tipo").tap(); await page.waitForTimeout(400);
     const dopo = await page.evaluate(() => ({ vista:GROWUP_TEST.st.vista, sheet:GROWUP_TEST.st.sheet, modifica:!!GROWUP_TEST.st.strategiaModifica }));
-    check(dopo.vista === "io" && dopo.sheet === (intera ? "strategia" : null) && !dopo.modifica,
+    check(dopo.vista === "obiettivo" && dopo.sheet === (intera ? "strategia" : null) && !dopo.modifica,
       `toccando la casella «${tipo === "profondita" ? "Nuovo in profondità" : "Nuova linea frontale"}» ${intera ? "nella schermata intera" : "nella card"} non si apre niente (${JSON.stringify(dopo)})`);
     await cas.locator("button[data-act=strategia-lista]").tap(); await page.waitForTimeout(400);
     check(await page.evaluate(() => GROWUP_TEST.st.vista === "persone" && GROWUP_TEST.st.sezPersone === "lista"),
@@ -7744,7 +7725,7 @@ for(const tema of ["light", "dark"]){
   await pg.click("[data-prova=come][data-k=valenti]");
   await pg.locator(".festa.traguardo").waitFor();
   check((await pg.locator(".festa.traguardo h1").innerText()).replace(/\s+/g, " ") === "Dario ha fatto il suo Path to Bronze!", "prova, Valenti: la festa del Path to Bronze di Dario (3 linee nuove)");
-  await pg.locator(".festa.traguardo button[data-act=traguardo-chiudi]").click();
+  await pg.locator(".festa.traguardo button[data-act=traguardo-chiudi]").click(); await alObiettivo(pg);
   const card = pg.locator("#app .card.strategia");
   await card.waitFor();
   check((await card.locator(".spread .small").first().innerText()).trim() === "7 caselle" && !(await card.locator(".tappe4").count()),
@@ -7776,7 +7757,7 @@ for(const tema of ["light", "dark"]){
 
   // Nadia: ha appena iniziato, il suo Path to Bronze con le linee nuove
   await pg.click(".prova-barra [data-prova=scegli]"); await pg.locator(".prova-scelta").waitFor();
-  await pg.click("[data-prova=come][data-k=nadia]");
+  await pg.click("[data-prova=come][data-k=nadia]"); await pg.locator(".testata h1").waitFor(); await alObiettivo(pg);
   const cn = pg.locator("#app .card.strategia");
   await cn.waitFor();
   check((await cn.locator(".strategia-titolo").innerText()) === "Fai il tuo Path to Bronze" && await cn.locator(".t4.corso").count() === 1,
@@ -9195,15 +9176,15 @@ async function tavola(path, ritagli, scuro){
   seguimi(20, false);
   ({ ctx, page } = await apriCome(20));
   let o = await ordineDopo(page);
-  check(o.join(",") === "oggi-strategia,strategia", "119 Seguimi spento: l'ordine completo di Oggi (cruscotto, serie, mese e diario sono in «Il mio mese»)");
-  check(o[0] === "oggi-strategia" && o[1] === "strategia" && !o.includes("miei-numeri") && unaVolta(o) && !o.includes("da-fare-oggi") && !o.includes("oggi-lista")
-    && !o.includes("da-seguire") && !o.some(x => x.startsWith("?")), "119 Seguimi spento: «Oggi per la tua strategia», «La tua strategia»; ogni sezione una volta (" + o.join(",") + ")");
+  check(o.join(",") === "oggi-lista,da-seguire", "119 Seguimi spento: l'ordine completo di Oggi (" + o.join(",") + ")");
+  check(!o.includes("oggi-strategia") && !o.includes("strategia") && !o.includes("miei-numeri") && unaVolta(o) && !o.some(x => x.startsWith("?")),
+    "119 Seguimi spento: niente binari né strategia (stanno nella scheda Obiettivo); ogni sezione una volta (" + o.join(",") + ")");
   await alMese(page); const om = await ordine(page);
   check(om[0] === "miei-numeri" && om.includes("serie") && om.includes("mio-mese") && om.includes("diario") && !om.includes("oggi-strategia") && !om.includes("strategia"),
     "119 «Il mio mese»: in cima il cruscotto, poi serie, mese e diario; niente strategia (" + om.join(",") + ")");
   await alGiorno(page);
-  check((await page.locator("#app .card.oggi-strategia .prossima-cosa").innerText()).includes("Anna Agenda")
-    && (await page.locator("#app .card.oggi-strategia").innerText()).includes("Carlo Cliente"), "119 Seguimi spento: nei binari la Lista e i Clienti di oggi");
+  check((await page.locator("#app .card.oggi-lista").innerText()).includes("Anna Agenda")
+    && (await page.locator("#app .card.oggi-lista").innerText()).includes("Carlo Cliente"), "119 Seguimi spento: nella lista di oggi la Lista e i Clienti di oggi");
   await foto(page, "Seguimi spento");
   await ctx.close();
 
@@ -9212,36 +9193,36 @@ async function tavola(path, ritagli, scuro){
   ({ ctx, page } = await apriCome(20));
   await page.locator("#app .card.da-fare-oggi").waitFor();
   o = await ordineDopo(page);
-  check(o.join(",") === "da-fare-oggi,oggi-strategia,strategia", "119 Seguimi acceso: l'ordine completo di Oggi");
-  check(o[0] === "da-fare-oggi" && o[1] === "oggi-strategia" && o[2] === "strategia" && !o.includes("miei-numeri") && unaVolta(o) && !o.includes("oggi-lista")
-    && !o.includes("da-seguire") && !o.some(x => x.startsWith("?")), "119 Seguimi acceso: «Da fare oggi», binari, strategia; niente doppioni (" + o.join(",") + ")");
-  check(await page.locator("#app .card.da-fare-oggi").count() === 1 && !(await page.locator("#app .card.oggi-strategia .prossima-cosa").count())
-    && !(await page.locator("#app .card.oggi-strategia").innerText()).includes("Carlo Cliente"), "119 Seguimi acceso: i binari non ripetono Lista e Clienti");
+  check(o.join(",") === "da-fare-oggi,da-seguire", "119 Seguimi acceso: l'ordine completo di Oggi (" + o.join(",") + ")");
+  check(o[0] === "da-fare-oggi" && !o.includes("oggi-strategia") && !o.includes("strategia") && unaVolta(o) && !o.includes("oggi-lista") && !o.some(x => x.startsWith("?")),
+    "119 Seguimi acceso: «Da fare oggi» al posto della lista di oggi; niente doppioni (" + o.join(",") + ")");
   await foto(page, "Seguimi acceso");
   await ctx.close();
   seguimi(20, false);
 
-  // «Come vuoi lavorare?»: nei binari la riga «Scegli», sotto la card con le quattro scelte; «Scegli» apre la strategia
+  // «Come vuoi lavorare?»: la card della scelta sta nella scheda Obiettivo; «Scegli ›» di «Per iniziare» apre la strategia e porta lì
   ({ ctx, page } = await apriCome(30));
-  o = await ordineDopo(page);
-  check(o[0] === "oggi-strategia" && o[1] === "strategia" && unaVolta(o) && await page.locator("#app .card.strategia.scegli").count() === 1,
-    "119 «Come vuoi lavorare?»: binari, poi la card della scelta (" + o.join(",") + ")");
-  await page.click("#app .card.oggi-strategia button[data-act=strategia-apri]");
-  check(await page.locator(".sheet .strategia-intera").count() === 1, "119 «Scegli» nei binari apre ancora la strategia");
+  check(!(await page.locator("#app .card.strategia").count()), "119 «Come vuoi lavorare?»: in Oggi niente card della strategia");
+  await page.click("#app .card.per-iniziare button[data-act=strategia-apri]");
+  check(await page.locator(".sheet .strategia-intera").count() === 1, "119 «Scegli ›» di «Per iniziare» apre la strategia");
+  await page.click(".sheet [data-act=chiudi]");
+  check(await page.locator("button[data-act=vista-obiettivo][aria-selected=true]").count() === 1 && await page.locator("#app .card.strategia.scegli").count() === 1,
+    "119 chiusa la strategia si è nella scheda Obiettivo, con la card della scelta");
   await ctx.close();
 
-  // senza mappa: binari, poi «La tua strategia compare quando arriva la mappa»
+  // senza mappa: nella scheda Obiettivo «La tua strategia compare quando arriva la mappa»
   ({ ctx, page } = await apriCome(40));
   o = await ordineDopo(page);
-  check(o[0] === "oggi-strategia" && o[1] === "strategia" && unaVolta(o) && await page.locator("#app .card.strategia.senza-mappa").count() === 1,
-    "119 senza mappa: binari, poi la strategia che aspetta la mappa (" + o.join(",") + ")");
+  check(!o.includes("strategia") && unaVolta(o), "119 senza mappa: in Oggi niente strategia (" + o.join(",") + ")");
+  await page.click("button[data-act=vista-obiettivo]");
+  check(await page.locator("#app .card.strategia.senza-mappa").count() === 1, "119 senza mappa: nella scheda Obiettivo la strategia che aspetta la mappa");
   await ctx.close();
 
-  // il tocco su un avviso che porta alla lista di oggi: scorre fino ai binari
+  // il tocco su un avviso che porta alla lista di oggi: scorre fino alla lista
   ({ ctx, page } = await apriCome(20, "?apri=contatto&id=a1190000-0000-4000-8000-0000000000ff"));
   await page.waitForTimeout(300);
-  const dove = await page.evaluate(() => Math.round(document.querySelector("#app .card.oggi-strategia").getBoundingClientRect().top));
-  check(Math.abs(dove) <= 2 && await page.evaluate(() => window.scrollY > 0), "119 avviso: la pagina scorre fino a «Oggi per la tua strategia» (" + dove + ")");
+  const dove = await page.evaluate(() => Math.round(document.querySelector("#app .card.oggi-lista").getBoundingClientRect().top));
+  check(Math.abs(dove) <= 2 || await page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY < 2), "119 avviso: la pagina scorre fino alla lista di oggi (" + dove + ")");
   await ctx.close();
 
   // partenza in corso: tutto com'era (percorso, poi la lista di oggi; niente binari, niente strategia)
@@ -9343,7 +9324,7 @@ const controllaModello = async (pg, chi, vp) => {
     await r.page.click("button[data-act=vista-obiettivo]"); await r.page.locator(".card.visione").waitFor(); await r.page.waitForTimeout(200); return r; };
   /* le card di Obiettivo dall'alto in basso, col loro nome */
   const carteObiettivo = pg => pg.evaluate(() => [...document.querySelectorAll("#app .card")].filter(c => !c.parentElement.closest(".card")).map(c =>
-    c.classList.contains("visione") ? "obiettivo" : c.classList.contains("modello-duplicare") ? "modello" : c.classList.contains("prossima-qualifica") ? "prossima-qualifica"
+    c.classList.contains("visione") ? "obiettivo" : c.classList.contains("strategia") ? "strategia" : c.classList.contains("modello-duplicare") ? "modello" : c.classList.contains("prossima-qualifica") ? "prossima-qualifica"
     : c.classList.contains("consigli") || c.querySelector("details.consigli") ? "come-arrivarci"
     : /Il tuo percorso fino a Diamante/i.test(c.innerText) ? "percorso" : /La tappa che vale la tua cifra/i.test(c.innerText) ? "tappa" : "?" + c.className));
   const ritagli = { light:[], dark:[] };
@@ -9355,8 +9336,9 @@ const controllaModello = async (pg, chi, vp) => {
   // app completa: obiettivo, tappa che vale la cifra, il modello, subito dopo il percorso fino a Diamante
   ({ ctx, page } = await apriObiettivo(10));
   let o = await carteObiettivo(page);
-  check(o.indexOf("modello") >= 0 && o[o.indexOf("modello") + 1] === "percorso" && o[o.indexOf("modello") - 1] === "tappa" && o.filter(x => x === "modello").length === 1,
-    "120 app completa: il modello subito prima di «Il tuo percorso fino a Diamante», dopo la tappa che vale la cifra (" + o.join(",") + ")");
+  check(o.indexOf("modello") >= 0 && o[o.indexOf("modello") + 1] === "percorso" && o[o.indexOf("modello") - 1] === "strategia" && o[o.indexOf("modello") - 2] === "tappa"
+    && o.filter(x => x === "modello").length === 1,
+    "120 app completa: il modello subito prima di «Il tuo percorso fino a Diamante», dopo la tappa che vale la cifra e la strategia (punto 3) (" + o.join(",") + ")");
   check(!(await page.locator("button[data-act=percorso-tutto]").count()), "120 app completa: niente «Vedi tutto il percorso» (non è la versione semplificata)");
   await controllaModello(page, "120 app completa", "100");
   check(!(await page.locator("#app .card.modello-duplicare").innerText()).includes("Mara"), "120 app completa: nessun dato della persona nella card");
@@ -10684,7 +10666,7 @@ const controllaModello = async (pg, chi, vp) => {
   const fuori360 = () => page.evaluate(() => [...document.querySelectorAll(".appuntamento-cima *, .riga-appuntamento, .riga-appuntamento *")]
     .filter(e => e.getBoundingClientRect().right > 360.5).length);
   ordine(AV, id(10), 1); ordine(SG, id(20), 2); ordine(NU, id(30), 3);
-  const CARD = "#app .card.oggi-strategia";
+  const CARD = "#app .card.oggi-lista";   // (5 dicembre 2026) i binari non ci sono più: l'appuntamento sta nella lista di oggi
 
   // --- le regole del testo e dell'anticipo, una per una
   ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio:new Date("2026-12-04T09:00:00+01:00") }, "#chiave=" + "f1".repeat(16)));
@@ -10713,7 +10695,6 @@ const controllaModello = async (pg, chi, vp) => {
   check(await page.evaluate(c => { const card = document.querySelector(c), r = card.querySelector(".riga-appuntamento"), pc = card.querySelector(".prossima-cosa");
     return !!(r.compareDocumentPosition(pc) & Node.DOCUMENT_POSITION_FOLLOWING); }, CARD), "136: la riga grigia sta sopra «La prossima cosa»");
   check(await quante(CARD, "Anna") === 1 && await quante(CARD, "Marco") === 1, "136: alle 9 Anna e Marco una volta sola");
-  check((await testoDi(`${CARD} .binario-oggi:nth-of-type(2)`)).endsWith("Nessun altro cliente da sentire oggi."), "136: Fatturato: nessun altro cliente (" + await testoDi(`${CARD} .binario-oggi:nth-of-type(2)`) + ")");
   check(await fuori360() === 0, "136: la riga grigia sta nei 360 px");
   await foto("9:00 · appuntamento alle 18: la riga grigia e la prossima cosa");
   await page.click(`${CARD} .riga-appuntamento .grow`); await page.waitForTimeout(250);
@@ -10796,7 +10777,7 @@ const controllaModello = async (pg, chi, vp) => {
   check(await page.evaluate(df => !!document.querySelector(df + " > .appuntamento-cima"), DF), "136: Seguimi: l'appuntamento sta dentro «Da fare oggi»");
   check((await testoDi(`${DF} .appuntamento-cima`)).startsWith("Tra 10 minuti × Alle 10 chiama Anna Cliente Per sapere come va con Shampoo Prova"), "136: Seguimi: «Alle 10 chiama Anna» in cima");
   check(await quante(DF, "Anna") === 1 && await quante(DF, "Lia Lista") === 1 && await quante(DF, "Marco") === 1, "136: Seguimi: Anna, Lia e Marco una volta sola (Lia non è anche follow-up)");
-  check(!(await page.locator("#app .card.oggi-strategia .appuntamento-cima, #app .card.oggi-strategia .riga-appuntamento").count()), "136: Seguimi: niente di ripetuto in «Oggi per la tua strategia»");
+  check(!(await page.locator("#app .card.oggi-lista:not(.da-fare-oggi) .appuntamento-cima, #app .card.oggi-lista:not(.da-fare-oggi) .riga-appuntamento").count()), "136: Seguimi: niente di ripetuto in un'altra lista");
   await foto("Seguimi acceso · 9:50: in cima a «Da fare oggi»");
   await ctx.close();
   // Seguimi, Anna con il solo appuntamento (senza ordine) e senza ora: non sparisce più, è tra «Anche da sentire»
@@ -10964,6 +10945,43 @@ const controllaModello = async (pg, chi, vp) => {
   await alGiorno(pg);
   check(await pg.locator("button[data-act=sez-io][data-sez=giorno][aria-pressed=true]").count() === 1 && !(await pg.locator("#app > .card.cruscotto").count()), "138: «Oggi» torna alla scheda di tutti i giorni");
   check(!err.length, "138: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await c.close();
+}
+
+// 139. Scheda Oggi semplice, punto 3 (5 dicembre 2026): «La tua strategia» nella scheda Obiettivo, dopo «La prossima tappa»
+//      (la tappa che vale la tua cifra) e prima di «Il modello da duplicare»; in Oggi non c'è più, e nemmeno i binari. Ogni
+//      collegamento alla strategia porta alla scheda Obiettivo. Con la prova (i Valenti) a 360 px, chiaro e scuro.
+{
+  const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
+  const pg = await c.newPage(); const err = [];
+  pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
+  await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });
+  await pg.goto(BASE + "prova/"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=valenti]");
+  await pg.locator(".testata h1").waitFor(); await pg.waitForTimeout(500);
+  check(!(await pg.locator("#app .card.strategia, #app .card.oggi-strategia").count()), "139: in Oggi niente strategia e niente binari");
+  await pg.click("button[data-act=vista-obiettivo]");
+  const s = pg.locator("#app .card.strategia"); await s.waitFor();
+  const vicini = await pg.evaluate(() => { const x = document.querySelector("#app .card.strategia");
+    return [x.previousElementSibling && x.previousElementSibling.innerText.replace(/\s+/g, " "), x.nextElementSibling && x.nextElementSibling.className]; });
+  check(/La tappa che vale la tua cifra/i.test(vicini[0] || "") && /modello-duplicare/.test(vicini[1] || ""),
+    "139: la strategia dopo la tappa che vale la cifra e prima di «Il modello da duplicare» (" + vicini[1] + ")");
+  for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80);
+    check(await pg.evaluate(() => document.documentElement.scrollWidth <= 360 && ![...document.querySelectorAll("#app .card.strategia *")].some(e => e.getBoundingClientRect().right > 360.5)),
+      `139: la strategia a 360 px (${tema}): niente esce di lato`); }
+  // una linea apre la scheda partner; Indietro torna alla scheda Obiettivo
+  await s.locator(".linee-strategia button, .linee-strategia [data-act]").first().click();
+  await pg.waitForTimeout(300);
+  await pg.goBack(); await pg.waitForTimeout(300);
+  check(await pg.locator("button[data-act=vista-obiettivo][aria-selected=true]").count() === 1 && await pg.locator("#app .card.strategia").count() === 1,
+    "139: dalla scheda di una linea, Indietro torna alla strategia nella scheda Obiettivo");
+  // aperta da Oggi, chiudendola si resta nella scheda Obiettivo
+  await pg.click("button[data-act=vista-io]");
+  await pg.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "strategia-apri"; b.id = "prova-strategia"; document.getElementById("app").appendChild(b); });
+  await pg.click("#prova-strategia"); await pg.locator(".sheet .strategia-intera").waitFor();
+  await pg.click(".sheet [data-act=chiudi]");
+  check(await pg.locator("button[data-act=vista-obiettivo][aria-selected=true]").count() === 1, "139: la strategia aperta da un'altra scheda porta alla scheda Obiettivo");
+  check(!err.length, "139: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
   await c.close();
 }
 
