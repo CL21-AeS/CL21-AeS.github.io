@@ -6901,7 +6901,7 @@ for(const tema of ["light", "dark"]){
   /* niente a capo a 360 px: pulsanti, etichette, pill, tappe, tipi di casella, VP delle linee */
   const aCapo = pg => pg.evaluate(() => {
     const out = [];
-    for(const e of document.querySelectorAll(".strategia button:not(.modo), .strategia-intera button:not(.modo), .strategia .pill, .strategia-intera .pill, .t4>span, .casella-tipo, .linea-vp, .ptb-vp, .strategia .eyebrow, .strategia-intera .eyebrow, .tappe4-ora")){
+    for(const e of document.querySelectorAll(".strategia button:not(.modo):not(:has(.linea-pct)), .strategia-intera button:not(.modo):not(:has(.linea-pct)), .linea-pct, .strategia .pill, .strategia-intera .pill, .t4>span, .casella-tipo, .linea-vp, .ptb-vp, .strategia .eyebrow, .strategia-intera .eyebrow, .tappe4-ora")){
       const r = e.getBoundingClientRect(); if(!r.width) continue;
       const lh = parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.5;
       if(r.height > lh * 1.6 && e.tagName !== "BUTTON" || (e.tagName === "BUTTON" && e.getClientRects().length && [...(() => { const g = document.createRange(); g.selectNodeContents(e); return g.getClientRects(); })()].filter(x => x.width > 1).map(x => Math.round(x.top)).filter((t, i, a) => a.indexOf(t) === i).length > 1))
@@ -7054,7 +7054,7 @@ for(const tema of ["light", "dark"]){
   await page.click(".sheet [data-act=chiudi]");
   check(await page.locator("#app .card.strategia .casella").count() === 3 && (await page.locator("#app .card.strategia .altre-caselle").textContent()).trim() === "altre 2",
     "strategia Argento in Io: le prime 3 e «altre 2»");
-  check(!(await aCapo(page)).length, "strategia Argento a 360 px: niente a capo");
+  check(!(await aCapo(page)).length, "strategia Argento a 360 px: niente a capo (" + (await aCapo(page)).join("; ") + ")");
   await page.screenshot({ path:S + "/e2e/98-strategia-argento-light.png" });
   await ctx.close();
 
@@ -10983,6 +10983,49 @@ const controllaModello = async (pg, chi, vp) => {
   check(await pg.locator("button[data-act=vista-obiettivo][aria-selected=true]").count() === 1, "139: la strategia aperta da un'altra scheda porta alla scheda Obiettivo");
   check(!err.length, "139: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
   await c.close();
+}
+
+// 140. Scheda Oggi semplice, punto 4 (5 dicembre 2026): la vista da leader. Chi ha dichiarato il 21% o più (conta la qualifica
+//      dichiarata, non la mappa) vede le linee della strategia (scheda Obiettivo) sui 10.000 VP della linea qualificata, con la
+//      percentuale della persona frontale e i suoi mesi al 21% nel Performance Year; gli altri vedono la soglia di sempre.
+{
+  const ritagli = { light:[], dark:[] };
+  const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
+  const pg = await c.newPage(); const err = [];
+  pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
+  await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });
+  const linee = async () => (await pg.locator(".card.strategia .linee-strategia").innerText()).replace(/\s+/g, " ");
+  /* i Valenti: Platino Fondatore dichiarato, quindi leader */
+  await pg.goto(BASE + "prova/"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=valenti]");
+  await pg.locator("button[data-act=vista-obiettivo]").waitFor(); await pg.waitForTimeout(500);
+  await pg.click("button[data-act=vista-obiettivo]");
+  await pg.locator(".card.strategia .linee-strategia").waitFor();
+  let t = await linee();
+  check(t.includes("/ 10.000 VP") && !/\/ (100|600) VP/.test(t), "140 leader (i Valenti, Platino Fondatore dichiarato): le linee su 10.000 VP, mai «/ 100 VP» o «/ 600 VP» (" + t.slice(0, 160) + ")");
+  const pct = await pg.locator(".card.strategia .linea-pct").allInnerTexts();
+  check(pct.length >= 3 && pct.every(x => /^(\d+(,\d+)?%|—) · (1 mese|\d+ mesi) al 21% nel Performance Year$/.test(x.trim())),
+    "140 leader: sotto ogni linea la percentuale e i mesi al 21% nel Performance Year (" + pct.slice(0, 3).join(" | ") + ")");
+  check(await pg.evaluate(() => [...document.querySelectorAll(".card.strategia *")].every(e => e.getBoundingClientRect().right <= 360.5)), "140 leader: le linee stanno nei 360 px");
+  for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(120);
+    await pg.locator(".card.strategia .linee-strategia").scrollIntoViewIfNeeded();
+    ritagli[tema].push({ titolo:"Leader (21% dichiarato): linee su 10.000 VP", png:await pg.screenshot({ clip:{ x:0, y:0, width:360, height:780 } }) }); }
+  await pg.emulateMedia({ colorScheme:"light" });
+  /* Giulia «Due mesi dopo» (15% dichiarato): la soglia di sempre, niente percentuali sotto le linee */
+  await pg.click(".prova-barra [data-prova=scegli]"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=giulia]");
+  await pg.getByText("ti diamo il benvenuto in Growup").waitFor();
+  await pg.click(".prova-barra [data-prova=due-mesi]");
+  await pg.getByText("Ciao Giulia").waitFor();
+  await pg.click("button[data-act=vista-obiettivo]");
+  await pg.locator(".card.strategia").waitFor();
+  if(await pg.locator(".card.strategia .linee-strategia").count()){
+    t = await linee();
+    check(!t.includes("10.000") && !(await pg.locator(".card.strategia .linea-pct").count()), "140 non leader (Giulia, 15% dichiarato): le linee sulla soglia di sempre (" + t.slice(0, 120) + ")");
+  }
+  check(!err.length, "140: nessun errore nella pagina (" + err.join(" | ") + ")");
+  await c.close();
+  await tavola(S + "/e2e/140-leader-light.png", ritagli.light); await tavola(S + "/e2e/140-leader-dark.png", ritagli.dark, true);
 }
 
 await browser.close();

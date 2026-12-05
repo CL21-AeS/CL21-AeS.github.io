@@ -10080,13 +10080,34 @@ function lineeSeguite(s, caselle){
   const tutte = frontali.concat(prof);
   return { fatturano:tutte.filter(x => x.vp > 0).sort((a, b) => b.vp - a.vp), senza:tutte.filter(x => !(x.vp > 0)) };
 }
+/* Scheda Oggi semplice, punto 4 (5 dicembre 2026, scelta di Stefano): la vista da leader. Per chi ha dichiarato il 21% o
+   più (Argento e oltre: conta la qualifica dichiarata, non la mappa) le linee frontali non si misurano sulla soglia del Path
+   to Bronze («/ 100 VP») ma sui 10.000 VP della linea qualificata: i VP veri della linea (vpLineaVeri, con le qualificate
+   dentro), la percentuale della persona frontale in quella mappa e i suoi mesi al 21% nel Performance Year (settembre–agosto,
+   da st.mesiNove). Solo dati della mappa, niente euro. */
+function vistaLeader(){ return (percentualeDichiarata(st.profilo) || 0) >= 21; }
+function lineaLeader(x, m){
+  const p = x.id ? st.struttura.find(y => y.id === x.id) : null;
+  const vp = p && p.codice_amway && m ? vpLineaVeri(p.codice_amway, Number(x.vp) || 0, m) : Number(x.vp) || 0;
+  const r = x.id && m ? rigaDi(m === meseDi(oggi()) ? st.riep : m === mesePrecedente() ? st.riepPrec : [], x.id) : null;
+  const pct = r && r.percentuale != null && r.percentuale !== "" ? Number(r.percentuale) : null;
+  const py = new Set(annoPY());
+  const mesi21 = x.id ? new Set(((st.mesiNove && st.mesiNove.get(x.id)) || []).filter(y => py.has(meseDi(y.mese)) && Number(y.percentuale) >= 21)
+    .map(y => meseDi(y.mese))).size : 0;
+  return Object.assign({}, x, { vp, soglia:VP_LINEA_QUALIFICATA, ok:vp >= VP_LINEA_QUALIFICATA, pct, mesi21 });
+}
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { vistaLeader, lineaLeader });
 function vLineeStrategia(s, caselle){
-  const { fatturano, senza } = lineeSeguite(s, caselle);
+  let { fatturano, senza } = lineeSeguite(s, caselle);
   if(!fatturano.length && !senza.length) return "";
+  const leader = vistaLeader(), m = s.recente && s.recente.mese;
+  if(leader){ const tutte = fatturano.concat(senza).map(x => x.profondita ? x : lineaLeader(x, m));
+    fatturano = tutte.filter(x => x.vp > 0).sort((a, b) => b.vp - a.vp); senza = tutte.filter(x => !(x.vp > 0)); }
   const verso = s.tappa ? `verso ${esc(s.tappa.nome)}` : "linee attive", aperte = !!st.lineeSenzaAperte;
+  const sottoLeader = x => leader && !x.profondita ? `<span class="linea-pct">${x.pct != null ? `${num(x.pct)}%` : "—"} · ${x.mesi21 === 1 ? "1 mese" : `${num(x.mesi21)} mesi`} al 21% nel Performance Year</span>` : "";
   const riga = x => { const testo = `<span class="linea-nome">${x.profondita ? "" : x.n ? `Linea ${x.n} · ` : ""}${esc(x.nome)}${x.profondita
       ? `<span class="linea-dove"> · in profondità${x.n ? `, linea ${x.n}` : ""}</span>` : ""}</span>
-      <span class="linea-vp">${x.profondita ? `<b class="num">${num(x.vp)}</b> VP` : `<b class="num">${num(x.vp)}</b> / ${num(x.soglia)} VP${x.ok ? ` <span class="segno-ok" aria-label="fatto">✓</span>` : ""}`}</span>`;
+      <span class="linea-vp">${x.profondita ? `<b class="num">${num(x.vp)}</b> VP` : `<b class="num">${num(leader ? Math.round(x.vp) : x.vp)}</b> / ${num(x.soglia)} VP${x.ok ? ` <span class="segno-ok" aria-label="fatto">✓</span>` : ""}`}</span>` + sottoLeader(x);
     return `<li class="${x.ok ? "ok" : ""}">${x.apri ? `<button class="linea-apri" data-act="strategia-scheda" data-id="${esc(x.id)}" aria-label="Apri la scheda di ${esc(x.nome)}">${testo}<span class="fr" aria-hidden="true">›</span></button>` : testo}</li>`; };
   return `<div class="linee-strategia">
     <p class="small linee-testa"><b>Le tue linee</b> · ${verso}</p>
