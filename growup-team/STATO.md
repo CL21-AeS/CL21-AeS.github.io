@@ -1,7 +1,13 @@
 # Growup Team — a che punto siamo
 
-Ultimo aggiornamento: 4 dicembre 2026 (sera). Da leggere all'inizio di ogni nuova sessione con Claude Code.
+Ultimo aggiornamento: 5 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
+
+## La pagina Io diventa «Oggi» (5 dicembre 2026, scelta di Stefano, app v159, database non toccato)
+
+La scheda in alto ora è Obiettivo · **Oggi** · Persone · Gruppo, e tutti i testi visibili seguono: «Togli da Oggi», «Rimetti in
+Oggi», «… tolto da Oggi», «Di nuovo in Oggi», «dalla pagina Oggi», «te lo ricordo su Oggi». Nel codice il nome interno resta
+`io` (nessun dato o database cambiato). Test dell'interfaccia aggiornati (sezioni 15, import, compleanni).
 
 ## L'appuntamento in cima a Io (4 dicembre 2026, scelte di Stefano, app v158, database non toccato)
 

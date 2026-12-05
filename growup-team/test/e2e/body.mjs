@@ -879,7 +879,7 @@ const trascina = (x1, x2, y1 = 400, y2 = 400, su = "#app") => page.evaluate(([x1
     el.dispatchEvent(new TouchEvent(tipo, { bubbles:true, cancelable:true, touches: tipo === "touchend" ? [] : [t], changedTouches:[t] })); };
   tocca("touchstart", x1, y1); tocca("touchend", x2, y2);
 }, [x1, x2, y1, y2, su]);
-check((await page.locator(".schede button").allInnerTexts()).join(" | ") === "Obiettivo | Io | Persone | Gruppo", "pagine in ordine: Obiettivo | Io | Persone | Gruppo");
+check((await page.locator(".schede button").allInnerTexts()).join(" | ") === "Obiettivo | Oggi | Persone | Gruppo", "pagine in ordine: Obiettivo | Oggi | Persone | Gruppo");
 await trascina(320, 80);
 check(await page.locator(".testata h1").innerText() === "Persone", "verso sinistra: da Io a Persone");
 await trascina(320, 80);
@@ -988,7 +988,7 @@ check(DB.activities.filter(a => a.tipo === "rettifica").length === nRett, "reimp
 await scegliFile(page, "di-altri.csv", creaCsv(meseFile, [persona(1, "1", "7777777", "ALTRO, ALDO", "1")]));
 await page.locator(".sheet .errore").waitFor();
 check(await page.locator(".sheet .errore").getByText("il tuo codice nell'app è 1234567").isVisible()
-  && await page.locator(".sheet .errore").getByText("correggilo in fondo alla pagina Io").isVisible(), "import: il report di un altro partner è rifiutato (admin: correggi)");
+  && await page.locator(".sheet .errore").getByText("correggilo in fondo alla pagina Oggi").isVisible(), "import: il report di un altro partner è rifiutato (admin: correggi)");
 check(await page.locator(".sheet").getByText("Telefono, email, indirizzo e data di rinnovo non si salvano mai.").isVisible(), "import: la privacy è scritta nel foglio");
 await page.click(".sheet button[data-act=chiudi]");
 await page.click("button[data-act=vista-gruppo]");
@@ -1547,13 +1547,13 @@ await page.click("button[data-act=vista-io]");
   check(!(await page.locator(".mio-mese button[data-act=cliente]").count()) && !(await rigaC.locator("button").count()), "Il mio mese: niente più «+ Cliente», solo il numero");
   await page.locator("button[data-act=apri-mese]").first().click();
 }
-await page.locator('.oggi-lista button[aria-label="Togli Bea Compleanno da Io"]').click();
-await page.getByText("Bea tolto da Io").waitFor();
+await page.locator('.oggi-lista button[aria-label="Togli Bea Compleanno da Oggi"]').click();
+await page.getByText("Bea tolto da Oggi").waitFor();
 check(!(await page.locator(".oggi-lista", { hasText:"Bea Compleanno" }).count()), "Io: il cliente tolto non compare più");
 await page.click("button[data-act=vista-persone]"); await page.click("button[data-sez=clienti]"); await page.click("button[data-filtro=tutti]");
 await page.locator("button[data-act=apri-cliente]", { hasText:"Bea Compleanno" }).click();
 await page.click("button[data-act=rimetti-in-io]");
-await page.getByText("Di nuovo in Io").waitFor();
+await page.getByText("Di nuovo in Oggi").waitFor();
 await page.click("button[data-act=vista-io]");
 check(await page.locator(".oggi-lista").getByText("Bea Compleanno").isVisible(), "dalla scheda del cliente: Rimetti in Io");
 await page.click("button[data-act=vista-persone]"); await page.click("button[data-sez=clienti]");
