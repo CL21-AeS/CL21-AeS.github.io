@@ -101,6 +101,9 @@ const sync = async page => Object.assign(DB, await page.evaluate(() => JSON.pars
 const alMese = async pg => { const b = pg.locator("button[data-act=sez-io][data-sez=guida][aria-pressed=false]");
   if(!(await b.count())) return;
   if(await pg.locator(".sheet").count()) await b.first().evaluate(e => e.click()); else await b.first().click(); };
+/* la strategia sta nella scheda Obiettivo (punto 3): ci si va anche con una finestra o una festa aperta sopra */
+const alObiettivo = async pg => { const b = pg.locator("button[data-act=vista-obiettivo][aria-selected=false]");
+  if(await b.count()) await b.first().evaluate(e => e.click()); };
 const alGiorno = async pg => { if(await pg.locator("button[data-act=sez-io][data-sez=giorno][aria-pressed=false]").count())
   await pg.locator("button[data-act=sez-io][data-sez=giorno]").first().click(); };
 const apriRiga = async (pg, act) => { const b = pg.locator(`button[data-act=${act}]`).first();

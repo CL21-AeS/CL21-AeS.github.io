@@ -1668,8 +1668,8 @@ function vHome(){
   ${vPromemoriaChiusura()}
   ${vOggi()}` : `
   ${vInFondo()}
-  ${vIoInCima()}
-  ${vStrategia()}`}
+  ${st.seguimi.attivo && oggiSeguimi() ? vOggiPerTe() : vOggiLista()}
+  ${vDaSeguire()}`}
   `;
 }
 
@@ -1938,8 +1938,8 @@ function vObiettivo(){
     <h2 style="margin-top:4px">Quanto vorresti guadagnare al mese?</h2>
     <p class="small">Scrivi la cifra e per quando: qui vedrai la tappa che la vale e il percorso per arrivarci.</p>
     <button class="btn primary wide" style="margin-top:8px" data-act="obiettivo-modifica">Scrivi il tuo obiettivo</button>
-  </div>${versioneSemplice() ? `${vProssimaTappa()}${vModelloDuplicare()}${vVediTutto(vComeArrivarci(st.profilo.id, "io"))}`
-    : `${vModelloDuplicare()}${vProssimaQualifica()}${vReportDaImportare()}${vComeArrivarci(st.profilo.id, "io")}`}`;
+  </div>${versioneSemplice() ? `${vProssimaTappa()}${vStrategia()}${vModelloDuplicare()}${vVediTutto(vComeArrivarci(st.profilo.id, "io"))}`
+    : `${vStrategia()}${vModelloDuplicare()}${vProssimaQualifica()}${vReportDaImportare()}${vComeArrivarci(st.profilo.id, "io")}`}`;
   const t = tappaPerCifra(o.cifra_mese), S = tappePercorso(), { indice, attuale } = percorso();
   const fino = t ? S.findIndex(s => s.chiave === t.tappa.chiave) : -1;
   const giaFatto = fino >= 0 && indice > fino;
@@ -1955,7 +1955,7 @@ function vObiettivo(){
     <div class="spread"><span><span class="small">La tappa che vale la tua cifra</span><br><b>${esc(t.tappa.nome)}</b></span>
       <span class="num">${euro(t.tappa.guadagno_mese)}<span class="small"> /mese*</span></span></div>
     <p class="nota" style="margin-top:6px">* ${notaGuadagni()}</p>
-  </div>` : ""}${vProssimaTappa()}${vModelloDuplicare()}${vVediTutto(`${t ? vPercorsoDiamante(t) : ""}${vComeArrivarci(st.profilo.id, "io")}`)}` : `
+  </div>` : ""}${vProssimaTappa()}${vStrategia()}${vModelloDuplicare()}${vVediTutto(`${t ? vPercorsoDiamante(t) : ""}${vComeArrivarci(st.profilo.id, "io")}`)}` : `
   ${t ? `<div class="card">
     <span class="eyebrow">La tappa che vale la tua cifra</span>
     <div class="spread" style="margin-top:4px"><h2>${esc(t.tappa.nome)}</h2><span class="num">${euro(t.tappa.guadagno_mese)}<span class="small"> /mese*</span></span></div>
@@ -1965,7 +1965,7 @@ function vObiettivo(){
       : mancano === 1 ? "È la tua tappa attuale." : `Da qui: ${mancano} tappe, compresa quella attuale.`}</p>
     <p class="nota">* ${notaGuadagni()}</p>
   </div>
-  ${vModelloDuplicare()}
+  ${vStrategia()}${vModelloDuplicare()}
   ${vPercorsoDiamante(t)}` : vModelloDuplicare()}
   ${vProssimaQualifica()}
   ${vReportDaImportare()}
@@ -2730,10 +2730,12 @@ function vOggiLista(){
         : `<button class="btn primary" data-act="prossima-fatto" data-k="${prima.k}" data-id="${esc(prima.p.id)}">${prima.k === "cliente" ? "Apri" : "Segna il passo"}</button>`}
       <button class="btn" data-act="agenda" data-id="${esc(prima.p.id)}" data-dopo="1">Più tardi</button></div>`
     : ap.dopo ? `<span class="eyebrow">Oggi</span>` : `<span class="eyebrow">Oggi</span><p class="small" style="margin:6px 0 0">Niente in programma per oggi.</p>`;
+  /* in cima «La prossima cosa» (o l'appuntamento), in un blocco solo come era nei binari */
+  const blocco = `<div class="prossima-cosa">${testa}</div>`;
   return `<div class="card oggi-lista">
-    ${ap.dopo && !ap.cima && !dalPercorso && !prima ? testa + vRigaDopo(ap.dopo) : conAppuntamenti(ap, testa)}
+    ${ap.dopo && !ap.cima && !dalPercorso && !prima ? blocco + vRigaDopo(ap.dopo) : conAppuntamenti(ap, blocco)}
     ${poi.length ? `<ul class="persone oggi-poi">${poi.map(x => x.k === "cliente" ? rigaCliente(x) : rigaPersona(x.p, true, "Lista")).join("")}</ul>` : ""}
-    ${altri ? `<button class="riga-apri" data-act="apri-dopo" aria-expanded="${aperto}"><span class="grow">Prossimi giorni e in corso · ${num(altri)}</span>
+    ${altri && percorsoAttivo() /* fuori dal percorso «Prossimi giorni e in corso» sta in «Il mio mese» (punto 2) */ ? `<button class="riga-apri" data-act="apri-dopo" aria-expanded="${aperto}"><span class="grow">Prossimi giorni e in corso · ${num(altri)}</span>
       <span class="fr" aria-hidden="true">${aperto ? "▴" : "▾"}</span></button>
     ${aperto ? [["Prossimi giorni", v.presto], ["In corso", v.corso]].filter(([, l]) => l.length).map(([t, l]) => `<p class="small da-fare-t">${t}</p>
       <ul class="persone">${l.map(p => rigaPersona(p, true)).join("")}</ul>`).join("") : ""}` : ""}
@@ -9669,46 +9671,8 @@ function vDsBlocco(l, conAiuto){
 /* La card: in cima «La prossima cosa» come nella lista di oggi (il primo di oggi, Lista o Cliente, con Fatto / Segna il
    passo / Più tardi), poi i due binari con il resto; in fondo «Prossimi giorni e in corso». Stessa classe della lista di
    oggi (oggi-lista): tutto quello che si faceva da lì si fa ancora. */
-function vBinari(){
-  if(!binariAttivi()) return "";
-  let b;
-  try{ b = binariOggi(); }catch(e){ return vOggiLista() + vDaSeguire(); }
-  /* l'appuntamento in cima e la riga grigia (con il Seguimi stanno in «Da fare oggi»); chi è lì non si ripete nei binari */
-  const ap = b.seguimi ? NESSUN_APPUNTAMENTO : appuntamentoOggi(b.oggi), idDi = x => x.k === "cliente" ? x.y.p.id : x.k === "lista" ? x.p.id : null;
-  const voci = b.persone.concat(b.fatturato).filter(x => x.k === "lista" || x.k === "cliente");
-  const prima = ap.cima ? null : voci.find(x => !ap.ids.has(idDi(x)) && !ap.futuri.has(idDi(x))) || null, totale = voci.length;
-  const daTogliere = x => x === prima || ap.ids.has(idDi(x));
-  const persone = b.persone.filter(x => !daTogliere(x)), fatturato = b.fatturato.filter(x => !daTogliere(x));
-  const pp = prima && (prima.k === "cliente" ? prima.y.p : prima.p), kc = prima && prima.k === "cliente";
-  const testa = prima ? `<div class="spread"><span class="eyebrow pesca">La prossima cosa</span>
-      <span class="row" style="gap:6px;align-items:center"><span class="small">1 di ${totale} oggi</span>
-      <button class="x" data-act="togli-da-io" data-id="${esc(pp.id)}" aria-label="Togli ${esc(pp.nome)} dalla scheda Oggi">×</button></span></div>
-    <button class="prossima-titolo" data-act="${kc ? "apri-cliente" : "apri-persona"}" data-id="${esc(pp.id)}">${esc(pp.nome)}
-      <span class="pill mini tag tag-${kc ? "cliente" : "lista"}">${kc ? "Cliente" : "Lista"}</span></button>
-    <p class="small${inAgenda(pp) ? " agenda-testo" : ""}" style="margin:0">${kc ? esc(motivoVoce(prima.y)) : motivoVoce({ k:"lista", p:pp })}</p>
-    <div class="prossima-azioni">
-      ${inAgenda(pp) ? `<button class="btn primary" data-act="agenda-fatto" data-id="${esc(pp.id)}">Fatto</button>`
-        : `<button class="btn primary" data-act="prossima-fatto" data-k="${kc ? "cliente" : "lista"}" data-id="${esc(pp.id)}">${kc ? "Apri" : "Segna il passo"}</button>`}
-      <button class="btn" data-act="agenda" data-id="${esc(pp.id)}" data-dopo="1">Più tardi</button></div>` : ap.cima ? vAppuntamentoCima(ap.cima) : "";
-  const binario = (titolo, sotto, tutte, vuoto, aiuto) => { const l = tutte.filter(x => x.k !== "seguire"), ds = tutte.filter(x => x.k === "seguire");
-    return `<section class="binario-oggi"><div class="spread"><h3>${titolo}</h3><span class="small">${sotto}</span></div>
-    ${l.length ? `<ul class="persone bin-l">${l.map(rigaBinario).join("")}</ul>` : ds.length ? "" : `<p class="small muted" style="margin:4px 0 0">${vuoto}</p>`}
-    ${vDsBlocco(ds, aiuto)}</section>`; };
-  return `<div class="card oggi-lista oggi-strategia">
-    <span class="eyebrow">Oggi per la tua strategia</span>
-    ${conAppuntamenti(ap, testa ? `<div class="prossima-cosa">${testa}</div>` : "")}
-    ${binario("Persone", "Lista", persone, prima || ap.cima || ap.dopo ? "Nient'altro in programma oggi." : "Niente in programma oggi.", true)}
-    ${binario("Fatturato", "clienti e VP", fatturato, [ap.cima, ap.dopo].some(x => x && x.p.esito === "cliente") ? "Nessun altro cliente da sentire oggi." : "Nessun cliente da sentire oggi.")}
-  </div>`;
-}
-/* L'ordine di Io (scelta di Stefano, 28 novembre 2026): a partenza completata, subito sotto le due domande, prima «Oggi per
-   la tua strategia» e poi «La tua strategia». Con il Seguimi acceso «Da fare oggi» sale qui, subito prima dei binari, e più
-   in basso non si ripete (i binari, come sempre, non ripetono Lista e Clienti). Con la partenza in corso non c'è niente
-   qui: Io resta com'era (lista di oggi, o «Da fare oggi», e «Da seguire oggi» al loro posto). */
-function vIoInCima(){
-  if(!binariAttivi()) return "";
-  return (st.seguimi.attivo && oggiSeguimi() ? vOggiPerTe() : "") + vBinari();
-}
+/* «Oggi per la tua strategia» (i binari Persone e Fatturato) non c'è più (5 dicembre 2026, scelta di Stefano): «La tua
+   strategia» sta nella scheda Obiettivo e i motivi dei binari (binariOggi) finiscono nella lista unica della scheda Oggi. */
 /* nella Lista, il motivo per cui ci si arriva dalla strategia */
 function vMotivoLista(){
   if(!st.motivoLista || st.sezPersone !== "lista" || st.personaId) return "";
@@ -10213,7 +10177,7 @@ function vModi(s, act){
 }
 /* in Io solo a partenza completata (nella festa della partenza la strategia sta nella festa) */
 function vStrategia(){
-  if(!st.profilo || percorsoAttivo() || st.vista !== "io") return "";
+  if(!st.profilo || percorsoAttivo() || st.vista !== "obiettivo") return "";
   let x;
   try{ x = strategiaAttuale(); }catch(e){ return ""; }
   const { s, caselle } = x;
@@ -10355,7 +10319,9 @@ document.addEventListener("change", e => {
   if(nuovo) nuovo.focus({ preventScroll:true });
 });
 Object.assign(AZIONI, {
-  "strategia-apri"(){ st.strategiaModifica = false; st.strategiaBozza = null; st.sheet = "strategia"; render(); },
+  /* la strategia sta nella scheda Obiettivo (5 dicembre 2026): da qualsiasi posto la si apra, chiudendola si resta lì */
+  "strategia-apri"(){ if(st.vista !== "obiettivo"){ st.vista = "obiettivo"; st.sotto = null; st.target = null; }
+    st.strategiaModifica = false; st.strategiaBozza = null; st.sheet = "strategia"; render(); },
   "strategia-cambia"(){ const x = strategiaAttuale();
     st.strategiaBozza = { n:x.caselle.length || x.s.caselle, caselle:x.caselle.slice() }; st.strategiaModifica = true; st.sheet = "strategia"; render(); },
   "strategia-annulla"(){ st.strategiaModifica = false; st.strategiaBozza = null; render(); },
