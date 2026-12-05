@@ -2667,7 +2667,7 @@ function motivoVoce(x){
 function rigaCliente(x){
   return `<li class="su-io"><button class="persona" data-act="apri-cliente" data-id="${esc(x.p.id)}">
       <span class="grow"><b>${esc(x.p.nome)}</b> <span class="pill mini tag tag-cliente">Cliente</span><br><span class="small${inAgenda(x.p) ? " agenda-testo" : ""}">${esc(x.motivo)}</span></span></button>
-      <button class="x" data-act="togli-da-io" data-id="${esc(x.p.id)}" aria-label="Togli ${esc(x.p.nome)} da Oggi">×</button></li>`;
+      <button class="x" data-act="togli-da-io" data-id="${esc(x.p.id)}" aria-label="Togli ${esc(x.p.nome)} dalla scheda Oggi">×</button></li>`;
 }
 function vOggiLista(){
   const v = vociOggi(), altri = v.presto.length + v.corso.length, aperto = !!st.dopoAperto, percorso = prossimaPercorso();
@@ -2683,7 +2683,7 @@ function vOggiLista(){
     ${dalPercorso.act ? `<div class="prossima-azioni"><button class="btn primary" data-act="${dalPercorso.act}"${dalPercorso.dove ? ` data-dove="${dalPercorso.dove}"` : ""}>${esc(dalPercorso.btn)}</button></div>` : ""}`
     : prima ? `<div class="spread"><span class="eyebrow pesca">La prossima cosa</span>
       <span class="row" style="gap:6px;align-items:center"><span class="small">1 di ${totale} oggi</span>
-      <button class="x" data-act="togli-da-io" data-id="${esc(prima.p.id)}" aria-label="Togli ${esc(prima.p.nome)} da Oggi">×</button></span></div>
+      <button class="x" data-act="togli-da-io" data-id="${esc(prima.p.id)}" aria-label="Togli ${esc(prima.p.nome)} dalla scheda Oggi">×</button></span></div>
     <button class="prossima-titolo" data-act="${prima.k === "cliente" ? "apri-cliente" : "apri-persona"}" data-id="${esc(prima.p.id)}">${esc(prima.p.nome)}
       <span class="pill mini tag tag-${prima.k}">${prima.k === "cliente" ? "Cliente" : "Lista"}</span></button>
     <p class="small${inAgenda(prima.p) ? " agenda-testo" : ""}" style="margin:0">${prima.k === "cliente" ? esc(motivoVoce(prima)) : motivoVoce(prima)}</p>
@@ -5457,7 +5457,7 @@ function vAppuntamentoCima(c){
   const titolo = c.stato === "passato" ? azioneAppuntamento(p).replace(/^./, x => x.toUpperCase()) : `${alleOra(p.prossima_ora)} ${azioneAppuntamento(p)}`;
   return `<div class="appuntamento-cima" data-stato="${c.stato}">
     <div class="spread"><span class="eyebrow pesca">${esc(quandoCima(c))}</span>
-      <button class="x" data-act="togli-da-io" data-id="${esc(p.id)}" aria-label="Togli ${esc(p.nome)} da Oggi">×</button></div>
+      <button class="x" data-act="togli-da-io" data-id="${esc(p.id)}" aria-label="Togli ${esc(p.nome)} dalla scheda Oggi">×</button></div>
     <button class="prossima-titolo" data-act="${kc ? "apri-cliente" : "apri-persona"}" data-id="${esc(p.id)}">${esc(titolo)}
       <span class="pill mini tag tag-${kc ? "cliente" : "lista"}">${kc ? "Cliente" : "Lista"}</span></button>
     ${motivo ? `<p class="small motivo-cima" style="margin:0">${esc(motivo)}</p>` : ""}
@@ -5510,7 +5510,7 @@ function rigaPersona(p, suIo, tag){
           ? ` · <span class="${inAgenda(p) ? "agenda-testo" : ""}">${esc(quandoAgenda(p))}</span>` : fermo ? ` · <span class="fermo-testo">fermo da ${fermo} giorni</span>` : ""}`}${scadenzaDi(p.id) !== null ? ` · <span class="scade">${testoScadenza(scadenzaDi(p.id))}</span>` : ""}</span></span>
       ${p.esito ? (p.esito === "partner" || p.esito === "cliente" ? `<span class="esito-si" role="img" aria-label="${ESITI[p.esito]}">✓</span>` : "")
         : `<span class="punti" aria-hidden="true">${FASI.map((x, i) => `<i class="${i <= indiceFase(p.fase) ? "on" : ""}"></i>`).join("")}</span>`}
-    </button>${suIo ? `<button class="x" data-act="togli-da-io" data-id="${esc(p.id)}" aria-label="Togli ${esc(p.nome)} da Oggi">×</button>` : btnAgenda(p)}</li>`;
+    </button>${suIo ? `<button class="x" data-act="togli-da-io" data-id="${esc(p.id)}" aria-label="Togli ${esc(p.nome)} dalla scheda Oggi">×</button>` : btnAgenda(p)}</li>`;
 }
 
 function vPersone(){
@@ -5612,8 +5612,8 @@ function vPersona(){
       <button class="x" data-act="togli-passo" data-id="${esc(s.id)}" aria-label="Togli il passo">×</button></li>`).join("")}</ul>`
       : `<p class="muted" style="margin:6px 0 0">Ancora nessun passo. Il primo è il contatto.</p>`}
   </div>
-  <div class="row" style="gap:6px;justify-content:center">
-    ${p.fase !== "lista" ? `<button class="btn small ghost" data-act="${p.nascosta_io ? "rimetti-in-io" : "togli-da-io"}" data-id="${esc(p.id)}">${p.nascosta_io ? "Rimetti in Oggi" : "Togli da Oggi"}</button>` : ""}
+  <div class="row wrap" style="gap:6px;justify-content:center">
+    ${p.fase !== "lista" ? `<button class="btn small ghost" data-act="${p.nascosta_io ? "rimetti-in-io" : "togli-da-io"}" data-id="${esc(p.id)}">${p.nascosta_io ? "Rimetti nella scheda Oggi" : "Togli dalla scheda Oggi"}</button>` : ""}
     <button class="btn small ghost" data-act="persona-cancella">Togli dalla lista</button>
   </div>`;
 }
@@ -5940,7 +5940,7 @@ async function togliAppuntamento(p, daIo){
     await api.modificaPersona(p.id, Object.assign({}, AGENDA_VUOTA, daIo ? { nascosta_io:true } : {}));
     if(g) await salvaAzioniOggi(g, (g.azioni || []).filter(a => !(a.tipo === "followup" && a.id === p.id)));
     await dopoPersone();
-    toast(daIo ? `Appuntamento con ${nome} tolto da Oggi` : "Tolto dall'agenda", async () => {
+    toast(daIo ? `Appuntamento con ${nome} tolto dalla scheda Oggi` : "Tolto dall'agenda", async () => {
       try{
         await api.modificaPersona(p.id, prima);
         if(g && azioniPrima) await salvaAzioniOggi(g, azioniPrima);
@@ -6507,11 +6507,11 @@ Object.assign(AZIONI, {
     /* con un appuntamento in agenda: si toglie davvero (agenda e Io), con conferma e Annulla */
     const p = st.persone.find(x => x.id === el.dataset.id);
     if(p && p.prossima_data) return togliAppuntamento(p, true);
-    try{ await api.modificaPersona(el.dataset.id, { nascosta_io:true }); await dopoPersone(`${nomeSaluto((st.persone.find(x => x.id === el.dataset.id) || {}).nome || "")} tolto da Oggi`); }
+    try{ await api.modificaPersona(el.dataset.id, { nascosta_io:true }); await dopoPersone(`${nomeSaluto((st.persone.find(x => x.id === el.dataset.id) || {}).nome || "")} tolto dalla scheda Oggi`); }
     catch(e){ toast(messaggio(e)); }
   },
   async "rimetti-in-io"(el){
-    try{ await api.modificaPersona(el.dataset.id, { nascosta_io:false }); await dopoPersone("Di nuovo in Oggi"); }
+    try{ await api.modificaPersona(el.dataset.id, { nascosta_io:false }); await dopoPersone("Di nuovo nella scheda Oggi"); }
     catch(e){ toast(messaggio(e)); }
   },
   async "persona-cancella"(){
@@ -7415,7 +7415,7 @@ function vCliente(){
   </div>` : ""}
   <div class="row wrap" style="gap:6px;justify-content:center">
     <button class="btn small ghost" data-act="apri-persona" data-id="${esc(p.id)}">Il suo percorso nella lista</button>
-    <button class="btn small ghost" data-act="${p.nascosta_io ? "rimetti-in-io" : "togli-da-io"}" data-id="${esc(p.id)}">${p.nascosta_io ? "Rimetti in Oggi" : "Togli da Oggi"}</button>
+    <button class="btn small ghost" data-act="${p.nascosta_io ? "rimetti-in-io" : "togli-da-io"}" data-id="${esc(p.id)}">${p.nascosta_io ? "Rimetti nella scheda Oggi" : "Togli dalla scheda Oggi"}</button>
     <button class="btn small ghost" data-act="cliente-non-compra">${p.non_compra ? "Torna cliente" : "Non compra più"}</button>
   </div>`;
 }
@@ -8620,7 +8620,7 @@ function vOggiPerTe(){
     ${anche.length ? `<div class="blocco-numeri anche"><h3>Anche da sentire</h3>
       <ul class="persone">${anche.map(x => `<li class="su-io"><button class="persona" data-act="${x.cliente ? "apri-cliente" : "apri-persona"}" data-id="${esc(x.p.id)}">
         <span class="grow"><span class="tipo-oggi">${esc(x.etichetta)}</span><br><b>${esc(x.p.nome)}</b>${x.motivo ? `<br><span class="small">${esc(x.motivo)}</span>` : ""}</span></button>
-        <button class="x" data-act="togli-da-io" data-id="${esc(x.p.id)}" aria-label="Togli ${esc(x.p.nome)} da Oggi">×</button></li>`).join("")}</ul></div>` : ""}
+        <button class="x" data-act="togli-da-io" data-id="${esc(x.p.id)}" aria-label="Togli ${esc(x.p.nome)} dalla scheda Oggi">×</button></li>`).join("")}</ul></div>` : ""}
     ${altri ? `<button class="riga-apri" data-act="guida-vai" data-dove="lista"><span class="grow">${altri === 1 ? "Un'altra persona in corso" : `Altri ${altri} in corso`} nella Lista</span>
       <span class="fr" aria-hidden="true">›</span></button>` : ""}
   </div>`;
@@ -9599,7 +9599,7 @@ function vBinari(){
   const pp = prima && (prima.k === "cliente" ? prima.y.p : prima.p), kc = prima && prima.k === "cliente";
   const testa = prima ? `<div class="spread"><span class="eyebrow pesca">La prossima cosa</span>
       <span class="row" style="gap:6px;align-items:center"><span class="small">1 di ${totale} oggi</span>
-      <button class="x" data-act="togli-da-io" data-id="${esc(pp.id)}" aria-label="Togli ${esc(pp.nome)} da Oggi">×</button></span></div>
+      <button class="x" data-act="togli-da-io" data-id="${esc(pp.id)}" aria-label="Togli ${esc(pp.nome)} dalla scheda Oggi">×</button></span></div>
     <button class="prossima-titolo" data-act="${kc ? "apri-cliente" : "apri-persona"}" data-id="${esc(pp.id)}">${esc(pp.nome)}
       <span class="pill mini tag tag-${kc ? "cliente" : "lista"}">${kc ? "Cliente" : "Lista"}</span></button>
     <p class="small${inAgenda(pp) ? " agenda-testo" : ""}" style="margin:0">${kc ? esc(motivoVoce(prima.y)) : motivoVoce({ k:"lista", p:pp })}</p>

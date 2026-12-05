@@ -1547,13 +1547,13 @@ await page.click("button[data-act=vista-io]");
   check(!(await page.locator(".mio-mese button[data-act=cliente]").count()) && !(await rigaC.locator("button").count()), "Il mio mese: niente più «+ Cliente», solo il numero");
   await page.locator("button[data-act=apri-mese]").first().click();
 }
-await page.locator('.oggi-lista button[aria-label="Togli Bea Compleanno da Oggi"]').click();
-await page.getByText("Bea tolto da Oggi").waitFor();
+await page.locator('.oggi-lista button[aria-label="Togli Bea Compleanno dalla scheda Oggi"]').click();
+await page.getByText("Bea tolto dalla scheda Oggi").waitFor();
 check(!(await page.locator(".oggi-lista", { hasText:"Bea Compleanno" }).count()), "Io: il cliente tolto non compare più");
 await page.click("button[data-act=vista-persone]"); await page.click("button[data-sez=clienti]"); await page.click("button[data-filtro=tutti]");
 await page.locator("button[data-act=apri-cliente]", { hasText:"Bea Compleanno" }).click();
 await page.click("button[data-act=rimetti-in-io]");
-await page.getByText("Di nuovo in Oggi").waitFor();
+await page.getByText("Di nuovo nella scheda Oggi").waitFor();
 await page.click("button[data-act=vista-io]");
 check(await page.locator(".oggi-lista").getByText("Bea Compleanno").isVisible(), "dalla scheda del cliente: Rimetti in Io");
 await page.click("button[data-act=vista-persone]"); await page.click("button[data-sez=clienti]");
