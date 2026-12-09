@@ -5465,9 +5465,13 @@ function testoAgendaScheda(p, togli){
 /* Su Io, come promemoria: tutte le persone con cui è iniziato un percorso (da Contattato in poi), aperte o "Non ora"
    con una data, tranne quelle che ho tolto da Io. Prima chi ha una data (in ritardo, oggi, prossimi giorni), poi le altre. */
 function ultimoPasso(p){ const s = passiDi(p.id)[0]; return s ? s.data : String(p.creato_il || oggi()).slice(0, 10); }
-function daFare(){
+/* le persone della Lista in corso o in agenda (tranne chi ho tolto da Io): la base di daFare e di «Prossimi 7 giorni» */
+function personeInCorso(){
   /* chi è ancora «In lista» entra solo se l'ho messo in agenda (057) */
-  const l = st.persone.filter(p => !p.nascosta_io && (p.fase !== "lista" || p.prossima_data) && (!p.esito || ((p.esito === "non_ora" || p.esito === "senza_risposta") && p.prossima_data)));
+  return st.persone.filter(p => !p.nascosta_io && (p.fase !== "lista" || p.prossima_data) && (!p.esito || ((p.esito === "non_ora" || p.esito === "senza_risposta") && p.prossima_data)));
+}
+function daFare(){
+  const l = personeInCorso();
   const conData = l.filter(p => p.prossima_data).sort(perGiornoEOra);
   return {
     ritardo: conData.filter(p => p.prossima_data < oggi()),
@@ -8907,9 +8911,61 @@ function vListaOggi(){
     ${conto.tot || ds ? `<p class="small oggi-conto con-aiuto">${conto.tot ? `${num(conto.fatte)} su ${num(conto.tot)} fatte` : ""}${
       ds ? `${conto.tot ? " · " : ""}Da seguire oggi ${aiutoBtn("da-seguire")}` : ""}</p>` : ""}
     ${ds ? aiutoTesto("da-seguire", testoAiutoDaSeguire()) : ""}
+    ${vProssimiSette()}
   </div>`;
 }
 Object.assign(AZIONI, { "oggi-tutte"(){ st.oggiTutte = !st.oggiTutte; render(); } });
+/* «Prossimi 7 giorni» (9 dicembre 2026, scelta di Stefano), in fondo alla lista di Oggi: una riga sola che si apre su 7 righe
+   chiuse, una per giorno da domani («Gio 10 dic · 2 cose», «… · niente in agenda»). Toccando un giorno si vedono le cose da
+   fare quel giorno, ognuna apre la scheda della persona: gli appuntamenti e i passi in agenda della Lista (con l'ora, il nome
+   e per cosa: la stessa base dei «Prossimi giorni» di «Il mio mese», personeInCorso, per 7 giorni), i clienti in agenda, i
+   clienti che quel giorno entrano tra quelli da sentire (con le stesse regole di clientiDaSentire: compleanno, «come si è
+   trovato», prodotto che sta finendo) e l'ultimo giorno per il primo ordine di un nuovo che segui. Niente numeri, obiettivi o
+   riepiloghi. Solo fuori dal percorso di partenza (come la lista unica). */
+const GIORNI_CORTI = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
+function giornoCorto(d){ return `${GIORNI_CORTI[new Date(d + "T12:00:00").getDay()]} ${giornoBreve(d)}`; }
+function cosePrevisteIl(d){
+  const out = [], ora = t => t ? alleOra(t).replace(/^A/, "a") : "";
+  for(const p of personeInCorso()) if(p.prossima_data === d)
+    out.push({ ora:p.prossima_ora || "", quando:ora(p.prossima_ora), nome:p.nome, per:inAgenda(p) ? nomePer(p.prossima_per) : TIPI_PASSO[passoProposto(p)].nome, act:"apri-persona", id:p.id });
+  for(const p of clientiTutti()){
+    if(p.nascosta_io) continue;
+    if(inAgenda(p)){ if(p.prossima_data === d) out.push({ ora:p.prossima_ora || "", quando:ora(p.prossima_ora), nome:p.nome, per:nomePer(p.prossima_per), act:"apri-cliente", id:p.id }); continue; }
+    if(p.non_compra || p.prossima_data > oggi()) continue;
+    /* il giorno in cui entra tra i clienti da sentire (prima no: oggi c'è già, e non si ripete) */
+    const c = compleannoDi(p), s = statoCliente(p);
+    let per = "";
+    if(c && !c.fatto && c.tra > COMPLEANNO_PRIMA && piuGiorni(c.quando, -COMPLEANNO_PRIMA) === d) per = `Compleanno il ${c.testo}`;
+    if(!per && !verificaDi(p)){ const visti = new Set();
+      for(const o of ordiniDi(p.id).slice().reverse()){ const nuovi = righeDi(o.id).filter(r => !visti.has(r.codice)); righeDi(o.id).forEach(r => visti.add(r.codice));
+        if(nuovi.length && !o.verificato && piuGiorni(o.data, VERIFICA_DOPO) === d) per = `Come si è trovato con ${nuovi[0].nome}`; } }
+    if(!per && s.key === "ok" && s.primo && piuGiorni(s.primo.finisce, -PREAVVISO) === d) per = s.primo.codice ? `Sta finendo: ${s.primo.nome}` : "Riordino atteso";
+    if(per) out.push({ ora:"", quando:"", nome:p.nome, per, act:"apri-cliente", id:p.id });
+  }
+  /* l'ultimo giorno per il primo ordine di un nuovo che seguo (le persone di «Da seguire oggi») */
+  const io = st.profilo.id, segui = new Map();
+  for(const p of st.struttura) if(p.id !== io && !st.nascosti.has(p.id) && primoUplineAttivo(p, oggi()) === io) segui.set(p.id, p.nome);
+  for(const x of st.partenze || []) if(x.invitato_da_me !== false && x.id !== io && !st.nascosti.has(x.id) && !x.partenza_completata_il) segui.set(x.id, x.nome);
+  for(const [id, nome] of segui){ const e = esitoPrimoOrdine(id);
+    if(e.stato === "attesa" && e.fine === d && !(st.ordiniAttesa && st.ordiniAttesa.has(id))) out.push({ ora:"", quando:"", nome, per:"Ultimo giorno per il primo ordine", act:"ds-apri", id }); }
+  return out.sort((a, b) => (a.ora ? minutiDi(a.ora) : 9999) - (b.ora ? minutiDi(b.ora) : 9999));
+}
+function vProssimiSette(){
+  const aperto = !!st.setteAperti;
+  const giorni = aperto ? [1, 2, 3, 4, 5, 6, 7].map(i => piuGiorni(oggi(), i)) : [];
+  return `<button class="riga-apri sette-apri" data-act="sette-apri" aria-expanded="${aperto}"><span class="grow">Prossimi 7 giorni</span>
+      <span class="fr" aria-hidden="true">${aperto ? "▴" : "▾"}</span></button>
+    ${aperto ? `<ul class="sette-giorni">${giorni.map(d => { const l = cosePrevisteIl(d), su = st.setteGiorno === d && l.length;
+      const testo = `${esc(giornoCorto(d))} · ${l.length ? plur(l.length, "cosa", "cose") : "niente in agenda"}`;
+      return `<li>${l.length ? `<button class="sette-giorno" data-act="sette-giorno" data-d="${d}" aria-expanded="${!!su}"><span class="grow">${testo}</span>
+        <span class="fr" aria-hidden="true">${su ? "▴" : "▾"}</span></button>` : `<span class="sette-giorno vuoto">${testo}</span>`}
+        ${su ? `<ul class="sette-cose">${l.map(x => `<li><button class="sette-cosa" data-act="${x.act}" data-id="${esc(x.id)}">${x.quando ? `<span class="sette-ora">${esc(x.quando)}</span> ` : ""}<b>${esc(x.nome)}</b> · ${esc(x.per)}</button></li>`).join("")}</ul>` : ""}</li>`; }).join("")}</ul>` : ""}`;
+}
+Object.assign(AZIONI, {
+  "sette-apri"(){ st.setteAperti = !st.setteAperti; st.setteGiorno = null; render(); },
+  "sette-giorno"(el){ st.setteGiorno = st.setteGiorno === el.dataset.d ? null : el.dataset.d; render(); }
+});
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { cosePrevisteIl });
 if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { righeOggi });
 /* Seguimi e condivisione con l'upline: stanno nel Profilo (dalla consegna 3 del piano Io) */
 function vSeguimiProfilo(){
