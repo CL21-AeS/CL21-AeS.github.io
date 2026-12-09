@@ -61,6 +61,11 @@ Dopo, il 28 novembre 2026 (app v142): **il nuovo ordine di Io**, «Oggi per la t
 con il Seguimi acceso «Da fare oggi» sopra i binari). Nessuna migrazione; un «Revert» di quella PR da solo rimette l'ordine
 di prima (strategia in cima, binari sotto il cruscotto), senza toccare il resto.
 
+Il 9 dicembre 2026 (app v167): **niente più «Vedi tutto ›» né schermata intera** della strategia. Mostrava le stesse cose della
+card, salvo le caselle dalla 4ª in poi: ora la card le mostra tutte. «Cambia» apre ancora il suo foglio, che salvando o
+annullando si chiude e torna alla card; «Scegli ›» di «Per iniziare» porta alla card nella scheda Obiettivo. Nessuna
+migrazione; un «Revert» di quella PR da solo rimette la schermata intera.
+
 Per tornare a tutto com'era: «Revert» delle PR dalla 13 alla 1 (o chiedere a Claude di riportare la cartella al tag),
 poi, se si vuole, gli script della 068 e della 067.
 
