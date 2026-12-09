@@ -7353,7 +7353,7 @@ for(const tema of ["light", "dark"]){
   check(JSON.stringify(scelte) === JSON.stringify(["aiuta:" + id(23), "aiuta:" + id(22), "aiuta:" + id(24)]),
     "«Scegli chi aiutare»: le sue linee al posto della sua casella e nella casella da trovare (" + scelte.join(", ") + ")");
   await page.click(".sheet [data-act=strategia-annulla]");
-  await page.click(".sheet [data-act=chiudi]");
+  check(!(await page.locator(".sheet").count()), "«Annulla» chiude il foglio di «Cambia» e torna alla card");
   await page.locator("#app .card.strategia .dopo-ptb button[data-act=ptb-no]").click();
   check(!(await page.locator("#app .dopo-ptb").count()), "«Non ora»: le sue linee non si propongono più");
   // una volta sola
