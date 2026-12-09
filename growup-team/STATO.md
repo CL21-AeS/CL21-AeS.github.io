@@ -4,7 +4,7 @@ Ultimo aggiornamento: 9 dicembre 2026. Da leggere all'inizio di ogni nuova sessi
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
-## Strategia, struttura reale e prossimi 7 giorni (9 dicembre 2026, scelte di Stefano, 4 PR, app v167–v170, migrazione 078 da applicare)
+## Strategia, struttura reale e prossimi 7 giorni (9 dicembre 2026, scelte di Stefano, 5 PR dalla #292, app v167–v171, migrazione 078 applicata)
 
 1. **«La tua strategia» senza «Vedi tutto ›»** (app v167). La schermata intera mostrava le stesse cose della card, tranne le
    caselle dalla 4ª in poi (la card ne mostrava 3 e «altre N»): ora **la card mostra tutte le caselle** e la schermata intera
@@ -20,8 +20,8 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
    **Database (078, `078_schema_linee_nascoste.sql`)**: tabella `schema_linee_nascoste` (partner, persona), RLS come
    `strategia_caselle`: le vede e le cambia solo il partner, e solo per una sua linea frontale nella mappa; un trigger su
    `partners` cancella la scelta quando la linea esce dalla mappa (`fuori_report_dal`) o cambia sponsor. Per toglierla:
-   `078_schema_linee_nascoste_togli.sql`. **Non ancora applicata al database vero**: va applicata quando la PR è unita
-   (senza, la card funziona ma nascondere una linea dà «Non riesco a nasconderla»).
+   `078_schema_linee_nascoste_togli.sql`. **Applicata al database vero il 9 dicembre 2026**, dopo l'unione delle PR dalla #292
+   alla #295 (advisor di sicurezza: niente di nuovo).
 3. **Le caselle da costruire nella lista di Oggi** (app v169). «Nuovo in profondità» e «Nuova linea frontale» della strategia
    compaiono in Oggi ogni giorno finché la casella non è riempita: lo stesso riquadro della card (`vCasella`, stesso testo,
    «Lista ›» che apre la Lista con «Per la tua strategia»), una riga per casella (`caselleOggi`), subito dopo gli appuntamenti
@@ -33,14 +33,19 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
    sentire (compleanno, «come si è trovato», prodotto che sta finendo, con le regole di `clientiDaSentire`) e l'ultimo giorno
    per il primo ordine di un nuovo che segui; ognuna apre la scheda. Niente numeri, obiettivi o riepiloghi. Una riga sola e non
    sette sempre aperte (scelta di Stefano) per restare entro una schermata e mezza a 360 px. Non durante il percorso di partenza.
-   **Doppione**: «Prossimi giorni e in corso» di «Il mio mese» mostra le persone della Lista dei prossimi 4 giorni, che ora sono
-   anche in «Prossimi 7 giorni»; la parte «In corso» (chi è in corso senza data) c'è solo lì.
+5. **«Il mio mese» senza «Prossimi giorni»** (app v171, scelta di Stefano). «Prossimi giorni e in corso» mostrava le persone
+   della Lista dei prossimi 4 giorni, un doppione di «Prossimi 7 giorni»: ora resta solo **«In corso · N»** (`vInCorso`), chi è
+   in corso nella Lista senza un giorno nei prossimi 7 (senza data o più avanti), con le stesse righe di prima (fase, «fermo da
+   N giorni», ×). Chi ha una data in ritardo o oggi è nella lista di Oggi, nei prossimi 7 giorni in «Prossimi 7 giorni». Nel
+   percorso di partenza non cambia niente (lì «Prossimi giorni e in corso» resta in fondo alla lista di Oggi).
 
 Test: interfaccia sezioni 98, 103, 105, 119, 139 aggiornate (niente schermata intera), nuove 143 (struttura reale), 144 (caselle
-in Oggi) e 145 (prossimi 7 giorni); database blocco 078 in `tests_rls.sql`. Anteprime a 360 px in chiaro e scuro:
-`design/anteprime/146-strategia-card-*.png` (punto 1), `143-struttura-reale-*.png`, `144-caselle-oggi-*.png`, `145-prossimi-sette-*.png`.
+in Oggi), 145 (prossimi 7 giorni) e 147 («In corso» in «Il mio mese»; Luigi nella prima parte dei test ora passa da
+«Prossimi 7 giorni»); database blocco 078 in `tests_rls.sql`. Anteprime a 360 px in chiaro e scuro:
+`design/anteprime/146-strategia-card-*.png` (punto 1), `143-struttura-reale-*.png`, `144-caselle-oggi-*.png`,
+`145-prossimi-sette-*.png`, `147-in-corso-*.png`.
 **Come tornare indietro**: «Revert» di una PR alla volta dall'ultima; per la 078, dopo il revert della PR 2, lo script
-`078_schema_linee_nascoste_togli.sql` (se era stata applicata).
+`078_schema_linee_nascoste_togli.sql`.
 
 ## La scheda Oggi semplice (5 dicembre 2026, scelta di Stefano, 6 PR dalla #286 alla #291, app v162–v166, database non toccato)
 
@@ -55,7 +60,8 @@ resta com'era; «Il mio mese» mostra lì la vecchia Verifica.
    «Entra in Growup» e benvenuto senza «per partire bene»; il passo 2 si chiama «Dove vuoi arrivare?».
 2. **«Il mio mese» al posto di «Verifica»** (PR #287, v163): le linguette sono «Oggi» e «Il mio mese» (dentro restano `giorno` e
    `guida`). In «Il mio mese», in ordine: anello dei VP con la tappa e i numeri della settimana, gruppo e clienti, abitudini
-   della settimana, serie, tabella Stabilità con «Su cosa lavorare», diario, prossimi giorni e in corso, «La mia analisi».
+   della settimana, serie, tabella Stabilità con «Su cosa lavorare», diario, prossimi giorni e in corso (dal 9 dicembre 2026 solo
+   «In corso»), «La mia analisi».
 3. **«La tua strategia» nella scheda Obiettivo** (PR #288, v164), subito prima di «Il modello da duplicare», con tutto quello che aveva
    (caselle, «Come vuoi lavorare?», Cambia, Vedi tutto, le linee che aprono la scheda, «Come aiutarlo a qualificare»). Il
    riquadro «Oggi per la tua strategia» (i binari) non c'è più: i suoi motivi sono nella lista di Oggi (punto 5).

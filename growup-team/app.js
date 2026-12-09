@@ -8543,7 +8543,8 @@ function vGuida(){ return `${vGuidaStabilita()}${vGuidaAbitudini()}
 /* «Il mio mese» (scheda Oggi semplice, punto 2, 5 dicembre 2026): al posto di «Verifica», fuori dal percorso di partenza.
    In cima i promemoria (mappa di chiusura per l'admin, in attesa della mappa, report da importare); poi, in quest'ordine:
    l'anello dei VP con la tappa e i numeri della settimana, gruppo e clienti, le abitudini della settimana, la serie, la tabella
-   Stabilità, il diario, i prossimi giorni e in corso, «La mia analisi». Tutto questo è uscito dalla parte «Oggi». */
+   Stabilità, il diario, chi è in corso (dal 9 dicembre 2026 i prossimi giorni sono in «Prossimi 7 giorni» di Oggi),
+   «La mia analisi». Tutto questo è uscito dalla parte «Oggi». */
 function vIlMioMese(){
   return `${vPromemoriaChiusura()}${vAttesaMappa()}${vReportDaImportare()}
   ${vCruscotto()}
@@ -8552,18 +8553,21 @@ function vIlMioMese(){
   ${vSerie()}
   ${vGuidaStabilita()}
   ${vOggi()}
-  ${vProssimiGiorni()}
+  ${vInCorso()}
   <button class="analisi-link" data-act="apri-analisi" data-id="${esc(st.profilo.id)}">La mia analisi <span aria-hidden="true">›</span></button>`;
 }
-/* i prossimi giorni e chi è in corso nella Lista (prima in fondo alla lista di oggi), in una riga che si apre */
-function vProssimiGiorni(){
-  const d = daFare(), altri = d.presto.length + d.corso.length, aperto = !!st.dopoAperto;
-  if(!altri) return "";
-  return `<div class="card prossimi-giorni">
-    <button class="riga-apri prima" data-act="apri-dopo" aria-expanded="${aperto}"><span class="grow"><span class="eyebrow">Prossimi giorni e in corso · ${num(altri)}</span></span>
+/* chi è in corso nella Lista senza un giorno nei prossimi 7 (chi ha una data in ritardo o oggi è nella lista di Oggi, chi l'ha
+   nei prossimi 7 giorni in «Prossimi 7 giorni»), in una riga che si apre. Fino al 9 dicembre 2026 qui c'erano anche i
+   «Prossimi giorni» (i prossimi 4): tolti per scelta di Stefano, erano un doppione di «Prossimi 7 giorni». */
+function vInCorso(){
+  const limite = piuGiorni(oggi(), 7), aperto = !!st.dopoAperto;
+  const l = personeInCorso().filter(p => !p.prossima_data || p.prossima_data > limite)
+    .sort((a, b) => indiceFase(b.fase) - indiceFase(a.fase) || (ultimoPasso(a) < ultimoPasso(b) ? -1 : 1));
+  if(!l.length) return "";
+  return `<div class="card in-corso">
+    <button class="riga-apri prima" data-act="apri-dopo" aria-expanded="${aperto}"><span class="grow"><span class="eyebrow">In corso · ${num(l.length)}</span></span>
       <span class="fr" aria-hidden="true">${aperto ? "▴" : "▾"}</span></button>
-    ${aperto ? [["Prossimi giorni", d.presto], ["In corso", d.corso]].filter(([, l]) => l.length).map(([t, l]) => `<p class="small da-fare-t">${t}</p>
-      <ul class="persone">${l.map(p => rigaPersona(p, true)).join("")}</ul>`).join("") : ""}
+    ${aperto ? `<ul class="persone">${l.map(p => rigaPersona(p, true)).join("")}</ul>` : ""}
   </div>`;
 }
 function vSheetGuida(s){
