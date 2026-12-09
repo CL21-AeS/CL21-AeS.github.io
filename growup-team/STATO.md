@@ -38,7 +38,7 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 Test: interfaccia sezioni 98, 103, 105, 119, 139 aggiornate (niente schermata intera), nuove 143 (struttura reale), 144 (caselle
 in Oggi) e 145 (prossimi 7 giorni); database blocco 078 in `tests_rls.sql`. Anteprime a 360 px in chiaro e scuro:
-`design/anteprime/143-struttura-reale-*.png`, `144-caselle-oggi-*.png`, `145-prossimi-sette-*.png`.
+`design/anteprime/146-strategia-card-*.png` (punto 1), `143-struttura-reale-*.png`, `144-caselle-oggi-*.png`, `145-prossimi-sette-*.png`.
 **Come tornare indietro**: «Revert» di una PR alla volta dall'ultima; per la 078, dopo il revert della PR 2, lo script
 `078_schema_linee_nascoste_togli.sql` (se era stata applicata).
 
