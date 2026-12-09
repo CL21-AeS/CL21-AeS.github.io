@@ -4,7 +4,7 @@ Ultimo aggiornamento: 9 dicembre 2026 (sera). Da leggere all'inizio di ogni nuov
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
-## Motivo leggibile, perché della scheda, giorni vuoti compatti (9 dicembre 2026, scelte di Stefano, app v172–, database non toccato)
+## Motivo leggibile, perché della scheda, giorni vuoti compatti (9 dicembre 2026, scelte di Stefano, app v172–v173, database non toccato)
 
 1. **Il motivo sempre leggibile** (app v172). Nella lista di Oggi e in «Prossimi 7 giorni» (giorno aperto) il nome sta sulla
    prima riga (si taglia con «…» solo il nome) e il **motivo sotto, in piccolo, sempre intero**: se serve va su due o più righe,
@@ -16,6 +16,21 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
    Bianchi Ferraresi», in agenda tra 3 giorni alle 18:30 per fissare il piano (versione 6 dei dati della prova: chi aveva la
    prova sul telefono riparte da capo). Test: sezioni 128, 141 e 145 aggiornate, nuova 148 (nome lungo nella lista di Oggi e in
    «Prossimi 7 giorni»). Anteprime: `design/anteprime/148-motivo-oggi-*.png`, `148-motivo-sette-*.png`.
+2. **La scheda dice perché è stata aperta** (app v173). Toccando una riga della lista di Oggi (anche l'appuntamento in cima e
+   la riga grigia) o una cosa di «Prossimi 7 giorni», in cima alla scheda compare una riga con il giorno e il motivo, la stessa
+   da cui si è arrivati: «Oggi · Come si è trovato con …», «Sab 12 dic · alle 18:30 · Fissare il piano», «Mer 16 dic · Ultimo
+   giorno per il primo ordine». Segni come nella lista: **!** in ambra per le cose da sentire («! Da sentire», «! Vicina», il
+   primo ordine in «Prossimi 7 giorni»), **✓** in verde per i complimenti, niente segno per appuntamenti, Lista, clienti e
+   «La aiuti». Se il motivo ha una sua card, la scheda si apre già scorsa su quella card, subito sotto la barra in alto: l'agenda
+   («In agenda» della persona o del cliente), «Come si è trovato?», il compleanno, «Cosa usa» (prodotto che finisce o riordino),
+   la card del primo ordine o del percorso di partenza (motivi primo ordine, obiettivo, incontro con lo sponsor, partenza),
+   «Come aiutarlo a qualificare» (le righe «La aiuti»). Senza una card (per esempio un complimento sulla percentuale) la scheda
+   si apre in cima. Aperta da Persone, dal Gruppo, da un'altra scheda o da un avviso, la riga non c'è; tornando indietro sparisce.
+   **Niente nel database**: il motivo sta solo nella memoria della pagina (`st.perche`, `vPerche`, `ricordaPerche`,
+   `scorriPerche`), l'upline non vede niente di nuovo. Test: nuova sezione 149 (Giulia «Due mesi dopo»: Sara «!», Ivo «✓», Anna
+   il compleanno; i Valenti: Marisa «La aiuti», Maria Antonietta da «Prossimi 7 giorni»; da Persone e dal Gruppo niente riga;
+   il database uguale prima e dopo). Anteprime: `design/anteprime/149-perche-*.png` (quattro schede) e
+   `149-perche-cima-*.png` (la riga «!» in cima alla scheda di Sara).
 
 **Come tornare indietro**: «Revert» di una PR alla volta dall'ultima. Database non toccato.
 

@@ -11437,6 +11437,94 @@ const controllaModello = async (pg, chi, vp) => {
   await c.close();
 }
 
+// 149. La scheda dice perché è stata aperta (9 dicembre 2026, scelta di Stefano): toccando una riga della lista di Oggi o una cosa
+//      di «Prossimi 7 giorni», in cima alla scheda una riga con il giorno e il motivo, la stessa da cui si è arrivati («Oggi · …»,
+//      «Sab 12 dic · alle 18:30 · …»), con i segni della lista (! ambra, ✓ verde, niente per gli appuntamenti); se il motivo ha una
+//      card nella scheda, la scheda si apre già scorsa su quella card. Aperta da Persone o dal Gruppo la riga non c'è. Niente nel
+//      database. Con la prova (Giulia «Due mesi dopo» e i Valenti) a 360 px, chiaro e scuro.
+{
+  const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
+  const pg = await c.newPage(); const err = [];
+  pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
+  await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });
+  const ritagli = { light:[], dark:[] };
+  const foto = async titolo => { for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(100);
+    ritagli[tema].push({ titolo, png:await pg.screenshot({ clip:{ x:0, y:0, width:360, height:780 } }) }); } await pg.emulateMedia({ colorScheme:"light" }); };
+  const riga = async () => (await pg.locator("#app .perche-scheda").count()) ? (await pg.locator("#app .perche-scheda").innerText()).replace(/\s+/g, " ").trim() : null;
+  /* la card del motivo si vede tutta (o almeno la sua cima) sotto la barra in alto */
+  const inVista = sel => pg.evaluate(sel => { const el = document.querySelector("#app " + sel); if(!el) return "manca";
+    const b = document.querySelector(".barra-fissa").getBoundingClientRect().bottom, r = el.getBoundingClientRect();
+    return r.top >= b - 1 && r.top < innerHeight - 120 ? "ok" : `top ${Math.round(r.top)}, barra ${Math.round(b)}`; }, sel);
+  const oggiDi = async id => (await pg.locator(`.oggi-riga[data-id="${id}"] .oggi-motivo`).innerText()).replace(/\s+/g, " ").trim();
+  const allaLista = async () => { await pg.click("button[data-act=vista-io]"); await pg.locator(".lista-oggi").waitFor(); await pg.waitForTimeout(200);
+    if(await pg.locator(".oggi-altre[aria-expanded=false]").count()) await pg.click(".oggi-altre"); };
+
+  /* Giulia «Due mesi dopo»: una cosa da sentire (Sara, il percorso), un complimento (Ivo), un cliente (il compleanno) */
+  await pg.goto(BASE + "prova/"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=giulia]");
+  await pg.getByText("ti diamo il benvenuto in Growup").waitFor();
+  await pg.click(".prova-barra [data-prova=due-mesi]");
+  await pg.locator(".lista-oggi").waitFor(); await pg.waitForTimeout(400);
+  const db0 = await pg.evaluate(() => JSON.stringify(window.__DB));
+  await allaLista();
+  check(!(await pg.locator(".lista-oggi .perche-scheda").count()), "149: nella lista di Oggi la riga non c'è");
+  const sara = await oggiDi("S");
+  await pg.click('.oggi-riga[data-id="S"] .oggi-apri'); await pg.locator("#app .perche-scheda").waitFor(); await pg.waitForTimeout(1200);
+  check(await riga() === "! Oggi · " + sara, `149 Sara: «! Oggi · motivo», lo stesso della riga (${await riga()})`);
+  check(await pg.locator("#app .perche-scheda .perche-segno.g").count() === 1 && await pg.locator("#app .perche-scheda .perche-segno.g").evaluate(e =>
+    getComputedStyle(e).color === getComputedStyle(document.querySelector(".pill.g") || e).color), "149 Sara: il ! in ambra, come «! Da sentire»");
+  check(await inVista(".partenza-scheda") === "ok", "149 Sara: la scheda si apre sulla card del percorso (" + await inVista(".partenza-scheda") + ")");
+  await foto("Da sentire: Sara");
+  await allaLista();
+  const ivo = await oggiDi("p-it");
+  await pg.click('.oggi-riga[data-id="p-it"] .oggi-apri'); await pg.locator("#app .perche-scheda").waitFor(); await pg.waitForTimeout(600);
+  check(await riga() === "✓ Oggi · " + ivo && await pg.locator("#app .perche-scheda .perche-segno.v").count() === 1, `149 Ivo: «✓ Oggi · motivo» in verde (${await riga()})`);
+  check(await pg.evaluate(() => scrollY) === 0, "149 Ivo: senza una card del motivo la scheda si apre in cima");
+  await foto("Complimento: Ivo");
+  /* dal Gruppo la stessa scheda non ha la riga */
+  await pg.click("button[data-act=vista-gruppo]"); await pg.waitForTimeout(300);
+  /* il pulsante del Gruppo che apre la scheda (se Ivo è in una linea chiusa, uno uguale: i pulsanti dell'app vanno per data-act) */
+  await pg.evaluate(() => { let b = document.querySelector('#app [data-act=apri-scheda][data-id="p-it"]');
+    if(!b){ b = document.createElement("button"); b.dataset.act = "apri-scheda"; b.dataset.id = "p-it"; document.querySelector("#app").appendChild(b); } b.click(); });
+  await pg.locator("#app h2", { hasText:"Ivo Testa" }).waitFor(); await pg.waitForTimeout(300);
+  check(await riga() === null, "149: aperta dal Gruppo, niente riga");
+  await allaLista();
+  const anna = await oggiDi("pe-1v");
+  await pg.click('.oggi-riga[data-id="pe-1v"] .oggi-apri'); await pg.locator("#app .perche-scheda").waitFor(); await pg.waitForTimeout(400);
+  check(await riga() === "Oggi · " + anna && !(await pg.locator("#app .perche-scheda .perche-segno").count()), `149 Anna: «Oggi · motivo» senza segno (${await riga()})`);
+  check(await inVista(".compleanno-cliente") === "ok", "149 Anna: la card del compleanno in vista");
+  /* da Persone (i clienti) la riga non c'è */
+  await pg.click("button[data-act=torna-clienti]"); await pg.waitForTimeout(200);
+  await pg.click('#app button.persona[data-act=apri-cliente][data-id="pe-1v"]'); await pg.waitForTimeout(300);
+  check(await pg.locator("#app h2", { hasText:"Anna Moretti" }).count() === 1 && await riga() === null, "149: aperta da Persone, niente riga");
+  check(await pg.evaluate(() => JSON.stringify(window.__DB)) === db0, "149: niente di nuovo nel database (l'upline non vede niente)");
+
+  /* i Valenti: «La aiuti» (Come aiutarlo a qualificare) e «Prossimi 7 giorni» (l'agenda) */
+  await pg.click(".prova-barra [data-prova=scegli]"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=valenti]");
+  await pg.locator(".lista-oggi").waitFor(); await pg.waitForTimeout(400);
+  const marisa = await oggiDi("xml");
+  await pg.click('.oggi-riga[data-id="xml"] .oggi-apri'); await pg.locator("#app .aiuta-qualificare").waitFor(); await pg.waitForTimeout(600);
+  check(await riga() === "Oggi · " + marisa, `149 Marisa: la riga in cima (${await riga()})`);
+  check(await inVista(".aiuta-qualificare") === "ok", "149 Marisa: la scheda si apre su «Come aiutarlo a qualificare» (" + await inVista(".aiuta-qualificare") + ")");
+  await foto("La aiuti: Marisa");
+  await allaLista();
+  await pg.click(".lista-oggi button[data-act=sette-apri]");
+  await pg.locator(".sette-giorni>li").nth(2).locator("button.sette-giorno").click();
+  const giorno = (await pg.locator(".sette-giorni>li").nth(2).locator("button.sette-giorno .grow").innerText()).split(" · ")[0];
+  await pg.click(".sette-cosa:has-text('Maria Antonietta')"); await pg.locator("#app .perche-scheda").waitFor(); await pg.waitForTimeout(300);
+  check(await riga() === `${giorno} · alle 18:30 · Fissare il piano`, `149 Prossimi 7 giorni: «${giorno} · alle 18:30 · Fissare il piano» (${await riga()})`);
+  check(await inVista(".prossima") === "ok", "149 Prossimi 7 giorni: l'agenda in vista");
+  check(await pg.evaluate(() => document.documentElement.scrollWidth <= 360), "149: a 360 px niente esce di lato");
+  await foto("Prossimi 7 giorni: Maria Antonietta");
+  await pg.click("button[data-act=torna-lista]"); await pg.waitForTimeout(200);
+  await pg.click("#app button.persona:has-text('Maria Antonietta')"); await pg.waitForTimeout(300);
+  check(await riga() === null, "149: dalla Lista la stessa persona senza riga");
+  check(!err.length, "149: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await c.close();
+  await tavola(S + "/e2e/149-perche-light.png", ritagli.light); await tavola(S + "/e2e/149-perche-dark.png", ritagli.dark, true);
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }
