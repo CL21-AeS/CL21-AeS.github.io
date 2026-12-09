@@ -11133,6 +11133,89 @@ const controllaModello = async (pg, chi, vp) => {
   await tavola(S + "/e2e/141-scheda-oggi-light.png", ritagli.light); await tavola(S + "/e2e/141-scheda-oggi-dark.png", ritagli.dark, true);
 }
 
+// 143. «La tua struttura reale» (9 dicembre 2026, scelta di Stefano): nella scheda Obiettivo, subito sotto «Il modello da
+//      duplicare» (che non cambia). «Tu» con i VP personali e un pallino per ogni linea frontale della mappa del mese in corso
+//      (nome e VP di gruppo della linea), dal più alto, 3 per riga a 360 px, con la data della mappa sotto il titolo. Un pallino
+//      apre la scheda; l'occhio sbarrato lo nasconde (con conferma), «Linee nascoste (N)» lo rimostra; la linea resta nel Gruppo.
+//      Senza la mappa del mese, o senza linee, la card non c'è. Con la prova (i Valenti, Luca) a 360 px, chiaro e scuro.
+{
+  const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
+  const pg = await c.newPage(); const err = []; let conferme = [];
+  pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => { conferme.push(d.message()); d.accept(); });
+  await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });
+  await pg.goto(BASE + "prova/"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=valenti]");
+  await pg.locator(".testata h1").waitFor(); await pg.waitForTimeout(500);
+  await alObiettivo(pg);
+  const card = pg.locator("#app .card.struttura-reale"); await card.waitFor();
+  const prima = await pg.evaluate(() => { const x = document.querySelector("#app .card.struttura-reale"); return x.previousElementSibling && x.previousElementSibling.className; });
+  check(/modello-duplicare/.test(prima || ""), "143: «La tua struttura reale» subito sotto «Il modello da duplicare» (" + prima + ")");
+  check((await pg.locator("#app .card.modello-duplicare svg.modello circle").count()) === 4 && /Insegnalo alle tue 3/.test(await pg.locator("#app .card.modello-duplicare").innerText()),
+    "143: «Il modello da duplicare» com'è (Tu e 3 cerchi, la frase)");
+  check(/^mappa (del |dell'|del 1°)\s?\d*\s?[a-z]+$/i.test((await card.locator(".struttura-mappa").innerText()).replace(/\s+/g, " ").trim()), "143: sotto il titolo la data della mappa del mese");
+  check(/^Tu\s*[\d.,]+ VP$/.test((await card.locator(".struttura-tu").innerText()).replace(/\s+/g, " ").trim()), "143: in alto «Tu» con i VP personali");
+  const linee = await card.locator(".pallino-linea").evaluateAll(l => l.map(x => ({ vp:Number(x.querySelector(".pallino-vp").textContent.replace(/\./g, "")),
+    nome:x.querySelector(".pallino-nome").textContent, top:Math.round(x.getBoundingClientRect().top) })));
+  check(linee.length === 15, "143: un pallino per ognuna delle 15 linee frontali dei Valenti (" + linee.length + ")");
+  check(linee.every((x, i) => !i || x.vp <= linee[i - 1].vp), "143: ordinati per VP di gruppo, dal più alto (" + linee.map(x => x.vp).join(",") + ")");
+  check(linee.length >= 4 && linee[0].top === linee[1].top && linee[1].top === linee[2].top && linee[3].top > linee[2].top, "143: 3 pallini per riga a 360 px");
+  const testo = await card.innerText();
+  check(!/€|euro|premi|bonus/i.test(testo), "143: niente euro e niente premi");
+  check(!(await card.locator(".pallino-linea .pallino-apri").evaluateAll(l => l.some(x => getComputedStyle(x).animationName !== "none" || getComputedStyle(x).transitionDuration !== "0s"))),
+    "143: nessuna animazione");
+  for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80);
+    check(await pg.evaluate(() => document.documentElement.scrollWidth <= 360 && ![...document.querySelectorAll("#app .card.struttura-reale *")].some(e => e.getBoundingClientRect().right > 360.5)),
+      `143: a 360 px (${tema}): niente esce di lato`);
+    check(await card.locator(".pallino-nome").evaluateAll(l => l.every(x => x.getBoundingClientRect().height < 22)), `143: i nomi su una riga (${tema})`);
+    await card.scrollIntoViewIfNeeded(); await card.screenshot({ path:S + `/e2e/143-struttura-reale-${tema}.png` }); }
+  await pg.emulateMedia({ colorScheme:"light" });
+  // un pallino apre la scheda; Indietro torna alla scheda Obiettivo
+  const primo = linee[0].nome;
+  await card.locator(".pallino-linea").first().locator(".pallino-apri").click();
+  await pg.locator("#app .card h2", { hasText:primo }).first().waitFor();
+  check(await pg.locator("#app .card h2", { hasText:primo }).count() >= 1, "143: toccando il pallino di " + primo + " si apre la sua scheda");
+  await pg.goBack(); await card.waitFor();
+  // nascondere: con conferma; la linea esce dallo schema e va in «Linee nascoste (1)»
+  conferme = [];
+  await card.locator(".pallino-linea").first().locator("button[data-act=linea-nascondi]").click();
+  await pg.waitForFunction(n => document.querySelectorAll("#app .card.struttura-reale .pallino-linea").length === n, linee.length - 1);
+  check(conferme.length === 1 && /^Nascondi questa linea dallo schema\?/.test(conferme[0]) && conferme[0].includes(primo) && /resta nel Gruppo/.test(conferme[0]),
+    "143: nascondere chiede conferma («Nascondi questa linea dallo schema?») (" + conferme.join(" | ") + ")");
+  check(!(await card.locator(".pallino-nome", { hasText:primo }).count()) && (await card.locator(".struttura-nascoste").innerText()).trim().startsWith("Linee nascoste (1)"),
+    "143: la linea nascosta esce dallo schema e in fondo c'è «Linee nascoste (1)»");
+  // con la conferma rifiutata non cambia niente
+  pg.removeAllListeners("dialog"); pg.on("dialog", d => d.dismiss());
+  await card.locator(".pallino-linea").first().locator("button[data-act=linea-nascondi]").click(); await pg.waitForTimeout(300);
+  check(await card.locator(".pallino-linea").count() === linee.length - 1, "143: «Annulla» nella conferma non nasconde niente");
+  pg.removeAllListeners("dialog"); pg.on("dialog", d => d.accept());
+  // resta nel Gruppo e nel resto dell'app
+  await pg.click("button[data-act=vista-gruppo]"); await pg.waitForTimeout(400);
+  check((await pg.locator("#app").innerText()).includes(primo), "143: la linea nascosta resta nel Gruppo");
+  // resta nascosta riaprendo l'app (è nel database)
+  await pg.reload(); await pg.locator(".testata h1").waitFor(); await alObiettivo(pg); await card.waitFor();
+  check(await card.locator(".pallino-linea").count() === linee.length - 1, "143: riaprendo l'app la linea resta nascosta");
+  // «Linee nascoste (1)» si apre e «Mostra di nuovo» la rimette
+  await card.locator("button[data-act=linee-nascoste]").click();
+  check((await card.locator(".struttura-nascoste-l li").innerText()).includes(primo), "143: «Linee nascoste (1)» mostra la linea");
+  const capo143 = await aCapoIn(card, ".struttura-nascoste .grow, .struttura-nascoste-l .grow, .struttura-nascoste-l .btn, .pallino-nome, .struttura-tu .num");
+  check(!capo143.length, "143 aperta a 360 px: niente a capo (" + capo143.join("; ") + ")");
+  await card.locator("button[data-act=linea-mostra]").click();
+  await pg.waitForFunction(n => document.querySelectorAll("#app .card.struttura-reale .pallino-linea").length === n, linee.length);
+  check(!(await card.locator(".struttura-nascoste").count()), "143: «Mostra di nuovo»: la linea torna e «Linee nascoste» sparisce");
+  // senza la mappa del mese in corso la card non c'è
+  await pg.evaluate(() => { const d = window.__DB, io = d.partners.find(p => /Valenti/.test(p.nome) && p.stato !== "gestito"), m = new Date().toISOString().slice(0, 7);
+    d.numeri = d.numeri.filter(x => !(x.partner_id === io.id && x.mese === m)); });
+  await pg.reload(); await pg.locator(".testata h1").waitFor(); await alObiettivo(pg); await pg.locator("#app .card.modello-duplicare").waitFor();
+  check(!(await pg.locator("#app .card.struttura-reale").count()), "143: senza la mappa del mese in corso la card non c'è");
+  // chi non ha linee frontali (Luca, appena entrato): il modello sì, la card no
+  await pg.click(".prova-barra [data-prova=scegli]"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=luca]"); await pg.waitForTimeout(800);
+  if(await pg.locator("button[data-act=vista-obiettivo]").count()){ await alObiettivo(pg); await pg.waitForTimeout(300);
+    check(!(await pg.locator("#app .card.struttura-reale").count()), "143: senza linee frontali la card non c'è"); }
+  check(!err.length, "143: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await c.close();
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }

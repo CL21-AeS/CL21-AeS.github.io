@@ -641,6 +641,21 @@
       salva(); return null; },
     togliCaselleDa: async n => { const io = mio(); if(!io) throw new Error("non_autenticato"); if(db.senzaCaselle) throw new Error("relation does not exist");
       db.caselle = (db.caselle || []).filter(x => !(x.partner_id === io.id && x.posizione > n)); salva(); return null; },
+    /* 078: le linee nascoste dallo schema «La tua struttura reale», come nel database: solo mie, solo mie linee frontali che
+       vedo; la scelta si cancella da sola se la linea esce dalla mappa o cambia sponsor (qui: alla lettura) */
+    lineeNascoste: async () => { const io = mio(); if(!io) throw new Error("non_autenticato");
+      const prima = (db.lineeNascoste || []).length;
+      db.lineeNascoste = (db.lineeNascoste || []).filter(x => { const p = db.partners.find(y => y.id === x.persona_id);
+        return p && !p.fuori_report_dal && p.sponsor_id === x.partner_id; });
+      if(db.lineeNascoste.length !== prima) salva();
+      return db.lineeNascoste.filter(x => x.partner_id === io.id).map(x => ({ persona_id:x.persona_id })); },
+    nascondiLinea: async id => { const io = mio(); if(!io) throw new Error("non_autenticato");
+      const p = db.partners.find(x => x.id === id);
+      if(!p || p.id === io.id || p.sponsor_id !== io.id || p.fuori_report_dal || !vedo(io, p)) throw new Error("new row violates row-level security policy");
+      if((db.lineeNascoste || []).some(x => x.partner_id === io.id && x.persona_id === id)) throw new Error("duplicate key value violates unique constraint");
+      db.lineeNascoste = (db.lineeNascoste || []).concat([{ partner_id:io.id, persona_id:id, nascosta_il:new Date().toISOString() }]); salva(); return null; },
+    mostraLinea: async id => { const io = mio(); if(!io) throw new Error("non_autenticato");
+      db.lineeNascoste = (db.lineeNascoste || []).filter(x => !(x.partner_id === io.id && x.persona_id === id)); salva(); return null; },
     partenze: async pid => { const io = mio(); if(!io) throw new Error("non_autenticato");
       if(pid){ const t = db.partners.find(p => p.id === pid); if(!t || (!vedo(io, t) && t.invitato_da !== io.id)) throw new Error("non_autorizzato"); }
       const somma = (id, tipi, campo, dal) => (db.activities || []).filter(a => a.partner_id === id && tipi.includes(a.tipo) && (!dal || a.data >= dal))

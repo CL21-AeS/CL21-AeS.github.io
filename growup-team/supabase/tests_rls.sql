@@ -2410,6 +2410,59 @@ begin
     execute 'reset role';
   end;
 
+  -- ---- 078: le linee nascoste dallo schema «La tua struttura reale»: solo del partner, solo sue linee frontali; ----
+  -- ---- si cancellano da sole se la linea esce dalla mappa o cambia sponsor ----
+  declare
+    sp uuid;
+  begin
+    execute 'reset role';
+    sp := (select sponsor_id from public.partners where id = b);
+    perform growup_test.come(u2);  -- A: B è la sua linea frontale
+    insert into public.schema_linee_nascoste (persona_id) values (b);
+    perform growup_test.ok((select count(*) from public.schema_linee_nascoste) = 1 and (select partner_id from public.schema_linee_nascoste) = a,
+                           '078: A nasconde la sua linea B');
+    perform growup_test.deve_fallire(format($q$insert into public.schema_linee_nascoste (persona_id) values (%L)$q$, c),
+                                     '078: solo una propria linea frontale (C è una collega)');
+    perform growup_test.deve_fallire(format($q$insert into public.schema_linee_nascoste (persona_id) values (%L)$q$, r),
+                                     '078: mai lo sponsor');
+    perform growup_test.deve_fallire(format($q$insert into public.schema_linee_nascoste (persona_id) values (%L)$q$, a),
+                                     '078: mai sé stesso');
+    perform growup_test.deve_fallire(format($q$insert into public.schema_linee_nascoste (partner_id, persona_id) values (%L, %L)$q$, c, b),
+                                     '078: le linee nascoste di un altro non si scrivono');
+    perform growup_test.deve_fallire(format($q$update public.schema_linee_nascoste set persona_id = %L$q$, c),
+                                     '078: niente update (solo nascondi e mostra di nuovo)');
+    -- nessun altro le vede: né la linea, né la collega, né lo sponsor admin
+    perform growup_test.come(u3);  -- B
+    perform growup_test.ok((select count(*) from public.schema_linee_nascoste) = 0, '078: la linea nascosta non lo vede');
+    perform growup_test.come(u4);  -- C
+    perform growup_test.ok((select count(*) from public.schema_linee_nascoste) = 0, '078: la collega non vede le linee nascoste di A');
+    perform growup_test.ok(growup_test.righe('delete from public.schema_linee_nascoste') = 0, '078: la collega non le cancella');
+    perform growup_test.come(u1);  -- R, sponsor e admin
+    perform growup_test.ok((select count(*) from public.schema_linee_nascoste) = 0, '078: lo sponsor (anche admin) non le vede');
+    perform growup_test.ok(growup_test.righe('delete from public.schema_linee_nascoste') = 0, '078: lo sponsor non le cancella');
+    perform growup_test.come(null);
+    perform growup_test.deve_fallire('select * from public.schema_linee_nascoste', '078: anon non le legge');
+    -- «Mostra di nuovo»: A la cancella
+    perform growup_test.come(u2);
+    perform growup_test.ok(growup_test.righe('delete from public.schema_linee_nascoste') = 1, '078: «Mostra di nuovo» toglie la riga');
+    insert into public.schema_linee_nascoste (persona_id) values (b);
+    -- la linea esce dalla mappa: la scelta si cancella da sola (e resta via quando rientra)
+    execute 'reset role';
+    update public.partners set fuori_report_dal = date_trunc('month', current_date)::date where id = b;
+    perform growup_test.ok(not exists (select 1 from public.schema_linee_nascoste where persona_id = b), '078: la linea esce dalla mappa: la scelta si cancella');
+    update public.partners set fuori_report_dal = null where id = b;
+    perform growup_test.ok(not exists (select 1 from public.schema_linee_nascoste where persona_id = b), '078: rientrata nella mappa, la linea è di nuovo visibile');
+    -- la linea cambia sponsor: la scelta si cancella da sola; un altro cambio di B non tocca le scelte di altri
+    insert into public.schema_linee_nascoste (partner_id, persona_id) values (a, b);
+    update public.partners set nome = nome where id = b;
+    perform growup_test.ok(exists (select 1 from public.schema_linee_nascoste where persona_id = b), '078: un aggiornamento qualsiasi non cancella la scelta');
+    update public.partners set sponsor_id = r where id = b;
+    perform growup_test.ok(not exists (select 1 from public.schema_linee_nascoste where persona_id = b), '078: la linea cambia sponsor: la scelta si cancella');
+    update public.partners set sponsor_id = sp where id = b;
+    perform growup_test.deve_fallire('select public.schema_linee_nascoste_pulisci()', '078: la funzione del trigger non si chiama a mano');
+    execute 'reset role';
+  end;
+
   -- ---- 068: il Path to Bronze conta solo le linee nuove (dal 1° giugno 2026); le altre tappe non hanno la data ----
   execute 'reset role';
   perform growup_test.ok((select linee_nuove_dal from public.stage_requirements where chiave = 'path_to_bronze') = date '2026-06-01',

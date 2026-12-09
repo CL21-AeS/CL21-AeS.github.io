@@ -188,6 +188,10 @@ function creaApi(){
     caselle:      () => q(sb.from("strategia_caselle").select("posizione,tipo,persona_id,linea_id,creato_il").order("posizione")),
     salvaCaselle: righe => q(sb.from("strategia_caselle").upsert(righe, { onConflict:"partner_id,posizione" })),
     togliCaselleDa: n => q(sb.from("strategia_caselle").delete().gt("posizione", n)),
+    /* 078: le linee nascoste dallo schema «La tua struttura reale», solo mie (RLS) */
+    lineeNascoste: () => q(sb.from("schema_linee_nascoste").select("persona_id")),
+    nascondiLinea: id => q(sb.from("schema_linee_nascoste").insert({ persona_id:id })),
+    mostraLinea:   id => q(sb.from("schema_linee_nascoste").delete().eq("persona_id", id)),
     /* 064: solo sì/no (gli id) per i nuovi con il primo ordine confermato che la mappa non mostra ancora */
     ordiniInAttesa: pid => q(sb.rpc("ordini_in_attesa", pid ? { p_partner:pid } : {})),
     partenzaTolti: () => q(sb.from("partenza_tolti").select("nuovo_id,fase")),
@@ -234,6 +238,7 @@ const st = {
   struttura: [],          // io e la mia downline
   accessi: new Map(),     // chi è da confermare o bloccato, tra chi vedo
   ingressi: new Map(),    // la data di ingresso di chi vedo (filtro «Nuovi» del Gruppo)
+  lineeNascoste: new Set(), // 078: le mie linee frontali nascoste dallo schema «La tua struttura reale» (solo mie)
   filtroGruppo: "tutti",  // il filtro scelto nel Gruppo
   partenze: [], partenzaTolti: new Map(), partenzaScheda: {},   // consegna 8: i nuovi in partenza
   ordiniAttesa: new Set(),   // 064: i nuovi con il primo ordine confermato in attesa della mappa
@@ -910,6 +915,7 @@ async function caricaTutto(){
   try{ st.obiettiviGruppo = new Map((await api.obiettiviGruppo2() || []).map(o => [o.partner_id, o])); }catch(e){}
   await caricaNumeri();
   await caricaCaselle();
+  await caricaLineeNascoste();
   await caricaPersone();
   await caricaInviti();
   await caricaClienti();
@@ -1938,8 +1944,8 @@ function vObiettivo(){
     <h2 style="margin-top:4px">Quanto vorresti guadagnare al mese?</h2>
     <p class="small">Scrivi la cifra e per quando: qui vedrai la tappa che la vale e il percorso per arrivarci.</p>
     <button class="btn primary wide" style="margin-top:8px" data-act="obiettivo-modifica">Scrivi il tuo obiettivo</button>
-  </div>${versioneSemplice() ? `${vProssimaTappa()}${vStrategia()}${vModelloDuplicare()}${vVediTutto(vComeArrivarci(st.profilo.id, "io"))}`
-    : `${vStrategia()}${vModelloDuplicare()}${vProssimaQualifica()}${vReportDaImportare()}${vComeArrivarci(st.profilo.id, "io")}`}`;
+  </div>${versioneSemplice() ? `${vProssimaTappa()}${vStrategia()}${vModelloDuplicare()}${vStrutturaReale()}${vVediTutto(vComeArrivarci(st.profilo.id, "io"))}`
+    : `${vStrategia()}${vModelloDuplicare()}${vStrutturaReale()}${vProssimaQualifica()}${vReportDaImportare()}${vComeArrivarci(st.profilo.id, "io")}`}`;
   const t = tappaPerCifra(o.cifra_mese), S = tappePercorso(), { indice, attuale } = percorso();
   const fino = t ? S.findIndex(s => s.chiave === t.tappa.chiave) : -1;
   const giaFatto = fino >= 0 && indice > fino;
@@ -1955,7 +1961,7 @@ function vObiettivo(){
     <div class="spread"><span><span class="small">La tappa che vale la tua cifra</span><br><b>${esc(t.tappa.nome)}</b></span>
       <span class="num">${euro(t.tappa.guadagno_mese)}<span class="small"> /mese*</span></span></div>
     <p class="nota" style="margin-top:6px">* ${notaGuadagni()}</p>
-  </div>` : ""}${vProssimaTappa()}${vStrategia()}${vModelloDuplicare()}${vVediTutto(`${t ? vPercorsoDiamante(t) : ""}${vComeArrivarci(st.profilo.id, "io")}`)}` : `
+  </div>` : ""}${vProssimaTappa()}${vStrategia()}${vModelloDuplicare()}${vStrutturaReale()}${vVediTutto(`${t ? vPercorsoDiamante(t) : ""}${vComeArrivarci(st.profilo.id, "io")}`)}` : `
   ${t ? `<div class="card">
     <span class="eyebrow">La tappa che vale la tua cifra</span>
     <div class="spread" style="margin-top:4px"><h2>${esc(t.tappa.nome)}</h2><span class="num">${euro(t.tappa.guadagno_mese)}<span class="small"> /mese*</span></span></div>
@@ -1965,8 +1971,8 @@ function vObiettivo(){
       : mancano === 1 ? "È la tua tappa attuale." : `Da qui: ${mancano} tappe, compresa quella attuale.`}</p>
     <p class="nota">* ${notaGuadagni()}</p>
   </div>
-  ${vStrategia()}${vModelloDuplicare()}
-  ${vPercorsoDiamante(t)}` : vModelloDuplicare()}
+  ${vStrategia()}${vModelloDuplicare()}${vStrutturaReale()}
+  ${vPercorsoDiamante(t)}` : vModelloDuplicare() + vStrutturaReale()}
   ${vProssimaQualifica()}
   ${vReportDaImportare()}
   ${vComeArrivarci(st.profilo.id, "io")}`}`;
@@ -1989,6 +1995,48 @@ function vModelloDuplicare(){
     <p class="modello-testo">Tu e 3 persone, ${vp} ciascuno: è il Path to Bronze. Insegnalo alle tue 3 e loro alle loro: duplicando questo modello costruisci la strada verso ciò che vuoi.</p>
   </div>`;
 }
+/* «La tua struttura reale» (9 dicembre 2026, scelta di Stefano): subito sotto «Il modello da duplicare», lo stesso schema con i
+   numeri veri. In alto «Tu» con i VP personali; sotto un pallino per ogni linea frontale della mappa del mese in corso, con il
+   nome e i VP di gruppo della linea (VP veri: con le linee al 21% dentro, vpLineaVeri), dal più alto, 3 per riga a 360 px.
+   Solo i frontali, nessuna persona in profondità; pallini neutri come il modello, niente euro né premi, nessuna animazione.
+   VP solo dalla mappa del mese in corso, con la data sotto il titolo; senza quella mappa, o senza linee, la card non c'è.
+   Toccando un pallino si apre la scheda; l'occhio sbarrato lo nasconde (con conferma) e «Linee nascoste (N)» in fondo le
+   rimostra. Nascondere vale solo qui: le linee nascoste (078) le vede solo il partner e la linea resta in tutto il resto. */
+function lineeStrutturaReale(){
+  const m = meseDi(oggi()), n = numeriMese(m);
+  if(!n.mappa || n.personali == null) return null;
+  const linee = n.linee.map(l => { const p = l.id ? st.struttura.find(x => x.id === l.id) : null;
+    return { id:l.id, nome:l.nome, vp:Math.round(p && p.codice_amway ? vpLineaVeri(p.codice_amway, l.vp, m) : l.vp), apri:!!p }; })
+    .sort((a, b) => b.vp - a.vp || a.nome.localeCompare(b.nome, "it"));
+  const nasc = st.lineeNascoste || new Set();
+  return { n, linee:linee.filter(l => !(l.id && nasc.has(l.id))), nascoste:linee.filter(l => l.id && nasc.has(l.id)) };
+}
+const ICONA_NASCONDI = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3.1 3.9M6.6 6.6C3.9 8.4 2.5 12 2.5 12s3.5 7 9.5 7a9.6 9.6 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>`;
+function vStrutturaReale(){
+  if(!st.profilo) return "";
+  let x;
+  try{ x = lineeStrutturaReale(); }catch(e){ return ""; }
+  if(!x || !(x.linee.length + x.nascoste.length)) return "";
+  const aperte = !!st.lineeNascosteAperte;
+  const pallino = l => { const dentro = `<span class="pallino-vp num">${num(l.vp)}</span><span class="pallino-nome">${esc(l.nome)}</span>`;
+    return `<li class="pallino-linea">${l.apri ? `<button class="pallino-apri" data-act="apri-scheda" data-id="${esc(l.id)}" aria-label="${esc(l.nome)}, ${num(l.vp)} VP di gruppo: apri la scheda">${dentro}</button>`
+      : `<span class="pallino-apri">${dentro}</span>`}${l.id ? `<button class="pallino-nascondi" data-act="linea-nascondi" data-id="${esc(l.id)}" aria-label="Nascondi la linea di ${esc(l.nome)} dallo schema">${ICONA_NASCONDI}</button>` : ""}</li>`; };
+  return `<div class="card struttura-reale">
+    <span class="eyebrow">La tua struttura reale</span>
+    <p class="small struttura-mappa">${esc(testoMappa(x.n.mese, x.n.mappa))}</p>
+    <div class="struttura-tu" role="img" aria-label="Tu, ${num(x.n.personali)} VP personali"><b>Tu</b><span class="num">${num(x.n.personali)} VP</span></div>
+    ${x.linee.length ? `<ul class="struttura-linee" aria-label="Le tue linee frontali, VP di gruppo">${x.linee.map(pallino).join("")}</ul>`
+      : `<p class="small struttura-vuota">Tutte le linee sono nascoste.</p>`}
+    ${x.nascoste.length ? `<button class="riga-apri struttura-nascoste" data-act="linee-nascoste" aria-expanded="${aperte}"><span class="grow">Linee nascoste (${num(x.nascoste.length)})</span>
+      <span class="fr" aria-hidden="true">${aperte ? "▴" : "▾"}</span></button>
+    ${aperte ? `<ul class="struttura-nascoste-l">${x.nascoste.map(l => `<li><span class="grow">${esc(l.nome)} <span class="small">· ${num(l.vp)} VP</span></span>
+      <button class="btn small" data-act="linea-mostra" data-id="${esc(l.id)}">Mostra di nuovo</button></li>`).join("")}</ul>` : ""}` : ""}
+  </div>`;
+}
+async function caricaLineeNascoste(){
+  try{ st.lineeNascoste = new Set(((await api.lineeNascoste()) || []).map(r => r.persona_id)); }catch(e){ st.lineeNascoste = new Set(); }
+}
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { lineeStrutturaReale });
 /* «Il tuo percorso fino a Diamante», con la tappa dell'obiettivo evidenziata (t = tappaPerCifra) */
 function vPercorsoDiamante(t){
   const S = tappePercorso(), { indice, attuale } = percorso();
@@ -10220,6 +10268,20 @@ function vLineeStrategia(s, caselle){
     <p class="small linee-mappa">VP: ${esc(testoMappaStrategia(s.recente && s.recente.mese, s.recente && s.recente.datiAl))}</p>
   </div>`;
 }
+/* «La tua struttura reale»: nascondere e rimostrare le linee (vStrutturaReale, accanto al modello da duplicare) */
+Object.assign(AZIONI, {
+  "linee-nascoste"(){ st.lineeNascosteAperte = !st.lineeNascosteAperte; render(); },
+  async "linea-nascondi"(el){
+    const id = el.dataset.id, nome = nomeDi(id) || "questa linea";
+    if(!confirm(`Nascondi questa linea dallo schema?\n\n${nome} resta nel Gruppo e in tutto il resto dell'app.`)) return;
+    try{ await api.nascondiLinea(id); }catch(e){ toast("Non riesco a nasconderla: riprova tra poco"); return; }
+    await caricaLineeNascoste(); render(); toast("Linea nascosta dallo schema");
+  },
+  async "linea-mostra"(el){
+    try{ await api.mostraLinea(el.dataset.id); }catch(e){ toast("Non riesco a rimostrarla: riprova tra poco"); return; }
+    await caricaLineeNascoste(); render(); toast("Di nuovo nello schema");
+  }
+});
 Object.assign(AZIONI, {
   "linee-senza"(){ st.lineeSenzaAperte = !st.lineeSenzaAperte; render(); },
   /* le caselle da trovare o da scegliere (Nuovo in profondità, Nuova linea frontale, Casella libera): toccandole non si
