@@ -4,7 +4,7 @@ Ultimo aggiornamento: 9 dicembre 2026 (notte). Da leggere all'inizio di ogni nuo
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
-## «La tua struttura reale» come una gerarchia che scorre (9 dicembre 2026, scelta di Stefano, 1 PR, app v175, database non toccato)
+## «La tua struttura reale» come una gerarchia che scorre (9 dicembre 2026, scelta di Stefano, 1 PR, app v175–v176, database non toccato)
 
 Il disegno della card nella scheda Obiettivo (subito sotto «Il modello da duplicare», che non cambia) non è più una griglia da 3
 per riga ma una **gerarchia aziendale che scorre di lato** (`vStrutturaReale`, `misuraStruttura`).
@@ -27,6 +27,11 @@ per riga ma una **gerarchia aziendale che scorre di lato** (`vStrutturaReale`, `
   barra di scorrimento. La riga parte sempre da sinistra (anche tornando dalla scheda di una persona).
 - **Poche linee che stanno nello schermo**: niente scorrimento, niente sfumatura, frontali centrati sotto «Tu».
 - Un pallino o il nome aprono la scheda del frontale, come prima.
+- **Scorre solo il disegno** (app v176, segnalazione di Stefano): trascinando il dito sulla riga dei frontali la pagina non
+  cambia più scheda (prima il gesto «trascina per cambiare scheda» scattava insieme allo scorrimento). La riga ha
+  `data-no-swipe`, come le righe di filtri; fuori dal disegno il gesto funziona come sempre. Test: 3 controlli nuovi nella
+  sezione 143 (verso sinistra e verso destra la scheda Obiettivo resta; sul modello il gesto cambia scheda), che falliscono
+  senza la correzione.
 - **«Scegli le linee»**, sotto il disegno a destra, al posto dell'occhio sbarrato su ogni pallino e di «Linee nascoste (N)» in fondo
   (tolti, insieme alla conferma «Nascondi questa linea dallo schema?»): apre un foglio dal basso con tutte le linee frontali
   della mappa (nome e VP di gruppo con i decimali, stesso ordine dello schema), ognuna con l'interruttore **«Mostra nello
