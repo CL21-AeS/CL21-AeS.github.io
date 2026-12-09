@@ -8963,7 +8963,8 @@ function vProssimiSette(){
       const testo = `${esc(giornoCorto(d))} · ${l.length ? plur(l.length, "cosa", "cose") : "niente in agenda"}`;
       return `<li>${l.length ? `<button class="sette-giorno" data-act="sette-giorno" data-d="${d}" aria-expanded="${!!su}"><span class="grow">${testo}</span>
         <span class="fr" aria-hidden="true">${su ? "▴" : "▾"}</span></button>` : `<span class="sette-giorno vuoto">${testo}</span>`}
-        ${su ? `<ul class="sette-cose">${l.map(x => `<li><button class="sette-cosa" data-act="${x.act}" data-id="${esc(x.id)}">${x.quando ? `<span class="sette-ora">${esc(x.quando)}</span> ` : ""}<b>${esc(x.nome)}</b> · ${esc(x.per)}</button></li>`).join("")}</ul>` : ""}</li>`; }).join("")}</ul>` : ""}`;
+        ${su ? `<ul class="sette-cose">${l.map(x => `<li><button class="sette-cosa" data-act="${x.act}" data-id="${esc(x.id)}"><span class="sette-nome">${x.quando ? `<span class="sette-ora">${esc(x.quando)}</span>` : ""}<b>${esc(x.nome)}</b></span>
+          <span class="small sette-motivo">${esc(x.per)}</span></button></li>`).join("")}</ul>` : ""}</li>`; }).join("")}</ul>` : ""}`;
 }
 Object.assign(AZIONI, {
   "sette-apri"(){ st.setteAperti = !st.setteAperti; st.setteGiorno = null; render(); },

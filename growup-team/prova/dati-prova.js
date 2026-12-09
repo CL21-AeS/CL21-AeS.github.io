@@ -11,7 +11,7 @@
    GROWUP_PROVA_DATI() dà i dati del primo giorno; GROWUP_PROVA_DATI({ dueMesi:true }) quelli di Giulia dopo due mesi.
    Si generano sempre tutti e due nello stesso modo (stesso seme), così i numeri sono gli stessi. */
 /* la versione dei dati: se cambia, chi aveva una prova più vecchia sul telefono ricomincia da capo */
-window.GROWUP_PROVA_VERSIONE = 5;
+window.GROWUP_PROVA_VERSIONE = 6;
 window.GROWUP_PROVA_DATI = function(opz){
   "use strict";
   const dueMesi = !!(opz && opz.dueMesi);
