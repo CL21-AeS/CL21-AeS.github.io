@@ -11280,6 +11280,58 @@ const controllaModello = async (pg, chi, vp) => {
   await c.close();
 }
 
+// 145. «Prossimi 7 giorni» (9 dicembre 2026, scelta di Stefano): in fondo alla lista di Oggi una riga sola che si apre su 7 righe
+//      chiuse, una per giorno da domani («Gio 10 dic · 2 cose», «… · niente in agenda»); toccando un giorno le cose da fare
+//      (appuntamenti e passi in agenda con ora, nome e per cosa; clienti da sentire; il primo ordine di un nuovo), ognuna apre la
+//      scheda. Durante il percorso di partenza no. Con la prova (i Valenti: Luigi in agenda tra 2 giorni alle 21 per il piano,
+//      Beppe da sentire tra 2 giorni per il prodotto nuovo; Luca) a 360 px, chiaro e scuro.
+{
+  const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
+  const pg = await c.newPage(); const err = [];
+  pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
+  await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });
+  await pg.goto(BASE + "prova/"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=valenti]");
+  await pg.locator(".lista-oggi").waitFor(); await pg.waitForTimeout(400);
+  const lista = pg.locator(".lista-oggi"), apri = lista.locator("button[data-act=sette-apri]");
+  check(await apri.count() === 1 && (await apri.innerText()).replace(/\s+/g, " ").trim().startsWith("Prossimi 7 giorni") && !(await lista.locator(".sette-giorni").count()),
+    "145: in fondo alla lista una riga sola «Prossimi 7 giorni», chiusa");
+  check(await pg.evaluate(() => { const a = document.querySelector(".lista-oggi button[data-act=sette-apri]"), l = [...document.querySelectorAll(".lista-oggi .oggi-righe")].pop();
+    return !l || (l.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING); }), "145: sotto la lista");
+  await apri.click();
+  const righe = await lista.locator(".sette-giorni>li>.sette-giorno").evaluateAll(l => l.map(x => x.innerText.replace(/\s+/g, " ").replace(/[▾▴]/g, "").trim()));
+  const attese = await pg.evaluate(() => { const G = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"], M = ["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
+    return [1, 2, 3, 4, 5, 6, 7].map(i => { const d = new Date(); d.setDate(d.getDate() + i); return `${G[d.getDay()]} ${d.getDate()} ${M[d.getMonth()]}`; }); });
+  check(righe.length === 7 && righe.every((r, i) => r.startsWith(attese[i] + " · ") && /· (1 cosa|\d+ cose|niente in agenda)$/.test(r)),
+    "145: 7 righe, una per giorno da domani, con «N cose» o «niente in agenda» (" + righe.join(" / ") + ")");
+  check(!(await lista.locator(".sette-cose").count()), "145: le 7 righe sono chiuse");
+  check(await lista.locator(".sette-giorno.vuoto").evaluateAll(l => l.every(x => x.tagName !== "BUTTON")), "145: un giorno senza niente non si apre");
+  // tra 2 giorni: Luigi (alle 21, piano) e Beppe (come si è trovato)
+  const due = lista.locator(".sette-giorni>li").nth(1);
+  check(/· [2-9] cose$/.test(righe[1]), "145: tra 2 giorni almeno 2 cose (" + righe[1] + ")");
+  await due.locator("button.sette-giorno").click();
+  const cose = await due.locator(".sette-cosa").evaluateAll(l => l.map(x => x.innerText.replace(/\s+/g, " ").trim()));
+  check(cose.includes("alle 21 Luigi Brenna · Piano"), "145: l'appuntamento con l'ora, il nome e per cosa (" + cose.join(" / ") + ")");
+  check(cose.some(x => /^Beppe Usai · Come si è trovato con /.test(x)), "145: il cliente da sentire quel giorno (" + cose.join(" / ") + ")");
+  check(cose[0].startsWith("alle "), "145: prima le cose con l'ora");
+  check(!/€|VP|obiettiv|%/.test(await lista.locator(".sette-giorni").innerText()), "145: niente numeri, obiettivi o riepiloghi");
+  const capo145 = await aCapoIn(lista, ".sette-giorno, .sette-cosa, .sette-apri .grow");
+  check(!capo145.length && await pg.evaluate(() => document.documentElement.scrollWidth <= 360), "145: a 360 px niente a capo o fuori (" + capo145.join("; ") + ")");
+  for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80);
+    await apri.scrollIntoViewIfNeeded(); await pg.evaluate(() => scrollBy(0, -120)); await pg.screenshot({ path:S + `/e2e/145-prossimi-sette-${tema}.png` }); }
+  await pg.emulateMedia({ colorScheme:"light" });
+  // un altro giorno chiude il primo; ogni cosa apre la scheda
+  await due.locator(".sette-cosa", { hasText:"Luigi Brenna" }).click();
+  await pg.waitForTimeout(400);
+  check(await pg.locator("#app h2", { hasText:"Luigi Brenna" }).count() >= 1, "145: toccando Luigi si apre la sua scheda");
+  // durante il percorso di partenza no (Luca, appena entrato)
+  await pg.click(".prova-barra [data-prova=scegli]"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=luca]"); await pg.waitForTimeout(800);
+  check(!(await pg.locator("#app [data-act=sette-apri]").count()), "145: durante il percorso di partenza niente «Prossimi 7 giorni»");
+  check(!err.length, "145: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await c.close();
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }

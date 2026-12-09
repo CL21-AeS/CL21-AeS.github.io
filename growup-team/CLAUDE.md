@@ -33,7 +33,11 @@
   sola, il motivo sotto il nome, le azioni di sempre (Fatto, × «Togli dalla scheda Oggi»; «Più tardi» resta
   sull'appuntamento in cima, per gli altri c'è l'agenda nella scheda della persona). Le abitudini in una riga a parte
   (non contano nelle 5), «N su M fatte» sotto la lista; vuota: «Oggi nessuno da sentire. Scegli qualcuno dalla tua
-  Lista ›». In fondo una cosa sola (la domanda del giorno o «Per iniziare», `vInFondo`). Le azioni del Seguimi («Da fare
+  Lista ›». In fondo alla lista una riga **«Prossimi 7 giorni»** (`vProssimiSette`, 9 dicembre 2026) che si apre su 7 righe
+  chiuse, una per giorno da domani («Gio 10 dic · 2 cose» / «… · niente in agenda»); un giorno aperto mostra solo le cose da
+  fare (appuntamenti e passi in agenda con ora, nome e per cosa; clienti che quel giorno entrano tra quelli da sentire; l'ultimo
+  giorno per il primo ordine di un nuovo che segui: `cosePrevisteIl`), ognuna apre la scheda; niente numeri né riepiloghi.
+  In fondo una cosa sola (la domanda del giorno o «Per iniziare», `vInFondo`). Le azioni del Seguimi («Da fare
   oggi») entrano nella stessa lista solo per chi ha scelto «Seguimi giorno per giorno» nel **Profilo** (dove c'è anche
   la scelta di condividere con l'upline). Nel percorso di partenza la scheda Oggi resta quella di prima. **Regola**: la scheda Oggi
   sta in circa una schermata a 360 px, al massimo una e mezza (lo controlla la sezione 141 dei test con Giulia «Due mesi
