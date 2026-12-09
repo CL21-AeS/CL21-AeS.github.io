@@ -1152,14 +1152,16 @@ check(luigi.fase === "contattato" && luigi.prossima_data > oggiStr && luigi.prop
 check(DB.activities.filter(a => a.partner_id === "R" && a.tipo === "contatto").length === contattiPrima + 1, "il contatto è contato da solo nei numeri");
 check(await page.locator(".percorso-persona li.qui").innerText() === "Contattato", "il percorso mostra dove è Luigi");
 await page.click("button[data-act=vista-io]");
-/* consegna 2: Luigi ha la data nei prossimi giorni → nella riga «Prossimi giorni e in corso» della lista di oggi */
-const cardIo = page.locator(".card.prossimi-giorni");   // (5 dicembre 2026) in «Il mio mese»
-await apriDopo(page);
-check(await cardIo.getByText("Luigi Verdi").isVisible(), "Io: Luigi, contattato, compare come promemoria");
-await cardIo.locator("li", { hasText:"Luigi Verdi" }).locator("button[data-act=togli-da-io]").click();
-/* 2 dicembre 2026 (sezione 123): Luigi ha un appuntamento, quindi la × toglie da Io anche l'appuntamento (con conferma e Annulla) */
+/* consegna 2: Luigi ha la data domani → (9 dicembre 2026) in «Prossimi 7 giorni» della scheda Oggi, il primo giorno */
+await page.click(".lista-oggi button[data-act=sette-apri]");
+await page.click(".lista-oggi .sette-giorni>li:first-child button[data-act=sette-giorno]");
+check(await page.locator(".lista-oggi .sette-cose button", { hasText:"Luigi Verdi" }).isVisible(), "Io: Luigi, contattato, compare come promemoria (Prossimi 7 giorni, domani)");
+await page.locator(".lista-oggi .sette-cose button", { hasText:"Luigi Verdi" }).click();
+await page.click("button[data-act=togli-da-io]:has-text('Togli dalla scheda Oggi')");
+/* 2 dicembre 2026 (sezione 123): Luigi ha un appuntamento, quindi togliere da Io toglie anche l'appuntamento (con conferma e Annulla) */
 await page.getByText("Appuntamento con Luigi tolto").waitFor();
-check(!(await page.locator(".oggi-lista li, .prossimi-giorni li", { hasText:"Luigi Verdi" }).count()), "tolto da Io: non compare più");
+await page.click("button[data-act=vista-io]");   // «Prossimi 7 giorni» resta aperto
+check(await page.locator(".lista-oggi .sette-giorni").isVisible() && !(await page.locator(".oggi-lista li, .lista-oggi li, .in-corso li", { hasText:"Luigi Verdi" }).count()), "tolto da Io: non compare più");
 await sync(page);
 check(!DB.persone.find(x => x.nome === "Luigi Verdi").prossima_data && DB.persone.find(x => x.nome === "Luigi Verdi").fase === "contattato", "tolto da Io con l'appuntamento: agenda vuota, la fase resta");
 await page.click("button[data-act=vista-persone]");
@@ -1171,9 +1173,11 @@ await page.click(".sheet button:has-text('Salva')");
 await page.getByText("In agenda: domani").waitFor();
 check(await page.locator("button[data-act=togli-da-io]").isVisible(), "fissando una data la persona torna su Io da sola");
 await page.click("button[data-act=vista-io]");
-await apriDopo(page);
-check(await cardIo.getByText("Luigi Verdi").isVisible(), "dalla scheda si rimette in Io");
-await cardIo.locator("button[data-act=apri-persona]", { hasText:"Luigi Verdi" }).click();
+const setteLuigi = async () => { const a = page.locator(".lista-oggi button[data-act=sette-apri]"); if(await a.getAttribute("aria-expanded") === "false") await a.click();
+  const g = page.locator(".lista-oggi .sette-giorni>li:first-child button[data-act=sette-giorno]"); if(await g.getAttribute("aria-expanded") === "false") await g.click();
+  return page.locator(".lista-oggi .sette-cose button", { hasText:"Luigi Verdi" }); };
+check(await (await setteLuigi()).isVisible(), "dalla scheda si rimette in Io");
+await (await setteLuigi()).click();
 await page.locator(".prossima").getByText("In agenda", { exact:true }).waitFor();
 await page.click("button[data-act=passo]");
 await page.click(".sheet button[data-tipo=piano]");
@@ -10930,13 +10934,13 @@ const controllaModello = async (pg, chi, vp) => {
   await pg.getByText("Ciao Giulia").waitFor();
   const sez = await pg.locator(".sezioni-io button[data-act=sez-io]").allInnerTexts();
   check(sez.map(x => x.trim()).join("|") === "Oggi|Il mio mese", "138: i pulsanti sono «Oggi» e «Il mio mese» (" + sez.join("|") + ")");
-  const parti = ["cruscotto", "guida-abitudini", "serie", "guida-stabilita", "diario", "prossimi-giorni"];
+  const parti = ["cruscotto", "guida-abitudini", "serie", "guida-stabilita", "diario", "in-corso"];
   const inOggi = await pg.evaluate(p => p.filter(k => document.querySelector("#app > .card." + k)), parti);
   check(!inOggi.length && !(await pg.locator("#app > .analisi-link").count()), "138: in «Oggi» nessuna parte del mese (" + inOggi.join(",") + ")");
   await alMese(pg); await pg.locator("#app > .card.cruscotto").waitFor();
   const ordine = await pg.evaluate(p => [...document.querySelectorAll("#app > .card, #app > .analisi-link")]
     .map(e => e.matches(".analisi-link") ? "analisi" : p.find(k => e.classList.contains(k)) || (e.classList.contains("mio-mese") ? "gruppo" : "?" + e.className)), parti);
-  check(ordine.join(",") === "cruscotto,gruppo,guida-abitudini,serie,guida-stabilita,diario,prossimi-giorni,analisi",
+  check(ordine.join(",") === "cruscotto,gruppo,guida-abitudini,serie,guida-stabilita,diario,in-corso,analisi",
     "138: «Il mio mese» nell'ordine scelto (" + ordine.join(",") + ")");
   check((await pg.locator(".cruscotto").innerText()).includes("Tappa") && await pg.locator(".cruscotto .anello").count() === 1, "138: in cima l'anello dei VP con la tappa");
   check(/Per sostenere il \d+%/i.test(await pg.locator(".guida-stabilita").innerText()), "138: la Stabilità con «Su cosa lavorare» (per sostenere la percentuale)");
@@ -11329,6 +11333,33 @@ const controllaModello = async (pg, chi, vp) => {
   await pg.click("[data-prova=come][data-k=luca]"); await pg.waitForTimeout(800);
   check(!(await pg.locator("#app [data-act=sette-apri]").count()), "145: durante il percorso di partenza niente «Prossimi 7 giorni»");
   check(!err.length, "145: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await c.close();
+}
+
+// 147. «Il mio mese» senza «Prossimi giorni» (9 dicembre 2026, scelta di Stefano): erano un doppione di «Prossimi 7 giorni».
+//      Resta una riga sola «In corso · N»: chi è in corso nella Lista senza un giorno nei prossimi 7 (chi ha una data vicina è in
+//      «Prossimi 7 giorni»). Con la prova (i Valenti) a 360 px, chiaro e scuro.
+{
+  const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
+  const pg = await c.newPage(); const err = [];
+  pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
+  await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });
+  await pg.goto(BASE + "prova/"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=valenti]");
+  await pg.locator(".lista-oggi").waitFor(); await pg.waitForTimeout(400);
+  await alMese(pg); await pg.locator("#app > .card.cruscotto").waitFor();
+  const testo = await pg.locator("#app").innerText();
+  check(!/Prossimi giorni/i.test(testo), "147: in «Il mio mese» niente più «Prossimi giorni»");
+  const card = pg.locator("#app > .card.in-corso");
+  check(await card.count() === 1 && /^In corso · \d+$/i.test((await card.locator("button[data-act=apri-dopo]").innerText()).replace(/[▾▴]/g, "").replace(/\s+/g, " ").trim()),
+    "147: una riga sola «In corso · N»");
+  await card.locator("button[data-act=apri-dopo]").click();
+  const nomi = await card.locator("li").allInnerTexts();
+  check(nomi.length >= 1 && !nomi.some(n => /Luigi Brenna/.test(n)), "147: chi ha un appuntamento nei prossimi 7 giorni (Luigi) non c'è (" + nomi.length + " in corso)");
+  check(await pg.evaluate(() => document.documentElement.scrollWidth <= 360), "147: a 360 px niente esce di lato");
+  for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80);
+    await pg.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await pg.waitForTimeout(80); await pg.screenshot({ path:S + `/e2e/147-in-corso-${tema}.png` }); }
+  check(!err.length, "147: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
   await c.close();
 }
 

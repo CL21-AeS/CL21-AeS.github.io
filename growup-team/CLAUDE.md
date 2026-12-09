@@ -21,7 +21,8 @@
   aprono solo a richiesta: il riquadro «Come arrivarci» (pagina Obiettivo e scheda partner), chiuso finché non lo si
   apre, e **«Il mio mese»** (dal 5 dicembre 2026 al posto della Verifica: pulsanti «Oggi» / «Il mio mese» in cima alla
   scheda Oggi), con, in quest'ordine, l'anello dei VP con la tappa e i numeri della settimana, le abitudini, la serie, la
-  tabella Stabilità CL21 con «Su cosa lavorare», il diario, i prossimi giorni e in corso, «La mia analisi» in fondo (nel
+  tabella Stabilità CL21 con «Su cosa lavorare», il diario, «In corso» (chi è in corso senza un giorno nei prossimi 7: i prossimi
+  giorni stanno in «Prossimi 7 giorni» di Oggi), «La mia analisi» in fondo (nel
   percorso di partenza «Il mio mese» mostra la Verifica di prima). **La scheda Oggi** (5 dicembre 2026, fuori dal percorso
   di partenza) risponde a «chi sento oggi e perché» in circa una schermata a 360 px: in cima una striscia di numeri
   (`vStrisciaOggi`: VP e data della mappa, per i leader VP di gruppo e %, contatti e piani della settimana sull'obiettivo,
