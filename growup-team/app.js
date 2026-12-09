@@ -1226,6 +1226,8 @@ function render(){
   /* 072: lasciando il Gruppo si torna a questo mese */
   if(st.foto && st.vista !== "gruppo" && st.vista !== "scheda") esciFoto();
   if(st.confronto && st.vista !== "gruppo") st.confronto = null;
+  /* la riga «perché» resta solo sulla scheda aperta dalla lista di Oggi o da «Prossimi 7 giorni» (vPerche) */
+  if(st.perche && !(st.fase === "home" && (st.vista === "persone" && st.personaId === st.perche.id || st.vista === "scheda" && st.schedaId === st.perche.id))) st.perche = null;
   const viste = { avvio:vAvvio, config:vConfig, benvenuto:vBenvenuto, chiave_errata:vChiaveErrata,
                   ingresso:vIngresso, invito_chiuso:vInvitoChiuso, privacy_primo:vPrivacyPrimo, obiettivo_primo:vObiettivoPrimo, home:vHome, errore:vErrore,
                   contatto:vContatto, bloccato:vAccessoNegato, tolto:vAccessoNegato, fuori_mappa:vAccessoNegato };
@@ -1258,6 +1260,7 @@ function render(){
   /* 069: aperto dal tocco su un avviso: il percorso sulla fase dell'incontro, o la lista di oggi */
   if(st.scorriA && st.vista === "io"){ const q = st.scorriA; st.scorriA = null;
     const el = document.querySelector("#app " + q); if(el) el.scrollIntoView({ block:"start" }); }
+  scorriPerche();
 }
 /* 069: dove porta il tocco su un avviso di appuntamento (solo il tipo e l'id interno nell'indirizzo) */
 function apriDaAvviso(tipo, id){
@@ -3948,6 +3951,7 @@ function vScheda(){
   return `${st.schedaPila.length ? `<div class="spread"><button class="btn link" data-act="scheda-indietro" style="padding:0">‹ Indietro</button>
     <button class="btn link" data-act="vista-gruppo" style="padding:0">Il mio gruppo</button></div>`
     : `<button class="btn link" data-act="vista-gruppo" style="padding:0">‹ Il mio gruppo</button>`}
+  ${vPerche(p.id)}
   <div class="card">
     <div class="spread"><h2>${esc(p.nome)}</h2><span class="row" style="gap:8px">
       <button class="stella${st.preferiti.has(p.id) ? " on" : ""}" data-act="preferito" data-id="${esc(p.id)}" aria-pressed="${st.preferiti.has(p.id)}"
@@ -4850,7 +4854,8 @@ const AZIONI = {
      su «I tuoi nuovi in partenza» */
   "ds-apri"(el){
     const id = el.dataset.id;
-    if(id && id !== st.profilo.id && st.struttura.some(p => p.id === id)) return AZIONI["apri-scheda"]({ dataset:{ id } });
+    ricordaPerche(el, id);
+    if(id && id !== st.profilo.id && st.struttura.some(p => p.id === id)) return AZIONI["apri-scheda"]({ dataset:{ id, perche:st.perche ? "1" : "" } });
     st.vista = "gruppo"; st.target = null; st.schedaId = null; st.schedaPila = []; st.vaiNuoviPartenza = true; render(); window.scrollTo(0, 0);
   },
   /* «Fatto»: sparisce per 7 giorni (salvo un motivo nuovo), solo su questo telefono; Annulla lo rimette */
@@ -4918,13 +4923,14 @@ const AZIONI = {
   async "apri-scheda"(el){
     const p = st.struttura.find(x => x.id === el.dataset.id);
     if(!p) return;
+    if(!el.dataset.perche) st.perche = null;   // aperta dal Gruppo, da un'altra scheda o da un avviso: niente riga «perché»
     if(fotoAttiva()){ esciFoto(); st.schedaPila = []; }   // una scheda di oggi (per esempio da un avviso): si torna a questo mese
     /* da una scheda a un'altra (le linee frontali): si ricorda la strada per tornare indietro */
     if(el.dataset.indietro){}
     else if(st.vista === "scheda" && st.schedaId && st.schedaId !== p.id) st.schedaPila.push(st.schedaId);
     else st.schedaPila = [];
     st.schedaId = p.id; st.schedaTab = "numeri"; st.target = p.stato === "gestito" ? p.id : null; st.attScheda = [];
-    st.vista = "scheda"; render(); window.scrollTo(0, 0);
+    st.vista = "scheda"; render(); window.scrollTo(0, 0); avviaScorriPerche();
     try{ st.attScheda = (await api.activities(p.id, primaDataAperta()) || []).filter(a => a.data >= primaDataAperta()); render(); }
     catch(e){ toast(messaggio(e)); }
     if(p.stato !== "gestito") api.numeriPersone(p.id).then(n => { st.numeriLista[p.id] = n; render(); }).catch(() => {});
@@ -5551,7 +5557,7 @@ function vAppuntamentoCima(c){
   return `<div class="appuntamento-cima" data-stato="${c.stato}">
     <div class="spread"><span class="eyebrow pesca">${esc(quandoCima(c))}</span>
       <button class="x" data-act="togli-da-io" data-id="${esc(p.id)}" aria-label="Togli ${esc(p.nome)} dalla scheda Oggi">×</button></div>
-    <button class="prossima-titolo" data-act="${kc ? "apri-cliente" : "apri-persona"}" data-id="${esc(p.id)}">${esc(titolo)}
+    <button class="prossima-titolo" data-act="${kc ? "apri-cliente" : "apri-persona"}" data-id="${esc(p.id)}"${attrPerche("Oggi", "", esc([alleOra(p.prossima_ora), motivo].filter(Boolean).join(" · ")), "agenda")}>${esc(titolo)}
       <span class="pill mini tag tag-${kc ? "cliente" : "lista"}">${kc ? "Cliente" : "Lista"}</span></button>
     ${motivo ? `<p class="small motivo-cima" style="margin:0">${esc(motivo)}</p>` : ""}
     <div class="prossima-azioni">
@@ -5565,7 +5571,8 @@ const ICONA_ORA = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" s
 function vRigaDopo(d){
   if(!d) return "";
   const p = d.p, kc = p.esito === "cliente";
-  return `<button class="riga-appuntamento" data-act="${kc ? "apri-cliente" : "apri-persona"}" data-id="${esc(p.id)}">${ICONA_ORA}
+  return `<button class="riga-appuntamento" data-act="${kc ? "apri-cliente" : "apri-persona"}" data-id="${esc(p.id)}"${attrPerche("Oggi", "",
+    esc([alleOra(p.prossima_ora), motivoAppuntamento(p)].filter(Boolean).join(" · ")), "agenda")}>${ICONA_ORA}
     <span class="grow">${esc(`${alleOra(p.prossima_ora)} ${azioneAppuntamento(p)}`)}</span><span class="fr" aria-hidden="true">›</span></button>`;
 }
 /* in cima a una card: la riga grigia sopra «La prossima cosa»; con un appuntamento in cima, la riga grigia sotto di lui */
@@ -5665,6 +5672,7 @@ function vPersona(){
      a Partner e Cliente non si mandano le 8 domande (se l'invito Target c'è già, la sua riga resta) */
   const invitalo = p.esito === "partner" && possoInvitare();
   return `<button class="btn link" data-act="torna-lista" style="padding:0">‹ La mia lista</button>
+  ${vPerche(p.id)}
   <div class="card">
     <div class="spread"><h2><button class="nome-modifica" data-act="persona-modifica" aria-label="Modifica i dati di ${esc(p.nome)}">${esc(p.nome)} <span aria-hidden="true">✎</span></button></h2>${maiComprato(p) ? `<span class="pill g">Mai comprato</span>` : ""}${p.esito ? `<span class="pill ${p.esito === "partner" || p.esito === "cliente" ? "v" : p.esito === "no" ? "r" : "g"}">${ESITI[p.esito]}</span>` : ""}</div>
     ${p.contatto || p.social || p.origine ? `<p class="small" style="margin:2px 0 0">${[p.contatto, p.social, p.origine].filter(Boolean).map(esc).join(" · ")}</p>` : ""}
@@ -6492,7 +6500,7 @@ async function dopoPersone(msg){
 
 Object.assign(AZIONI, {
   "vista-persone"(){ st.vista = "persone"; st.personaId = null; st.invitoId = null; st.target = null; render(); window.scrollTo(0, 0); },
-  "apri-persona"(el){ st.vista = "persone"; st.sezPersone = "lista"; st.invitoId = null; st.personaId = el.dataset.id; render(); window.scrollTo(0, 0); },
+  "apri-persona"(el){ ricordaPerche(el, el.dataset.id); st.vista = "persone"; st.sezPersone = "lista"; st.invitoId = null; st.personaId = el.dataset.id; render(); window.scrollTo(0, 0); avviaScorriPerche(); },
   "torna-lista"(){ st.personaId = null; render(); window.scrollTo(0, 0); },
   "filtro-lista"(el){ st.filtroLista = el.dataset.filtro; render(); },
   /* «…» nel percorso: si apre il percorso intero di quella persona (senza ridisegnare) */
@@ -7450,6 +7458,7 @@ function vCliente(){
   const s = statoCliente(p), sc = scaffale(p), ord = ordiniDi(p.id), v = verificaDi(p), c = compleannoDi(p);
   const tel = numeroWa(p.contatto);
   return `${indietro}
+  ${vPerche(p.id)}
   <div class="card">
     <div class="spread"><h2><button class="nome-modifica" data-act="persona-modifica" aria-label="Modifica i dati di ${esc(p.nome)}">${esc(p.nome)} <span aria-hidden="true">✎</span></button></h2><span class="etichette">${etichetteOrdini(p)}<span class="pill ${s.cl}">${esc(s.txt)}</span></span></div>
     <p class="small" style="margin:2px 0 0">${[p.contatto, p.social, abitudine(p), c ? `compleanno ${c.testo}` : "", p.codice_cliente ? `codice cliente ${p.codice_cliente}` : ""].filter(Boolean).map(esc).join(" · ")}</p>
@@ -7471,14 +7480,14 @@ function vCliente(){
       <button class="btn small ghost" data-act="rimanda-cliente">Rimanda</button>
       <button class="btn small ghost" data-act="compleanno-cliente">${p.compleanno ? "Compleanno" : "+ Compleanno"}</button></div>
   </div>
-  ${v ? `<div class="card avviso-cliente"><b>Come si è trovato?</b>
+  ${v ? `<div class="card avviso-cliente verifica-cliente"><b>Come si è trovato?</b>
     <p class="small" style="margin:4px 0 8px">Sono passati ${v.giorni} giorni da quando ha preso ${esc(v.nuovi.map(r => r.nome).join(" e "))}: è il momento di chiederglielo.</p>
     <div class="row" style="gap:6px"><button class="btn small" data-act="messaggio-cliente" data-tipo="checkin">Scrivigli</button>
       <button class="btn small ghost" data-act="verifica-fatta" data-id="${esc(v.o.id)}">Fatto, gliel'ho chiesto</button></div></div>` : ""}
-  ${c && !c.fatto && c.tra <= COMPLEANNO_PRIMA ? `<div class="card avviso-cliente"><b>${c.tra === 0 ? "Oggi è il suo compleanno" : `Compleanno il ${c.testo}`}</b>
+  ${c && !c.fatto && c.tra <= COMPLEANNO_PRIMA ? `<div class="card avviso-cliente compleanno-cliente"><b>${c.tra === 0 ? "Oggi è il suo compleanno" : `Compleanno il ${c.testo}`}</b>
     <div class="row" style="gap:6px;margin-top:8px"><button class="btn small" data-act="messaggio-cliente" data-tipo="auguri">Auguri</button>
       <button class="btn small ghost" data-act="auguri-fatti">Fatti</button></div></div>` : ""}
-  <div class="card">
+  <div class="card cosa-usa">
     <span class="eyebrow">Cosa usa</span>
     ${sc.length ? `<ul class="oggi">${sc.map(x => `<li>
       <span class="grow"><b>${esc(x.nome)}</b>${x.quantita > 1 ? ` × ${x.quantita}` : ""}<br>
@@ -7653,7 +7662,7 @@ async function dopoClienti(msg){ await caricaClienti(); await caricaPersone(); s
 function apriWa(tel, testo){ window.open(`https://wa.me/${tel || ""}?text=` + encodeURIComponent(testo), "_blank", "noopener"); }
 
 Object.assign(AZIONI, {
-  "apri-cliente"(el){ st.vista = "persone"; st.sezPersone = "clienti"; st.invitoId = null; st.personaId = el.dataset.id; render(); window.scrollTo(0, 0); },
+  "apri-cliente"(el){ ricordaPerche(el, el.dataset.id); st.vista = "persone"; st.sezPersone = "clienti"; st.invitoId = null; st.personaId = el.dataset.id; render(); window.scrollTo(0, 0); avviaScorriPerche(); },
   "torna-clienti"(){ st.personaId = null; render(); window.scrollTo(0, 0); },
   "filtro-clienti"(el){ st.filtroClienti = el.dataset.filtro; render(); },
   "cliente-nuovo"(){ st.errore = ""; st.nuovoCliente = true; st.rubricaMolti = null; st.rubricaUno = null; st.rubricaGuida = false; st.sheet = "persona-nuova"; render(); },
@@ -8794,8 +8803,10 @@ function righeOggi(){
   const spunta = (p, k) => `<button class="spunta-oggi" data-act="${inAgenda(p) ? "agenda-fatto" : "prossima-fatto"}" data-k="${k}" data-id="${esc(p.id)}" aria-label="Fatto: ${esc(p.nome)}"></button>`;
   /* le azioni di sempre: Fatto (o Segna il passo / Apri per i clienti) e la × «Togli dalla scheda Oggi» */
   const togli = p => `<button class="x" data-act="togli-da-io" data-id="${esc(p.id)}" aria-label="Togli ${esc(p.nome)} dalla scheda Oggi">×</button>`;
-  const lista = (p, cat, motivo) => ({ id:p.id, cat, nome:p.nome, tag:["Lista", "tag tag-lista"], motivo, apri:{ act:"apri-persona", id:p.id }, azione:spunta(p, "lista") + togli(p) });
-  const cliente = (x, cat, motivo) => ({ id:x.p.id, cat, nome:x.p.nome, tag:["Cliente", "tag tag-cliente"], motivo, apri:{ act:"apri-cliente", id:x.p.id }, azione:spunta(x.p, "cliente") + togli(x.p) });
+  const lista = (p, cat, motivo) => ({ id:p.id, cat, nome:p.nome, tag:["Lista", "tag tag-lista"], motivo, apri:{ act:"apri-persona", id:p.id }, card:p.prossima_data ? "agenda" : "",
+    azione:spunta(p, "lista") + togli(p) });
+  const cliente = (x, cat, motivo) => ({ id:x.p.id, cat, nome:x.p.nome, tag:["Cliente", "tag tag-cliente"], motivo, apri:{ act:"apri-cliente", id:x.p.id }, card:cardCliente(x.p),
+    azione:spunta(x.p, "cliente") + togli(x.p) });
   /* 1. in ritardo: chi ha una data passata, e gli appuntamenti di oggi con l'ora già passata che non sono in cima */
   const passati = new Set(appuntamentiConOra(v.oggi).filter(x => x.stato === "passato").map(x => x.p.id));
   for(const x of v.oggi){
@@ -8810,12 +8821,12 @@ function righeOggi(){
   try{ b = binariOggi(); }catch(e){}
   const fattiS = fattiOggiStrategia();
   const gruppo = r => ({ id:r.id, cat:2, nome:r.nome, tag:r.tipo === "complimento" ? ["✓ Complimento", "v"] : ["! Da sentire", "g"],
-    motivo:esc(r.motivo) + (r.anche ? ` · ✓ Complimento: ${esc(r.anche)}` : ""), apri:{ act:"ds-apri", id:r.id }, ds:true,
+    motivo:esc(r.motivo) + (r.anche ? ` · ✓ Complimento: ${esc(r.anche)}` : ""), apri:{ act:"ds-apri", id:r.id }, ds:true, card:cardDaSeguire(r.k),
     azione:`<button class="btn small" data-act="ds-fatto" data-id="${esc(r.id)}" aria-label="Fatto: ${esc(r.nome)}">Fatto</button>` });
   for(const r of ds) if(r.tipo !== "complimento") metti(gruppo(r));
   for(const x of (b ? b.persone.concat(b.fatturato) : [])){
     if(x.k === "aiuta" && !fattiS.has(x.p.id)) metti({ id:x.p.id, cat:2, nome:x.p.nome, tag:["La aiuti", "s"],
-      motivo:`${x.n ? `Linea ${x.n} · ` : ""}${esc(ptbObiettivo(x.p.id) ? ptbCorto(x.ptb) : testoVersoTappa(versoTappa(x.p.id)))}`, apri:{ act:"ds-apri", id:x.p.id },
+      motivo:`${x.n ? `Linea ${x.n} · ` : ""}${esc(ptbObiettivo(x.p.id) ? ptbCorto(x.ptb) : testoVersoTappa(versoTappa(x.p.id)))}`, apri:{ act:"ds-apri", id:x.p.id }, card:"aiuta",
       azione:`<button class="btn small" data-act="strategia-oggi-fatto" data-id="${esc(x.p.id)}" aria-label="Fatto: ${esc(x.p.nome)}">Fatto</button>` });
     if(x.k === "linea" && x.l.id && !fattiS.has(x.l.id)) metti({ id:x.l.id, cat:2, nome:x.l.nome, tag:["! Vicina", "g"],
       motivo:`Linea ${x.l.n || ""} · mancano ${num(x.l.manca)} VP per ${num(x.l.soglia)}`, apri:{ act:"ds-apri", id:x.l.id },
@@ -8827,7 +8838,7 @@ function righeOggi(){
     const azioni = (g.azioni || []).filter(a => a.id && (a.tipo === "cliente" || a.tipo === "contatto" || a.tipo === "followup"));
     const riga = a => { const p = persona(a.id); if(!p || !p.nome) return null; const fatta = azioneFatta(a), cl = a.tipo === "cliente";
       return { id:p.id, cat:cl ? 3 : 4, nome:p.nome, tag:cl ? ["Cliente", "tag tag-cliente"] : [SEGUIMI_TIPI[a.tipo], "tag tag-lista"], motivo:motivoAzione(a, p),
-        apri:{ act:cl ? "apri-cliente" : "apri-persona", id:p.id }, fatta,
+        apri:{ act:cl ? "apri-cliente" : "apri-persona", id:p.id }, fatta, card:cl ? cardCliente(p) : p.prossima_data ? "agenda" : "",
         azione:`<span class="spunta-oggi${fatta ? " si" : ""}" aria-label="${fatta ? "Fatto" : "Da fare"}">${fatta ? "✓" : ""}</span>` }; };
     for(const a of azioni.filter(a => a.tipo === "cliente")){ const r = riga(a); if(r) metti(r); }
     for(const x of v.oggi.filter(x => x.k === "cliente")) metti(cliente(x, 3, esc(x.motivo)));
@@ -8871,9 +8882,66 @@ function vAbitudiniOggi(){
   return `<li class="oggi-abitudini"><span class="small">Abitudini:</span>${l.map(([k, nome], i) => `${i ? `<span class="small" aria-hidden="true">·</span>` : ""}
     <button class="abitudine-oggi" data-act="guida-spunta" data-k="${k}" data-giorno="${oggi()}" aria-pressed="false" aria-label="Fatto: ${esc(nome)}">${esc(nome)} <span aria-hidden="true">○</span></button>`).join("")}</li>`;
 }
+/* La scheda dice perché è stata aperta (9 dicembre 2026, scelta di Stefano). Toccando una riga della lista di Oggi o una cosa di
+   «Prossimi 7 giorni», in cima alla scheda della persona compare una riga con il giorno e il motivo, la stessa da cui si è
+   arrivati («Oggi · …», «Dom 13 dic · …»), con gli stessi segni della lista: ! in ambra per le cose da sentire, ✓ in verde per i
+   complimenti, niente segno per gli appuntamenti e il resto. Se il motivo ha una sua card nella scheda (il primo ordine, l'agenda,
+   un cliente da sentire, «Come aiutarlo a qualificare»), la scheda si apre già scorsa su quella card. Aperta in altri modi
+   (Persone, Gruppo, un avviso) la riga non c'è. Resta solo su questo telefono, nella memoria della pagina: niente database. */
+const CARD_PERCHE = { agenda:".prossima", verifica:".verifica-cliente", compleanno:".compleanno-cliente", usa:".cosa-usa",
+  ordine:".partenza-scheda", aiuta:".aiuta-qualificare" };
+/* la card del motivo di un cliente da sentire: le stesse regole di clientiDaSentire (e l'agenda prima di tutto) */
+function cardCliente(p){
+  if(inAgenda(p) && p.prossima_data <= oggi()) return "agenda";
+  const c = compleannoDi(p);
+  if(c && !c.fatto && c.tra <= COMPLEANNO_PRIMA) return "compleanno";
+  return verificaDi(p) ? "verifica" : "usa";
+}
+/* la card di un motivo di «Da seguire oggi» (le chiavi di daSeguireOggi) */
+function cardDaSeguire(k){
+  return /^(ordine|primo-ordine|obiettivo|incontro|partenza)/.test(k || "") ? "ordine" : "";
+}
+/* gli attributi da mettere sul pulsante che apre la scheda: data-perche-* (il motivo è già testo con esc()) */
+function attrPerche(giorno, segno, motivo, card){
+  return ` data-perche="1" data-perche-giorno="${esc(giorno)}" data-perche-segno="${esc(segno || "")}" data-perche-motivo="${motivo}" data-perche-card="${esc(card || "")}"`;
+}
+function ricordaPerche(el, id){
+  const d = el && el.dataset;
+  st.perche = d && d.perche ? { id, giorno:d.percheGiorno, segno:d.percheSegno || "", motivo:d.percheMotivo || "", card:d.percheCard || "" } : null;
+  st.percheScorri = 0;
+}
+/* dopo che l'azione ha riportato la pagina in cima: si scorre sulla card del motivo; se la card arriva dopo (i dati della scheda
+   partner si caricano dopo il primo disegno) si riprova a ogni disegno, per 3 secondi al massimo */
+function avviaScorriPerche(){
+  st.percheScorri = st.perche && st.perche.card ? Date.now() + 3000 : 0;
+  scorriPerche();
+}
+/* la riga in cima alla scheda, solo per la persona da cui si è arrivati */
+function vPerche(id){
+  const x = st.perche;
+  if(!x || x.id !== id) return "";
+  const segno = x.segno === "!" ? `<b class="perche-segno g" aria-hidden="true">!</b>` : x.segno === "✓" ? `<b class="perche-segno v" aria-hidden="true">✓</b>` : "";
+  return `<p class="perche-scheda${x.segno ? " con-segno" : ""}">${segno}<span>${esc(x.giorno)} · ${esc(x.motivo)}</span></p>`;
+}
+/* dopo il disegno: la card del motivo sotto la barra in alto, se non si vede già tutta */
+function scorriPerche(){
+  if(!st.percheScorri) return;
+  if(Date.now() > st.percheScorri || !st.perche){ st.percheScorri = 0; return; }
+  const q = CARD_PERCHE[st.perche.card], el = q && document.querySelector("#app " + q);
+  if(!el) return;
+  st.percheScorri = 0;
+  const barra = () => { const b = document.querySelector(".barra-fissa"); return b ? b.getBoundingClientRect().bottom : 0; };
+  const azioni = document.querySelector(".azioni"), sotto = azioni ? azioni.getBoundingClientRect().top : innerHeight;
+  const r = el.getBoundingClientRect();
+  if(r.top >= barra() && r.bottom <= sotto) return;
+  window.scrollTo(0, Math.max(0, scrollY + r.top - barra() - 12));
+  /* scorrendo la barra in alto si fa più bassa: una seconda misura rimette la card subito sotto */
+  requestAnimationFrame(() => requestAnimationFrame(() => { if(!el.isConnected) return;
+    const d = el.getBoundingClientRect().top - barra() - 12; if(Math.abs(d) > 4) window.scrollBy(0, d); }));
+}
 function rigaOggi(r){
   return `<li class="oggi-riga${r.fatta ? " fatta" : ""}" data-cat="${r.cat}" data-id="${esc(r.id)}">
-    <button class="oggi-apri" data-act="${r.apri.act}" data-id="${esc(r.apri.id)}"><span class="oggi-nome"><b>${esc(r.nome)}</b>
+    <button class="oggi-apri" data-act="${r.apri.act}" data-id="${esc(r.apri.id)}"${r.motivo ? attrPerche("Oggi", r.tag && r.tag[1] === "g" ? "!" : r.tag && r.tag[1] === "v" ? "✓" : "", r.motivo, r.card) : ""}><span class="oggi-nome"><b>${esc(r.nome)}</b>
       ${r.tag ? `<span class="pill mini ${r.tag[1]}">${esc(r.tag[0])}</span>` : ""}</span>
       ${r.motivo ? `<span class="small oggi-motivo">${r.motivo}</span>` : ""}</button>
     ${r.azione || ""}</li>`;
@@ -8931,27 +8999,27 @@ function giornoCorto(d){ return `${GIORNI_CORTI[new Date(d + "T12:00:00").getDay
 function cosePrevisteIl(d){
   const out = [], ora = t => t ? alleOra(t).replace(/^A/, "a") : "";
   for(const p of personeInCorso()) if(p.prossima_data === d)
-    out.push({ ora:p.prossima_ora || "", quando:ora(p.prossima_ora), nome:p.nome, per:inAgenda(p) ? nomePer(p.prossima_per) : TIPI_PASSO[passoProposto(p)].nome, act:"apri-persona", id:p.id });
+    out.push({ ora:p.prossima_ora || "", quando:ora(p.prossima_ora), nome:p.nome, per:inAgenda(p) ? nomePer(p.prossima_per) : TIPI_PASSO[passoProposto(p)].nome, act:"apri-persona", id:p.id, card:"agenda" });
   for(const p of clientiTutti()){
     if(p.nascosta_io) continue;
-    if(inAgenda(p)){ if(p.prossima_data === d) out.push({ ora:p.prossima_ora || "", quando:ora(p.prossima_ora), nome:p.nome, per:nomePer(p.prossima_per), act:"apri-cliente", id:p.id }); continue; }
+    if(inAgenda(p)){ if(p.prossima_data === d) out.push({ ora:p.prossima_ora || "", quando:ora(p.prossima_ora), nome:p.nome, per:nomePer(p.prossima_per), act:"apri-cliente", id:p.id, card:"agenda" }); continue; }
     if(p.non_compra || p.prossima_data > oggi()) continue;
     /* il giorno in cui entra tra i clienti da sentire (prima no: oggi c'è già, e non si ripete) */
     const c = compleannoDi(p), s = statoCliente(p);
-    let per = "";
-    if(c && !c.fatto && c.tra > COMPLEANNO_PRIMA && piuGiorni(c.quando, -COMPLEANNO_PRIMA) === d) per = `Compleanno il ${c.testo}`;
+    let per = "", card = "usa";
+    if(c && !c.fatto && c.tra > COMPLEANNO_PRIMA && piuGiorni(c.quando, -COMPLEANNO_PRIMA) === d){ per = `Compleanno il ${c.testo}`; card = "compleanno"; }
     if(!per && !verificaDi(p)){ const visti = new Set();
       for(const o of ordiniDi(p.id).slice().reverse()){ const nuovi = righeDi(o.id).filter(r => !visti.has(r.codice)); righeDi(o.id).forEach(r => visti.add(r.codice));
-        if(nuovi.length && !o.verificato && piuGiorni(o.data, VERIFICA_DOPO) === d) per = `Come si è trovato con ${nuovi[0].nome}`; } }
+        if(nuovi.length && !o.verificato && piuGiorni(o.data, VERIFICA_DOPO) === d){ per = `Come si è trovato con ${nuovi[0].nome}`; card = "verifica"; } } }
     if(!per && s.key === "ok" && s.primo && piuGiorni(s.primo.finisce, -PREAVVISO) === d) per = s.primo.codice ? `Sta finendo: ${s.primo.nome}` : "Riordino atteso";
-    if(per) out.push({ ora:"", quando:"", nome:p.nome, per, act:"apri-cliente", id:p.id });
+    if(per) out.push({ ora:"", quando:"", nome:p.nome, per, act:"apri-cliente", id:p.id, card });
   }
   /* l'ultimo giorno per il primo ordine di un nuovo che seguo (le persone di «Da seguire oggi») */
   const io = st.profilo.id, segui = new Map();
   for(const p of st.struttura) if(p.id !== io && !st.nascosti.has(p.id) && primoUplineAttivo(p, oggi()) === io) segui.set(p.id, p.nome);
   for(const x of st.partenze || []) if(x.invitato_da_me !== false && x.id !== io && !st.nascosti.has(x.id) && !x.partenza_completata_il) segui.set(x.id, x.nome);
   for(const [id, nome] of segui){ const e = esitoPrimoOrdine(id);
-    if(e.stato === "attesa" && e.fine === d && !(st.ordiniAttesa && st.ordiniAttesa.has(id))) out.push({ ora:"", quando:"", nome, per:"Ultimo giorno per il primo ordine", act:"ds-apri", id }); }
+    if(e.stato === "attesa" && e.fine === d && !(st.ordiniAttesa && st.ordiniAttesa.has(id))) out.push({ ora:"", quando:"", nome, per:"Ultimo giorno per il primo ordine", act:"ds-apri", id, card:"ordine", segno:"!" }); }
   return out.sort((a, b) => (a.ora ? minutiDi(a.ora) : 9999) - (b.ora ? minutiDi(b.ora) : 9999));
 }
 function vProssimiSette(){
@@ -8963,7 +9031,7 @@ function vProssimiSette(){
       const testo = `${esc(giornoCorto(d))} · ${l.length ? plur(l.length, "cosa", "cose") : "niente in agenda"}`;
       return `<li>${l.length ? `<button class="sette-giorno" data-act="sette-giorno" data-d="${d}" aria-expanded="${!!su}"><span class="grow">${testo}</span>
         <span class="fr" aria-hidden="true">${su ? "▴" : "▾"}</span></button>` : `<span class="sette-giorno vuoto">${testo}</span>`}
-        ${su ? `<ul class="sette-cose">${l.map(x => `<li><button class="sette-cosa" data-act="${x.act}" data-id="${esc(x.id)}"><span class="sette-nome">${x.quando ? `<span class="sette-ora">${esc(x.quando)}</span>` : ""}<b>${esc(x.nome)}</b></span>
+        ${su ? `<ul class="sette-cose">${l.map(x => `<li><button class="sette-cosa" data-act="${x.act}" data-id="${esc(x.id)}"${attrPerche(giornoCorto(d), x.segno, esc([x.quando, x.per].filter(Boolean).join(" · ")), x.card)}><span class="sette-nome">${x.quando ? `<span class="sette-ora">${esc(x.quando)}</span>` : ""}<b>${esc(x.nome)}</b></span>
           <span class="small sette-motivo">${esc(x.per)}</span></button></li>`).join("")}</ul>` : ""}</li>`; }).join("")}</ul>` : ""}`;
 }
 Object.assign(AZIONI, {

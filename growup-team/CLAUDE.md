@@ -38,6 +38,9 @@
   chiuse, una per giorno da domani («Gio 10 dic · 2 cose» / «… · niente in agenda»); un giorno aperto mostra solo le cose da
   fare (ora e nome sulla prima riga, il motivo sotto, intero, come nella lista: appuntamenti e passi in agenda con ora, nome e per cosa; clienti che quel giorno entrano tra quelli da sentire; l'ultimo
   giorno per il primo ordine di un nuovo che segui: `cosePrevisteIl`), ognuna apre la scheda; niente numeri né riepiloghi.
+  **La scheda dice perché è stata aperta** (9 dicembre 2026): aperta da una riga di Oggi o di «Prossimi 7 giorni», in cima una
+  riga «Oggi · motivo» / «Dom 13 dic · motivo» con i segni della lista (! ambra, ✓ verde, niente per gli appuntamenti) e la
+  scheda già scorsa sulla card del motivo, se c'è (`vPerche`, `CARD_PERCHE`); da Persone, Gruppo o avvisi no. Solo in memoria.
   In fondo una cosa sola (la domanda del giorno o «Per iniziare», `vInFondo`). Le azioni del Seguimi («Da fare
   oggi») entrano nella stessa lista solo per chi ha scelto «Seguimi giorno per giorno» nel **Profilo** (dove c'è anche
   la scelta di condividere con l'upline). Nel percorso di partenza la scheda Oggi resta quella di prima. **Regola**: la scheda Oggi
