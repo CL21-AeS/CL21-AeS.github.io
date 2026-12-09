@@ -11144,76 +11144,201 @@ const controllaModello = async (pg, chi, vp) => {
   await tavola(S + "/e2e/141-scheda-oggi-light.png", ritagli.light); await tavola(S + "/e2e/141-scheda-oggi-dark.png", ritagli.dark, true);
 }
 
-// 143. «La tua struttura reale» (9 dicembre 2026, scelta di Stefano): nella scheda Obiettivo, subito sotto «Il modello da
-//      duplicare» (che non cambia). «Tu» con i VP personali e un pallino per ogni linea frontale della mappa del mese in corso
-//      (nome e VP di gruppo della linea), dal più alto, 3 per riga a 360 px, con la data della mappa sotto il titolo. Un pallino
-//      apre la scheda; l'occhio sbarrato lo nasconde (con conferma), «Linee nascoste (N)» lo rimostra; la linea resta nel Gruppo.
-//      Senza la mappa del mese, o senza linee, la card non c'è. Con la prova (i Valenti, Luca) a 360 px, chiaro e scuro.
+// 143. «La tua struttura reale» (9 dicembre 2026, scelte di Stefano): nella scheda Obiettivo, subito sotto «Il modello da
+//      duplicare» (che non cambia), una gerarchia che scorre di lato. «Tu» in alto, al centro e fermo, con i VP personali con due
+//      decimali; una linea scende fino alla barra, che scorre con i frontali (sotto «Tu» c'è sempre). Sotto, una riga sola: un
+//      pallino da 70 px per ogni linea frontale della mappa del mese in corso, con dentro i VP di gruppo della linea con due
+//      decimali (sempre su una riga, dentro il pallino, mai sotto gli 11 px) e sotto il nome intero su due righe; colonne da
+//      96 px; dal più alto a sinistra, le linee a 0 VP in fondo e più chiare (contrasto AA). Se le linee non stanno nello
+//      schermo: il bordo destro sfuma, si vede un pallino tagliato, sotto a sinistra «N linee frontali · scorri →», niente barra
+//      di scorrimento, si parte da sinistra; altrimenti frontali centrati sotto «Tu». Un pallino apre la scheda; niente occhio
+//      sbarrato e niente «Linee nascoste (N)»: «Scegli le linee» apre un foglio con un interruttore «Mostra nello schema» per
+//      ogni linea, che si salva subito (078). Ogni frontale è un pulsante «Nome Cognome, N VP di gruppo», anche da tastiera.
+//      Senza la mappa del mese, o senza linee, la card non c'è. Con la prova (i Valenti, Luca) a 360 px, chiaro e scuro, con 15,
+//      2 e 13 linee, il nome lungo della prova e una linea oltre i 10.000 VP.
 {
-  const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
-  const pg = await c.newPage(); const err = []; let conferme = [];
-  pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => { conferme.push(d.message()); d.accept(); });
+  const c = await browser.newContext({ viewport:{ width:360, height:780 }, deviceScaleFactor:2, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
+  const pg = await c.newPage(); const err = [];
+  pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
   await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });
   await pg.goto(BASE + "prova/"); await pg.locator(".prova-scelta").waitFor();
   await pg.click("[data-prova=come][data-k=valenti]");
   await pg.locator(".testata h1").waitFor(); await pg.waitForTimeout(500);
   await alObiettivo(pg);
   const card = pg.locator("#app .card.struttura-reale"); await card.waitFor();
+  const VP2 = /^\d{1,3}(\.\d{3})*,\d{2}$/;
   const prima = await pg.evaluate(() => { const x = document.querySelector("#app .card.struttura-reale"); return x.previousElementSibling && x.previousElementSibling.className; });
   check(/modello-duplicare/.test(prima || ""), "143: «La tua struttura reale» subito sotto «Il modello da duplicare» (" + prima + ")");
   check((await pg.locator("#app .card.modello-duplicare svg.modello circle").count()) === 4 && /Insegnalo alle tue 3/.test(await pg.locator("#app .card.modello-duplicare").innerText()),
     "143: «Il modello da duplicare» com'è (Tu e 3 cerchi, la frase)");
   check(/^mappa (del |dell'|del 1°)\s?\d*\s?[a-z]+$/i.test((await card.locator(".struttura-mappa").innerText()).replace(/\s+/g, " ").trim()), "143: sotto il titolo la data della mappa del mese");
-  check(/^Tu\s*[\d.,]+ VP$/.test((await card.locator(".struttura-tu").innerText()).replace(/\s+/g, " ").trim()), "143: in alto «Tu» con i VP personali");
-  const linee = await card.locator(".pallino-linea").evaluateAll(l => l.map(x => ({ vp:Number(x.querySelector(".pallino-vp").textContent.replace(/\./g, "")),
-    nome:x.querySelector(".pallino-nome").textContent, top:Math.round(x.getBoundingClientRect().top) })));
+  const tuTesto = (await card.locator(".struttura-tu").innerText()).replace(/\s+/g, " ").trim();
+  check(/^Tu \d{1,3}(\.\d{3})*,\d{2} VP$/.test(tuTesto), "143: in alto «Tu» con i VP personali con due decimali (" + tuTesto + ")");
+  /* com'è disegnata la riga (misure in pixel della pagina) */
+  const misura = () => card.evaluate(k => {
+    const r = k.querySelector(".struttura-riga"), ul = k.querySelector(".struttura-linee"), tu = k.querySelector(".struttura-tu").getBoundingClientRect();
+    const lis = [...k.querySelectorAll(".pallino-linea")], rr = r.getBoundingClientRect(), ur = ul.getBoundingClientRect();
+    const bar = getComputedStyle(ul, "::before"), barL = ur.left + parseFloat(bar.left), barR = ur.right - parseFloat(bar.right);
+    const tuX = (tu.left + tu.right) / 2, linea = getComputedStyle(k.querySelector(".struttura-tu"), "::after");
+    return { n:lis.length, scorre:r.scrollWidth > r.clientWidth + 1, scrollLeft:r.scrollLeft, max:r.scrollWidth - r.clientWidth,
+      tuX, tuTop:tu.top, tuBottom:tu.bottom, giu:tu.bottom + parseFloat(linea.height), rigaTop:rr.top, rigaL:rr.left, rigaR:rr.right,
+      barra:bar.display !== "none" && parseFloat(bar.height) >= 2 && barL <= tuX + 1 && barR >= tuX - 1, barL, barR, ulX:(ur.left + ur.right) / 2,
+      lineaSu:lis.every(l => { const s = getComputedStyle(l, "::before"); return s.content !== "none" && parseFloat(s.height) >= 12; }),
+      cols:lis.map(l => l.getBoundingClientRect()), barraScorrimento:r.offsetHeight - r.clientHeight,
+      maschera:getComputedStyle(r).maskImage || getComputedStyle(r).webkitMaskImage };
+  });
+  const linee = await card.locator(".pallino-linea").evaluateAll(l => l.map(x => ({ testo:x.querySelector(".pallino-vp").textContent,
+    vp:Number(x.querySelector(".pallino-vp").textContent.replace(/\./g, "").replace(",", ".")), zero:x.classList.contains("zero"),
+    nome:[...x.querySelectorAll(".pallino-nome > span")].map(s => s.textContent).join(" "), righe:x.querySelectorAll(".pallino-nome > span").length,
+    etichetta:(x.querySelector("button.pallino-apri") || {}).getAttribute ? x.querySelector("button.pallino-apri").getAttribute("aria-label") : null,
+    top:Math.round(x.getBoundingClientRect().top), w:x.getBoundingClientRect().width })));
   check(linee.length === 15, "143: un pallino per ognuna delle 15 linee frontali dei Valenti (" + linee.length + ")");
-  check(linee.every((x, i) => !i || x.vp <= linee[i - 1].vp), "143: ordinati per VP di gruppo, dal più alto (" + linee.map(x => x.vp).join(",") + ")");
-  check(linee.length >= 4 && linee[0].top === linee[1].top && linee[1].top === linee[2].top && linee[3].top > linee[2].top, "143: 3 pallini per riga a 360 px");
+  check(linee.every(x => VP2.test(x.testo)), "143: i VP di gruppo con due decimali, in formato italiano (" + linee.map(x => x.testo).join(" ") + ")");
+  check(linee.every((x, i) => !i || x.vp <= linee[i - 1].vp), "143: ordinati per VP di gruppo, dal più alto a sinistra (" + linee.map(x => x.vp).join(",") + ")");
+  const zeri = linee.filter(x => x.vp === 0);
+  check(zeri.length >= 1 && linee.slice(-zeri.length).every(x => x.zero) && linee.filter(x => x.zero).length === zeri.length && zeri.every(x => x.testo === "0,00"),
+    "143: le linee a 0 VP in fondo («0,00»), segnate come più chiare (" + zeri.length + ")");
+  check(linee.every(x => x.top === linee[0].top), "143: una riga sola");
+  check(linee.every(x => Math.abs(x.w - 96) <= 1), "143: colonne fisse da 96 px (" + [...new Set(linee.map(x => Math.round(x.w)))].join(",") + ")");
+  check(linee.every(x => x.etichetta && new RegExp("^.+, \\d{1,3}(\\.\\d{3})*,\\d{2} VP di gruppo$").test(x.etichetta) && x.etichetta.startsWith(x.nome)),
+    "143: ogni frontale è un pulsante «Nome Cognome, N VP di gruppo» (" + linee[0].etichetta + ")");
+  check(linee.filter(x => x.nome.split(" ").length === 2).every(x => x.righe === 2), "143: nome sopra e cognome sotto (due righe)");
+  const lungo = linee.find(x => x.nome === "Maria Vittoria Bevilacqua Santangelo");
+  check(!!lungo, "143: il nome lungo della prova c'è, intero (" + linee.map(x => x.nome).join(" | ") + ")");
+  check(!(await card.locator(".pallino-nascondi, [data-act=linea-nascondi], .struttura-nascoste").count()) && !/Linee nascoste/.test(await card.innerText()),
+    "143: niente occhio sbarrato e niente «Linee nascoste (N)»");
   const testo = await card.innerText();
   check(!/€|euro|premi|bonus/i.test(testo), "143: niente euro e niente premi");
-  check(!(await card.locator(".pallino-linea .pallino-apri").evaluateAll(l => l.some(x => getComputedStyle(x).animationName !== "none" || getComputedStyle(x).transitionDuration !== "0s"))),
+  check(!(await card.locator(".pallino-linea .pallino-apri, .pallino-vp, .struttura-riga").evaluateAll(l => l.some(x => getComputedStyle(x).animationName !== "none" || getComputedStyle(x).transitionDuration !== "0s"))),
     "143: nessuna animazione");
+  /* il numero sta sempre dentro il pallino, su una riga, mai sotto gli 11 px; il nome mai tagliato, dentro la sua colonna */
+  const dentro = async nome => card.evaluate(k => [...k.querySelectorAll(".pallino-linea")].map(li => {
+    const v = li.querySelector(".pallino-vp"), cs = getComputedStyle(v), rg = document.createRange(); rg.selectNodeContents(v);
+    const t = rg.getBoundingClientRect(), b = v.getBoundingClientRect(), bordo = parseFloat(cs.borderLeftWidth);
+    const nomi = [...li.querySelectorAll(".pallino-nome > span")], lr = li.getBoundingClientRect();
+    return { testo:v.textContent, px:parseFloat(cs.fontSize), largo:Math.round(b.width), riga:rg.getClientRects().length === 1,
+      sta:t.left >= b.left + bordo - 0.5 && t.right <= b.right - bordo + 0.5,
+      nome:nomi.every(s => { const r = s.getBoundingClientRect(); return s.scrollWidth <= s.clientWidth + 1 && r.left >= lr.left - 0.5 && r.right <= lr.right + 0.5; })
+        && getComputedStyle(li.querySelector(".pallino-nome")).textOverflow !== "ellipsis" };
+  }));
   for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80);
-    check(await pg.evaluate(() => document.documentElement.scrollWidth <= 360 && ![...document.querySelectorAll("#app .card.struttura-reale *")].some(e => e.getBoundingClientRect().right > 360.5)),
-      `143: a 360 px (${tema}): niente esce di lato`);
-    check(await card.locator(".pallino-nome").evaluateAll(l => l.every(x => x.getBoundingClientRect().height < 22)), `143: i nomi su una riga (${tema})`);
+    const d = await dentro();
+    check(d.every(x => x.sta && x.riga && x.px >= 11 && Math.abs(x.largo - 70) <= 1), `143 (${tema}): i VP stanno nel pallino da 70 px, su una riga, almeno 11 px (` + d.filter(x => !x.sta || !x.riga).map(x => x.testo).join(",") + ")");
+    check(d.every(x => x.nome), `143 (${tema}): i nomi interi, dentro la colonna, mai tagliati`);
+    check(await pg.evaluate(() => document.documentElement.scrollWidth <= 360 && (() => { const k = document.querySelector("#app .card.struttura-reale");
+      return [k, k.querySelector(".struttura-riga"), k.querySelector(".struttura-piede")].every(e => e.getBoundingClientRect().right <= 360.5); })()),
+      `143: a 360 px (${tema}): niente esce di lato (la riga scorre dentro la card)`);
+    /* contrasto AA delle linee a 0 VP (testo nel pallino e nome sul fondo della card) */
+    const aa = await card.evaluate(k => {
+      const rgb = s => s.match(/[\d.]+/g).slice(0, 3).map(Number), lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const rapp = (a, b) => { const x = lum(rgb(a)), y = lum(rgb(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const z = k.querySelector(".pallino-linea.zero"), v = z.querySelector(".pallino-vp"), n = z.querySelector(".pallino-nome"), pieno = k.querySelector(".pallino-linea:not(.zero) .pallino-vp");
+      const fondo = getComputedStyle(k).backgroundColor;
+      return { vp:rapp(getComputedStyle(v).color, getComputedStyle(v).backgroundColor), nome:rapp(getComputedStyle(n).color, fondo),
+        piu:getComputedStyle(v).borderTopColor !== getComputedStyle(pieno).borderTopColor && getComputedStyle(v).color !== getComputedStyle(pieno).color };
+    });
+    check(aa.piu && aa.vp >= 4.5 && aa.nome >= 4.5, `143 (${tema}): 0 VP più chiari, contrasto AA (numero ${aa.vp.toFixed(2)}:1, nome ${aa.nome.toFixed(2)}:1)`);
     await card.scrollIntoViewIfNeeded(); await card.screenshot({ path:S + `/e2e/143-struttura-reale-${tema}.png` }); }
   await pg.emulateMedia({ colorScheme:"light" });
-  // un pallino apre la scheda; Indietro torna alla scheda Obiettivo
+  /* 15 linee: scorre; si parte da sinistra; bordo che sfuma, pallino tagliato a destra, niente barra di scorrimento, l'invito */
+  let m = await misura();
+  check(m.scorre && m.scrollLeft === 0, "143: con 15 linee la riga scorre e parte da sinistra");
+  check(/gradient/.test(m.maschera || ""), "143: il bordo destro sfuma");
+  check(m.cols.some(r => r.left < m.rigaR - 8 && r.right > m.rigaR + 8), "143: a destra si vede un pallino tagliato");
+  check(m.barraScorrimento === 0 && await card.locator(".struttura-riga").evaluate(r => getComputedStyle(r).scrollbarWidth === "none"), "143: niente barra di scorrimento visibile");
+  const invito = card.locator(".struttura-scorri");
+  check(await invito.isVisible() && (await invito.innerText()).trim() === "15 linee frontali · scorri →", "143: sotto il disegno «15 linee frontali · scorri →»");
+  const piede = await card.evaluate(k => { const i = k.querySelector(".struttura-scorri").getBoundingClientRect(), b = k.querySelector("[data-act=scegli-linee]").getBoundingClientRect(),
+    kr = k.getBoundingClientRect(); return { iL:i.left - kr.left, bR:kr.right - b.right, sopra:i.top > k.querySelector(".struttura-riga").getBoundingClientRect().bottom - 1, testo:k.querySelector("[data-act=scegli-linee]").textContent.trim() }; });
+  check(piede.iL < 30 && piede.bR < 30 && piede.sopra && piede.testo === "Scegli le linee", "143: sotto il disegno l'invito a sinistra e «Scegli le linee» a destra");
+  /* «Tu» fermo, la linea scende fino alla barra, la barra c'è sotto «Tu» all'inizio, a metà e in fondo; da ogni frontale sale una lineetta */
+  const tu0 = { x:m.tuX, top:m.tuTop };
+  for(const [dove, f] of [["all'inizio", 0], ["a metà", 0.5], ["in fondo", 1]]){
+    await card.locator(".struttura-riga").evaluate((r, f) => { r.scrollLeft = Math.round((r.scrollWidth - r.clientWidth) * f); }, f); await pg.waitForTimeout(60);
+    m = await misura();
+    check(Math.abs(m.tuX - tu0.x) < 0.5 && Math.abs(m.tuTop - tu0.top) < 0.5, `143: «Tu» resta fermo al centro (${dove})`);
+    check(m.barra && m.giu >= m.rigaTop - 0.5 && m.lineaSu, `143: dalla linea di «Tu» alla barra e ai frontali, tutto collegato (${dove})`);
+  }
+  check(await card.locator(".struttura-riga").evaluate(r => r.classList.contains("in-fondo")), "143: in fondo il bordo non sfuma più");
+  /* da tastiera: Tab sui pallini, la riga scorre fino al pulsante che ha il fuoco */
+  await card.locator(".struttura-riga").evaluate(r => { r.scrollLeft = 0; });
+  await card.locator(".pallino-linea button").last().focus(); await pg.waitForTimeout(80);
+  check(await card.locator(".struttura-riga").evaluate(r => { const b = r.querySelector(".pallino-linea:last-child button").getBoundingClientRect(), rr = r.getBoundingClientRect();
+    return r.scrollLeft > 0 && b.left >= rr.left - 1 && b.right <= rr.right + 1; }), "143: da tastiera il pallino con il fuoco si vede (la riga scorre)");
+  await pg.keyboard.press("Shift+Tab");
+  check(await pg.evaluate(() => document.activeElement && document.activeElement.matches(".pallino-linea button")), "143: Tab passa da un frontale all'altro");
+  /* un pallino apre la scheda (anche dal nome); Indietro torna alla scheda Obiettivo */
   const primo = linee[0].nome;
-  await card.locator(".pallino-linea").first().locator(".pallino-apri").click();
+  await card.locator(".pallino-linea").first().locator(".pallino-nome").click();
   await pg.locator("#app .card h2", { hasText:primo }).first().waitFor();
-  check(await pg.locator("#app .card h2", { hasText:primo }).count() >= 1, "143: toccando il pallino di " + primo + " si apre la sua scheda");
+  check(await pg.locator("#app .card h2", { hasText:primo }).count() >= 1, "143: toccando il nome di " + primo + " si apre la sua scheda");
   await pg.goBack(); await card.waitFor();
-  // nascondere: con conferma; la linea esce dallo schema e va in «Linee nascoste (1)»
-  conferme = [];
-  await card.locator(".pallino-linea").first().locator("button[data-act=linea-nascondi]").click();
-  await pg.waitForFunction(n => document.querySelectorAll("#app .card.struttura-reale .pallino-linea").length === n, linee.length - 1);
-  check(conferme.length === 1 && /^Nascondi questa linea dallo schema\?/.test(conferme[0]) && conferme[0].includes(primo) && /resta nel Gruppo/.test(conferme[0]),
-    "143: nascondere chiede conferma («Nascondi questa linea dallo schema?») (" + conferme.join(" | ") + ")");
-  check(!(await card.locator(".pallino-nome", { hasText:primo }).count()) && (await card.locator(".struttura-nascoste").innerText()).trim().startsWith("Linee nascoste (1)"),
-    "143: la linea nascosta esce dallo schema e in fondo c'è «Linee nascoste (1)»");
-  // con la conferma rifiutata non cambia niente
-  pg.removeAllListeners("dialog"); pg.on("dialog", d => d.dismiss());
-  await card.locator(".pallino-linea").first().locator("button[data-act=linea-nascondi]").click(); await pg.waitForTimeout(300);
-  check(await card.locator(".pallino-linea").count() === linee.length - 1, "143: «Annulla» nella conferma non nasconde niente");
-  pg.removeAllListeners("dialog"); pg.on("dialog", d => d.accept());
-  // resta nel Gruppo e nel resto dell'app
+  check(await card.locator(".struttura-riga").evaluate(r => r.scrollLeft === 0), "143: tornando alla scheda Obiettivo la riga riparte da sinistra");
+  /* il foglio «Scegli le linee»: tutte le linee con il nome e i VP con i decimali, un interruttore «Mostra nello schema» */
+  await card.locator("button[data-act=scegli-linee]").click();
+  const foglio = pg.locator(".sheet .scegli-linee"); await foglio.waitFor();
+  const righe = await foglio.locator("li button[role=switch]").evaluateAll(l => l.map(b => ({ on:b.getAttribute("aria-checked"), et:b.getAttribute("aria-label"), testo:b.innerText.replace(/\s+/g, " ").trim() })));
+  check(righe.length === 15 && righe.every(r => r.on === "true" && /^Mostra nello schema: /.test(r.et)) && righe.every((r, i) => r.testo === `${linee[i].nome} ${linee[i].testo} VP di gruppo`),
+    "143: il foglio elenca le 15 linee (nome e VP di gruppo con i decimali), ognuna con «Mostra nello schema» acceso (" + (righe[0] || {}).testo + ")");
+  check((await pg.locator(".sheet h2").innerText()).trim() === "Scegli le linee" && /Mostra nello schema/.test(await pg.locator(".sheet").innerText()), "143: il foglio si chiama «Scegli le linee»");
+  await foglio.locator("li button[role=switch]").first().click();
+  await pg.waitForFunction(() => document.querySelector(".sheet .scegli-linee li button[role=switch]").getAttribute("aria-checked") === "false");
+  check(await pg.evaluate(id => (window.__DB.lineeNascoste || []).some(x => x.partner_id === "X" && x.persona_id === id), await foglio.locator("li button[role=switch]").first().getAttribute("data-id")),
+    "143: spegnendo l'interruttore si salva subito (tabella delle linee nascoste)");
+  await pg.screenshot({ path:S + "/e2e/143-scegli-linee-light.png" });
+  await pg.emulateMedia({ colorScheme:"dark" }); await pg.waitForTimeout(80); await pg.screenshot({ path:S + "/e2e/143-scegli-linee-dark.png" }); await pg.emulateMedia({ colorScheme:"light" });
+  await pg.locator(".sheet button[data-act=chiudi]").click(); await pg.waitForTimeout(200);
+  check(await card.locator(".pallino-linea").count() === 14 && !(await card.locator(".pallino-nome", { hasText:primo }).count()), "143: la linea spenta esce dallo schema");
+  check((await card.locator(".struttura-scorri").innerText()).trim() === "14 linee frontali · scorri →", "143: l'invito conta le linee nello schema");
   await pg.click("button[data-act=vista-gruppo]"); await pg.waitForTimeout(400);
-  check((await pg.locator("#app").innerText()).includes(primo), "143: la linea nascosta resta nel Gruppo");
-  // resta nascosta riaprendo l'app (è nel database)
+  check((await pg.locator("#app").innerText()).includes(primo), "143: la linea spenta resta nel Gruppo");
   await pg.reload(); await pg.locator(".testata h1").waitFor(); await alObiettivo(pg); await card.waitFor();
-  check(await card.locator(".pallino-linea").count() === linee.length - 1, "143: riaprendo l'app la linea resta nascosta");
-  // «Linee nascoste (1)» si apre e «Mostra di nuovo» la rimette
-  await card.locator("button[data-act=linee-nascoste]").click();
-  check((await card.locator(".struttura-nascoste-l li").innerText()).includes(primo), "143: «Linee nascoste (1)» mostra la linea");
-  const capo143 = await aCapoIn(card, ".struttura-nascoste .grow, .struttura-nascoste-l .grow, .struttura-nascoste-l .btn, .pallino-nome, .struttura-tu .num");
-  check(!capo143.length, "143 aperta a 360 px: niente a capo (" + capo143.join("; ") + ")");
-  await card.locator("button[data-act=linea-mostra]").click();
-  await pg.waitForFunction(n => document.querySelectorAll("#app .card.struttura-reale .pallino-linea").length === n, linee.length);
-  check(!(await card.locator(".struttura-nascoste").count()), "143: «Mostra di nuovo»: la linea torna e «Linee nascoste» sparisce");
-  // senza la mappa del mese in corso la card non c'è
+  check(await card.locator(".pallino-linea").count() === 14, "143: riaprendo l'app la linea resta fuori dallo schema");
+  await card.locator("button[data-act=scegli-linee]").click(); await foglio.waitFor();
+  check(await foglio.locator("li button[role=switch][aria-checked=false]").count() === 1, "143: nel foglio la linea spenta è l'unica con l'interruttore spento");
+  await foglio.locator("li button[role=switch][aria-checked=false]").click();
+  await pg.waitForFunction(() => !document.querySelector(".sheet .scegli-linee li button[role=switch][aria-checked=false]"));
+  await pg.locator(".sheet button[data-act=chiudi]").click(); await pg.waitForTimeout(200);
+  check(await card.locator(".pallino-linea").count() === 15 && await pg.evaluate(() => !(window.__DB.lineeNascoste || []).some(x => x.partner_id === "X")), "143: riaccendendo, la linea torna nello schema");
+  /* le altre situazioni: 2 linee (centrate, niente scorrimento), 13 linee, una linea oltre i 10.000 VP */
+  const situazione = async (n, oltre) => {
+    await pg.evaluate(([n, oltre]) => { const d = window.__DB, io = d.partners.find(p => p.id === "X"), m = new Date().toISOString().slice(0, 7);
+      const r = d.numeri.find(x => x.partner_id === io.id && x.mese === m); if(!d.__linee143) d.__linee143 = JSON.parse(JSON.stringify(r.linee));
+      r.linee = JSON.parse(JSON.stringify(d.__linee143)).sort((a, b) => b.vpg - a.vpg).slice(0, n);
+      if(oltre){ const gr = d.partners.find(p => p.nome === "Gianni Rota"); r.linee.find(l => l.codice === gr.codice_amway).vpg = 12345.67; } }, [n, oltre]);
+    await pg.reload(); await pg.locator(".testata h1").waitFor(); await alObiettivo(pg); await card.waitFor(); await card.scrollIntoViewIfNeeded(); await pg.waitForTimeout(100);
+  };
+  await situazione(2);
+  m = await misura();
+  check(m.n === 2 && !m.scorre && !(await card.locator(".struttura-scorri").isVisible()), "143: con 2 linee niente scorrimento e niente «scorri →»");
+  check(Math.abs(m.ulX - m.tuX) <= 1 && m.barra && m.giu >= m.rigaTop - 0.5, "143: con 2 linee i frontali centrati sotto «Tu», collegati alla barra");
+  check(!(await card.locator(".struttura-riga").evaluate(r => r.classList.contains("in-fondo") ? false : /gradient/.test(getComputedStyle(r).maskImage || getComputedStyle(r).webkitMaskImage || ""))),
+    "143: con 2 linee il bordo non sfuma");
+  for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80); await card.screenshot({ path:S + `/e2e/143-struttura-2-linee-${tema}.png` }); }
+  await pg.emulateMedia({ colorScheme:"light" });
+  await situazione(13);
+  m = await misura();
+  check(m.n === 13 && m.scorre && (await card.locator(".struttura-scorri").innerText()).trim() === "13 linee frontali · scorri →", "143: con 13 linee scorre, con «13 linee frontali · scorri →»");
+  for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80);
+    await card.locator(".struttura-riga").evaluate(r => { r.scrollLeft = 0; }); await pg.waitForTimeout(60);
+    await card.screenshot({ path:S + `/e2e/143-struttura-13-linee-inizio-${tema}.png` });
+    await card.locator(".struttura-riga").evaluate(r => { r.scrollLeft = Math.round((r.scrollWidth - r.clientWidth) / 2); }); await pg.waitForTimeout(60);
+    m = await misura(); check(m.barra && m.giu >= m.rigaTop - 0.5, `143: con 13 linee a metà, «Tu» collegato alla barra (${tema})`);
+    await card.screenshot({ path:S + `/e2e/143-struttura-13-linee-meta-${tema}.png` }); }
+  await pg.emulateMedia({ colorScheme:"light" });
+  await situazione(15, true);
+  const g = await dentro(), dieci = g.find(x => x.testo === "12.345,67");
+  check(!!dieci && g[0].testo === "12.345,67" && dieci.sta && dieci.riga && dieci.px >= 11 && dieci.px < 14, "143: 12.345,67 sta nel pallino su una riga, con il carattere ridotto (" + (dieci && dieci.px) + " px)");
+  check(/^Gianni Rota, 12\.345,67 VP di gruppo$/.test(await card.locator(".pallino-linea").first().locator("button").getAttribute("aria-label")), "143: «Gianni Rota, 12.345,67 VP di gruppo» per il lettore di schermo");
+  for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80); await card.screenshot({ path:S + `/e2e/143-struttura-oltre-10000-${tema}.png` }); }
+  /* il nome lungo, in fondo alla riga: va a capo dentro la sua colonna */
+  for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80);
+    await card.locator(".struttura-riga").evaluate(r => { const li = [...r.querySelectorAll(".pallino-linea")].find(l => /Bevilacqua/.test(l.textContent));
+      r.scrollLeft = li.offsetLeft - (r.clientWidth - li.offsetWidth) / 2; }); await pg.waitForTimeout(60);
+    await card.screenshot({ path:S + `/e2e/143-struttura-nome-lungo-${tema}.png` }); }
+  await pg.emulateMedia({ colorScheme:"light" });
+  await pg.evaluate(() => { const d = window.__DB, m = new Date().toISOString().slice(0, 7), r = d.numeri.find(x => x.partner_id === "X" && x.mese === m); r.linee = d.__linee143; delete d.__linee143; });
+  /* senza la mappa del mese in corso la card non c'è */
   await pg.evaluate(() => { const d = window.__DB, io = d.partners.find(p => /Valenti/.test(p.nome) && p.stato !== "gestito"), m = new Date().toISOString().slice(0, 7);
     d.numeri = d.numeri.filter(x => !(x.partner_id === io.id && x.mese === m)); });
   await pg.reload(); await pg.locator(".testata h1").waitFor(); await alObiettivo(pg); await pg.locator("#app .card.modello-duplicare").waitFor();

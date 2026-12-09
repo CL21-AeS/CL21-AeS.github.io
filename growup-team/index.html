@@ -241,28 +241,49 @@ button.x:hover{background:var(--bg)}
 .modello text{fill:var(--modello-testo);font-family:var(--f-testo);font-size:13px;font-weight:700;text-anchor:middle;dominant-baseline:central;white-space:nowrap}
 .modello text.tu{font-size:18px;font-weight:800}
 .modello-testo{margin:12px 0 0;font-size:15px;line-height:1.45;color:var(--ink)}
-/* «La tua struttura reale» (pagina Obiettivo): lo schema con i numeri veri, neutro come il modello, senza animazioni */
+/* «La tua struttura reale» (pagina Obiettivo): lo schema con i numeri veri, neutro come il modello, senza animazioni.
+   «Tu» fermo in alto al centro; sotto una riga sola che scorre di lato, larga quanto la card (fino ai bordi), con la barra
+   orizzontale che scorre con i frontali (dal centro del primo al centro dell'ultimo: sotto «Tu» c'è sempre). Colonne fisse
+   da 96 px: a 360 px se ne vedono tre e il quarto pallino tagliato, sotto un bordo che sfuma. */
 .struttura-mappa{margin:2px 0 0}
-.struttura-tu{display:flex;flex-direction:column;align-items:center;justify-content:center;width:76px;height:76px;margin:12px auto 0;
+.struttura-schema{margin:14px calc(-1 * var(--pad)) 0}
+.struttura-tu{display:flex;flex-direction:column;align-items:center;justify-content:center;width:88px;height:88px;margin:0 auto;
   border-radius:50%;background:var(--modello-fondo);border:2px solid var(--modello-bordo);color:var(--modello-testo);position:relative}
+.struttura-tu.con-linee{margin-bottom:18px}
 .struttura-tu b{font-size:18px;font-weight:800;line-height:1.1}
-.struttura-tu .num{font-size:13px;font-weight:700;white-space:nowrap}
-.struttura-tu::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:12px;background:var(--modello-linea)}
-.struttura-linee{list-style:none;margin:12px 0 0;padding:12px 0 0;border-top:2px solid var(--modello-linea);
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px}
-.pallino-linea{position:relative;min-width:0}
-.pallino-apri{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;padding:0;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer}
+.struttura-tu .num{font-family:var(--f-testo);font-size:13px;font-weight:700;line-height:1.3;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.struttura-tu .num.vp-9{font-size:12px}.struttura-tu .num.vp-10,.struttura-tu .num.vp-11{font-size:11px}
+.struttura-tu.con-linee::after{content:"";position:absolute;left:calc(50% - 1px);top:100%;width:2px;height:20px;background:var(--modello-linea)}
+.struttura-riga{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.struttura-riga::-webkit-scrollbar{display:none}
+.struttura-schema.scorre .struttura-riga:not(.in-fondo){
+  -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 44px),rgba(0,0,0,.4) 100%);mask-image:linear-gradient(to right,#000 calc(100% - 44px),rgba(0,0,0,.4) 100%)}
+.struttura-linee{list-style:none;margin:0 auto;padding:16px 0 4px;display:flex;width:max-content;position:relative}
+.struttura-linee::before{content:"";position:absolute;top:0;left:48px;right:48px;height:2px;background:var(--modello-linea)}
+.struttura-linee.una::before{display:none}
+.pallino-linea{flex:none;width:96px;position:relative;padding:0 4px}
+.pallino-linea::before{content:"";position:absolute;top:-16px;left:calc(50% - 1px);width:2px;height:16px;background:var(--modello-linea)}
+.pallino-apri{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;padding:0 0 4px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;cursor:pointer}
+.pallino-apri:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 span.pallino-apri{cursor:default}
-.pallino-vp{display:flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;
-  background:var(--modello-fondo);border:2px solid var(--modello-bordo);color:var(--modello-testo);font-size:14px;font-weight:700;white-space:nowrap}
-.pallino-nome{max-width:100%;font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pallino-nascondi{position:absolute;top:-6px;right:-2px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;
-  padding:0;border:0;border-radius:50%;background:none;color:var(--ink2);cursor:pointer}
-.struttura-vuota{margin:12px 0 0}
-.struttura-nascoste{margin-top:12px}
-.struttura-nascoste-l{list-style:none;margin:0;padding:0}
-.struttura-nascoste-l li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
-.struttura-nascoste-l .grow{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pallino-vp{display:flex;align-items:center;justify-content:center;flex:none;width:70px;height:70px;border-radius:50%;padding:0 3px;
+  background:var(--modello-fondo);border:2px solid var(--modello-bordo);color:var(--modello-testo);font-family:var(--f-testo);font-size:14px;font-weight:700;
+  white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.pallino-vp.vp-9{font-size:12.5px}.pallino-vp.vp-10{font-size:11.5px}.pallino-vp.vp-11{font-size:11px;letter-spacing:-.03em}
+.pallino-nome{display:flex;flex-direction:column;align-items:center;width:100%;font-size:13px;line-height:1.25;text-align:center;overflow-wrap:anywhere}
+.pallino-nome span{max-width:100%}
+/* le linee a 0 VP, in fondo: bordo e testo più chiari (contrasto AA sul fondo della card) */
+.pallino-linea.zero .pallino-vp{background:var(--card);border-color:var(--modello-linea);color:var(--ink-vuoto)}
+.pallino-linea.zero .pallino-nome{color:var(--ink-vuoto)}
+.struttura-vuota{margin:12px 0 0;text-align:center}
+.struttura-piede{display:flex;align-items:center;gap:8px;margin-top:10px}
+.struttura-scorri{display:none;margin:0;font-size:13px;color:var(--ink2);white-space:nowrap}
+.struttura-reale.scorre .struttura-scorri{display:block}
+.struttura-piede .btn{margin-left:auto}
+.scegli-linee-testa{margin:12px 0 0;text-align:right}
+.scegli-linee{list-style:none;margin:0;padding:0}
+.scegli-linee .interruttore{text-align:left}
+.scegli-linee .interruttore .grow{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
 .percorso{list-style:none;margin:10px 0 0;padding:0}
 .percorso>li{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .percorso>li:first-child{border-top:0}

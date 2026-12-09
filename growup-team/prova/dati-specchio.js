@@ -97,8 +97,11 @@ window.GROWUP_PROVA_SPECCHIO = function(db){
   nuova("xdc", "Dario Conti", X, gg(110), 130, 1);
   nuova("xd1", "Wanda Toscano", "xdc", gg(80), 120, 1); nuova("xd2", "Omar Ragusa", "xdc", gg(60), 110, 1); nuova("xd3", "Flora Bassi", "xdc", gg(40), 105, 1);
 
-  /* 7-15: frontali senza gruppo: qualcuno fattura, cinque mai (le «altre N senza fatturato») */
-  for(let i = 0; i < 9; i++) nuova(id("f"), nomeNuovo(), X, i === 0 ? gg(50) : i === 1 ? gg(25) : anni(), i < 4 ? tra(50, 140) : 0, i < 4 ? 0.8 : 0);
+  /* 7-15: frontali senza gruppo: qualcuno fattura, cinque mai (le «altre N senza fatturato»). Uno dei cinque ha un nome lungo
+     (versione 7 della prova, 9 dicembre 2026): nello schema «La tua struttura reale» va a capo dentro la sua colonna, mai tagliato.
+     Il nome inventato prende il posto di quello estratto, così le estrazioni a caso che seguono non cambiano. */
+  for(let i = 0; i < 9; i++){ const n = nomeNuovo();
+    nuova(id("f"), i === 6 ? "Maria Vittoria Bevilacqua Santangelo" : n, X, i === 0 ? gg(50) : i === 1 ? gg(25) : anni(), i < 4 ? tra(50, 140) : 0, i < 4 ? 0.8 : 0); }
 
   /* ---- 13 mesi di mappe (12 chiusi + quello in corso), come le importano i Valenti ---- */
   const figli = s => partners.filter(p => p.sponsor_id === s);

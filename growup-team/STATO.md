@@ -1,7 +1,64 @@
 # Growup Team — a che punto siamo
 
-Ultimo aggiornamento: 9 dicembre 2026 (sera). Da leggere all'inizio di ogni nuova sessione con Claude Code.
+Ultimo aggiornamento: 9 dicembre 2026 (notte). Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
+
+
+## «La tua struttura reale» come una gerarchia che scorre (9 dicembre 2026, scelta di Stefano, 1 PR, app v175, database non toccato)
+
+Il disegno della card nella scheda Obiettivo (subito sotto «Il modello da duplicare», che non cambia) non è più una griglia da 3
+per riga ma una **gerarchia aziendale che scorre di lato** (`vStrutturaReale`, `misuraStruttura`).
+- **In alto, al centro e fermo**, il cerchio «Tu» (88 px) con i VP personali; sotto, una linea verticale che scende fino alla
+  barra orizzontale.
+- **Sotto, una riga sola che scorre con il dito**, larga quanto la card (fino ai bordi). La barra orizzontale scorre insieme ai
+  frontali e va dal centro del primo al centro dell'ultimo: sotto «Tu» c'è sempre, in ogni punto dello scorrimento. Da ogni
+  frontale sale una lineetta fino alla barra.
+- **Ogni frontale**: pallino neutro da 70 px (colori del modello) con dentro i **VP di gruppo della linea con due decimali**
+  (`num2`: «2.620,45», «78,30», «0,00»; VP veri con le linee al 21% dentro, come prima). Il numero sta sempre nel pallino su una
+  riga: fino a 8 caratteri 14 px, «12.345,67» 12,5 px, «123.456,78» 11,5 px, oltre 11 px (mai meno; `classeVp`). Sotto, il
+  **nome intero su due righe**: l'app ha nome e cognome in un campo solo, quindi si taglia tra le parole dove le due righe
+  vengono più pari (`nomeDueRighe`: «Fausto / Neri», «Anna Maria / Rossi», «Maria Vittoria / Bevilacqua Santangelo»); se una
+  riga è troppo lunga va a capo dentro la sua colonna, mai tagliata. Colonne fisse da **96 px**: a 360 px se ne vedono tre e il
+  quarto pallino tagliato.
+- **Ordine** per VP di gruppo, dal più alto a sinistra; le **linee a 0 VP** in fondo con fondo bianco, bordo e testo più chiari
+  (`--ink-vuoto`: 4,66:1 in chiaro, 4,81:1 in scuro, sopra il minimo AA di 4,5:1).
+- **Si capisce che si scorre**: il bordo destro sfuma (finché non si arriva in fondo) e si vede il pallino tagliato; sotto il
+  disegno, a sinistra, «N linee frontali · scorri →» (le linee nello schema), solo se non stanno tutte nello schermo. Niente
+  barra di scorrimento. La riga parte sempre da sinistra (anche tornando dalla scheda di una persona).
+- **Poche linee che stanno nello schermo**: niente scorrimento, niente sfumatura, frontali centrati sotto «Tu».
+- Un pallino o il nome aprono la scheda del frontale, come prima.
+- **«Scegli le linee»**, sotto il disegno a destra, al posto dell'occhio sbarrato su ogni pallino e di «Linee nascoste (N)» in fondo
+  (tolti, insieme alla conferma «Nascondi questa linea dallo schema?»): apre un foglio dal basso con tutte le linee frontali
+  della mappa (nome e VP di gruppo con i decimali, stesso ordine dello schema), ognuna con l'interruttore **«Mostra nello
+  schema»**. Si salva subito, nella tabella delle linee nascoste che c'era già (**078, non toccata**); se il salvataggio non
+  riesce l'interruttore torna com'era e compare «Non riesco a salvare: riprova tra poco». La linea spenta resta nel Gruppo e in
+  tutto il resto dell'app. Tutte spente: sotto «Tu» «Tutte le linee sono nascoste dallo schema.» e «Scegli le linee».
+- **Accessibilità**: ogni frontale è un pulsante «Nome Cognome, 2.620,45 VP di gruppo», raggiungibile con Tab (la riga scorre
+  fino al pulsante con il fuoco); la riga è un elenco «Le tue N linee frontali, dal più alto»; «Tu» si legge «Tu, 120,29 VP
+  personali»; ogni interruttore del foglio si legge «Mostra nello schema: Nome Cognome, N VP di gruppo».
+- **Restano come prima**: dati solo dalla mappa del mese in corso con la data sotto il titolo, niente euro, premi o animazioni,
+  la card non c'è senza la mappa del mese o senza linee, si vede anche nella versione semplificata. In questa card «Tu» ha ora
+  i VP con due decimali (prima «120,5 VP», ora «120,50 VP»); il resto dell'app non cambia.
+- **Le linee che non sono persone dell'app**: le linee frontali vengono tutte dalla mappa di Amway; l'import mette ogni persona
+  della mappa nella struttura, quindi ognuna ha il suo interruttore. Solo se una linea della mappa non avesse ancora la sua
+  persona nella struttura (caso che con l'import non capita), comparirebbe con il codice, senza scheda e con l'interruttore
+  fermo su acceso, perché la tabella 078 vuole una persona.
+
+**Versione di prova**: dati alla **versione 7** (chi aveva la prova sul telefono riparte da capo). Tra i frontali dei Valenti
+senza fatturato uno ha un nome lungo inventato, «Maria Vittoria Bevilacqua Santangelo», per vedere il nome che va a capo nella
+sua colonna (prende il posto di un nome estratto a caso: gli altri dati della prova non cambiano).
+
+**Test**: sezione 143 riscritta (60 controlli): posizione e modello invariato, «Tu» fermo all'inizio, a metà e in fondo, linea e
+barra sempre collegate, una riga sola con colonne da 96 px, ordine, decimali, numeri dentro il pallino su una riga e mai sotto
+gli 11 px (anche «12.345,67»), nomi interi dentro la colonna, linee a 0 VP in fondo con contrasto AA in chiaro e in scuro,
+sfumatura, pallino tagliato, niente barra di scorrimento, «15 linee frontali · scorri →», tastiera, scheda dal nome, foglio
+«Scegli le linee» (salvataggio subito, dopo il riavvio, riaccendere), 2 linee centrate senza scorrimento, 13 linee, una linea
+oltre i 10.000 VP, senza mappa e senza linee la card non c'è. **Anteprime** a 360 px in chiaro e scuro:
+`design/anteprime/143-struttura-reale-*.png` (15 linee, all'inizio), `143-struttura-2-linee-*.png`,
+`143-struttura-13-linee-inizio-*.png`, `143-struttura-13-linee-meta-*.png`, `143-struttura-nome-lungo-*.png`,
+`143-struttura-oltre-10000-*.png`, `143-scegli-linee-*.png`.
+
+**Come tornare indietro**: «Revert» della PR. Database non toccato.
 
 
 ## Motivo leggibile, perché della scheda, giorni vuoti compatti (9 dicembre 2026, scelte di Stefano, 3 PR dalla #297, app v172–v174, database non toccato)
@@ -56,7 +113,8 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
    a 360 px, con «mappa dell'8 dicembre» sotto il titolo (`vStrutturaReale`). Un pallino apre la scheda; l'occhio sbarrato lo
    nasconde dallo schema dopo una conferma («Nascondi questa linea dallo schema?»); «Linee nascoste (N)» in fondo le mostra con
    «Mostra di nuovo». Nascondere vale solo qui: la linea resta nel Gruppo e in tutto il resto. Senza la mappa del mese in corso
-   o senza linee la card non c'è; si vede anche nella versione semplificata. Niente euro, premi o animazioni.
+   o senza linee la card non c'è; si vede anche nella versione semplificata. Niente euro, premi o animazioni. (Dal v175 il
+   disegno è una gerarchia che scorre e l'occhio sbarrato è sostituito da «Scegli le linee»: vedi in cima.)
    **Database (078, `078_schema_linee_nascoste.sql`)**: tabella `schema_linee_nascoste` (partner, persona), RLS come
    `strategia_caselle`: le vede e le cambia solo il partner, e solo per una sua linea frontale nella mappa; un trigger su
    `partners` cancella la scelta quando la linea esce dalla mappa (`fuori_report_dal`) o cambia sponsor. Per toglierla:
