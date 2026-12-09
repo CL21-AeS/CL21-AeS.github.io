@@ -4,7 +4,7 @@ Ultimo aggiornamento: 9 dicembre 2026 (sera). Da leggere all'inizio di ogni nuov
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
-## Motivo leggibile, perché della scheda, giorni vuoti compatti (9 dicembre 2026, scelte di Stefano, app v172–v173, database non toccato)
+## Motivo leggibile, perché della scheda, giorni vuoti compatti (9 dicembre 2026, scelte di Stefano, 3 PR dalla #297, app v172–v174, database non toccato)
 
 1. **Il motivo sempre leggibile** (app v172). Nella lista di Oggi e in «Prossimi 7 giorni» (giorno aperto) il nome sta sulla
    prima riga (si taglia con «…» solo il nome) e il **motivo sotto, in piccolo, sempre intero**: se serve va su due o più righe,
@@ -31,6 +31,15 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
    il compleanno; i Valenti: Marisa «La aiuti», Maria Antonietta da «Prossimi 7 giorni»; da Persone e dal Gruppo niente riga;
    il database uguale prima e dopo). Anteprime: `design/anteprime/149-perche-*.png` (quattro schede) e
    `149-perche-cima-*.png` (la riga «!» in cima alla scheda di Sara).
+3. **Giorni vuoti più compatti in «Prossimi 7 giorni»** (app v174). Restano sempre tutti e 7 i giorni, in ordine; quelli senza
+   niente da fare sono una **riga sottile**: alta 18 px (era 44), testo da 12 px (era 15) in un grigio chiaro nuovo
+   (`--ink-vuoto`: #6b7771 in chiaro, contrasto 4,66:1 sul bianco della card; #7a8c84 in scuro, 4,81:1: tutti e due sopra il
+   minimo WCAG AA di 4,5:1), senza linea tra due giorni vuoti, senza freccia e non toccabili («Ven 11 dic · niente in agenda»). I
+   giorni con qualcosa restano come prima (testo pieno, «N cose», la freccia, si aprono). **Misura** con 6 giorni vuoti su 7 (i
+   Valenti con solo Maria Antonietta tra 3 giorni) a 360 px: la sezione aperta da **353 a 205 px** (58%), i soli 7 giorni da
+   315 a 167 px (53%). Test: nuova sezione 150 (ordine, righe vuote più basse e più piccole, non toccabili, contrasto AA misurato
+   in chiaro e in scuro, al massimo il 62% dello spazio di prima). Anteprime: `design/anteprime/150-giorni-vuoti-*.png` e
+   `150-giorni-vuoti-prima-light.png` (com'era).
 
 **Come tornare indietro**: «Revert» di una PR alla volta dall'ultima. Database non toccato.
 

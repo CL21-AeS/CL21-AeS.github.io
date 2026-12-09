@@ -11525,6 +11525,68 @@ const controllaModello = async (pg, chi, vp) => {
   await tavola(S + "/e2e/149-perche-light.png", ritagli.light); await tavola(S + "/e2e/149-perche-dark.png", ritagli.dark, true);
 }
 
+// 150. Giorni vuoti più compatti in «Prossimi 7 giorni» (9 dicembre 2026, scelta di Stefano): restano tutti e 7 i giorni, in ordine;
+//      quelli senza niente da fare sono una riga sottile (più bassa, testo più piccolo e grigio chiaro, non toccabile, senza
+//      freccia), con un contrasto almeno AA (4,5:1) in chiaro e in scuro; i giorni con qualcosa restano come prima («N cose», la
+//      freccia, testo pieno). Con 6 giorni vuoti su 7 (i Valenti, lasciando solo Maria Antonietta tra 3 giorni) la sezione aperta
+//      sta in circa metà dello spazio di prima (7 righe alte come quella piena).
+{
+  const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
+  const pg = await c.newPage(); const err = [];
+  pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
+  await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });
+  await pg.goto(BASE + "prova/"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=valenti]");
+  await pg.locator(".lista-oggi").waitFor(); await pg.waitForTimeout(300);
+  /* 6 giorni vuoti su 7: gli altri appuntamenti più avanti, Beppe e Michele «non compra più» */
+  await pg.evaluate(() => { const db = window.__DB, d = new Date(); d.setDate(d.getDate() + 20); const lontano = d.toISOString().slice(0, 10), o = new Date().toISOString().slice(0, 10);
+    for(const p of db.persone) if(p.proprietario === "X" && p.nome !== "Maria Antonietta Bianchi Ferraresi" && p.prossima_data && p.prossima_data > o) p.prossima_data = lontano;
+    for(const p of db.persone) if(p.proprietario === "X" && ["Beppe Usai", "Michele Fontana"].includes(p.nome)) p.non_compra = true; });
+  await pg.waitForTimeout(2200); await pg.reload(); await pg.locator(".lista-oggi").waitFor(); await pg.waitForTimeout(400);
+  await pg.click(".lista-oggi button[data-act=sette-apri]");
+  const righe = await pg.locator(".sette-giorni>li>.sette-giorno").evaluateAll(l => l.map(x => x.innerText.replace(/\s+/g, " ").replace(/[▾▴]/g, "").trim()));
+  const attese = await pg.evaluate(() => { const G = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"], M = ["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
+    return [1, 2, 3, 4, 5, 6, 7].map(i => { const d = new Date(); d.setDate(d.getDate() + i); return `${G[d.getDay()]} ${d.getDate()} ${M[d.getMonth()]}`; }); });
+  check(righe.length === 7 && righe.every((r, i) => r.startsWith(attese[i] + " · ")), "150: sempre tutti e 7 i giorni, in ordine (" + righe.join(" / ") + ")");
+  check(righe.filter(r => r.endsWith("niente in agenda")).length === 6 && righe[2].endsWith("1 cosa"), "150: 6 giorni vuoti, tra 3 giorni «1 cosa»");
+  const m = await pg.evaluate(() => {
+    const rgb = s => (s.match(/[\d.]+/g) || []).slice(0, 4).map(Number);
+    const fondo = e => { for(let x = e; x; x = x.parentElement){ const c = rgb(getComputedStyle(x).backgroundColor); if(c.length === 3 || c[3] > 0) return c; } return [255, 255, 255]; };
+    const lum = c => { const v = c.slice(0, 3).map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+    const contrasto = e => { const a = lum(rgb(getComputedStyle(e).color)), b = lum(fondo(e)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+    const li = [...document.querySelectorAll(".sette-giorni>li")], vuoti = li.filter(x => x.classList.contains("vuoto")), pieno = li.find(x => !x.classList.contains("vuoto"));
+    const g = pieno.querySelector(".sette-giorno"), v = vuoti[0].querySelector(".sette-giorno");
+    const a = document.querySelector(".sette-apri").getBoundingClientRect(), tutto = document.querySelector(".sette-giorni").getBoundingClientRect();
+    return { altoVuoto:Math.max(...vuoti.map(x => x.getBoundingClientRect().height)), altoPieno:pieno.getBoundingClientRect().height,
+      fontVuoto:parseFloat(getComputedStyle(v).fontSize), fontPieno:parseFloat(getComputedStyle(g).fontSize),
+      contrastoVuoto:Math.min(...vuoti.map(x => contrasto(x.querySelector(".sette-giorno")))), contrastoPieno:contrasto(g), coloreDiverso:getComputedStyle(v).color !== getComputedStyle(g).color,
+      vuotiNonToccabili:vuoti.every(x => !x.querySelector("button, [data-act]")), vuotiSenzaFreccia:vuoti.every(x => !x.querySelector(".fr") && !/[▾▴›]/.test(x.innerText)),
+      pienoFreccia:!!pieno.querySelector("button.sette-giorno .fr"), sezione:tutto.bottom - a.top, testa:tutto.top - a.top };
+  });
+  check(m.vuotiNonToccabili && m.vuotiSenzaFreccia, "150: i giorni vuoti non si toccano e non hanno la freccia");
+  check(m.pienoFreccia && m.fontPieno === 15, "150: il giorno con qualcosa resta come prima (testo pieno, freccia)");
+  check(m.altoVuoto <= m.altoPieno / 2 && m.fontVuoto < m.fontPieno && m.coloreDiverso, `150: la riga vuota più bassa (${m.altoVuoto} px su ${m.altoPieno}), testo più piccolo (${m.fontVuoto} px) e più chiaro`);
+  const prima = m.testa + 7 * m.altoPieno;   // prima: 7 righe alte come quella piena
+  check(m.sezione <= prima * 0.62, `150: la sezione aperta in circa metà dello spazio di prima (${Math.round(m.sezione)} px su ${Math.round(prima)}, ${Math.round(m.sezione / prima * 100)}%)`);
+  check(m.contrastoVuoto >= 4.5, `150 chiaro: contrasto dei giorni vuoti almeno AA (${m.contrastoVuoto.toFixed(2)}:1)`);
+  await pg.locator(".sette-apri").evaluate(e => e.scrollIntoView({ block:"center" }));
+  await pg.screenshot({ path:S + "/e2e/150-giorni-vuoti-light.png" });
+  await pg.emulateMedia({ colorScheme:"dark" }); await pg.waitForTimeout(120);
+  const cs = await pg.evaluate(() => { const rgb = s => (s.match(/[\d.]+/g) || []).slice(0, 4).map(Number);
+    const fondo = e => { for(let x = e; x; x = x.parentElement){ const c = rgb(getComputedStyle(x).backgroundColor); if(c.length === 3 || c[3] > 0) return c; } return [0, 0, 0]; };
+    const lum = c => { const v = c.slice(0, 3).map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+    return Math.min(...[...document.querySelectorAll(".sette-giorno.vuoto")].map(e => { const a = lum(rgb(getComputedStyle(e).color)), b = lum(fondo(e)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); })); });
+  check(cs >= 4.5, `150 scuro: contrasto dei giorni vuoti almeno AA (${cs.toFixed(2)}:1)`);
+  await pg.screenshot({ path:S + "/e2e/150-giorni-vuoti-dark.png" });
+  await pg.emulateMedia({ colorScheme:"light" });
+  /* il giorno con qualcosa si apre come prima */
+  await pg.locator(".sette-giorni>li").nth(2).locator("button.sette-giorno").click();
+  check(await pg.locator(".sette-cosa", { hasText:"Maria Antonietta" }).count() === 1, "150: il giorno con qualcosa si apre come prima");
+  check(await pg.evaluate(() => document.documentElement.scrollWidth <= 360), "150: a 360 px niente esce di lato");
+  check(!err.length, "150: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await c.close();
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }
