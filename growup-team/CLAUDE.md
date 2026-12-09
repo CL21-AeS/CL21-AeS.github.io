@@ -75,7 +75,7 @@
   Subito sotto (9 dicembre 2026, scelta di Stefano) **«La tua struttura reale»** (`vStrutturaReale`): lo stesso schema con i
   numeri veri, solo dalla mappa del mese in corso (data sotto il titolo), disegnato come una gerarchia che scorre di lato (app
   v175): «Tu» in alto, al centro e fermo, con i VP personali; sotto una riga sola che scorre con il dito, con la barra che scorre
-  insieme ai frontali (sotto «Tu» c'è sempre). Un pallino neutro da 70 px per ogni linea frontale della mappa (dentro i VP di
+  insieme ai frontali (sotto «Tu» c'è sempre); trascinarla non cambia scheda (`data-no-swipe`, v176). Un pallino neutro da 70 px per ogni linea frontale della mappa (dentro i VP di
   gruppo della linea con due decimali, «2.620,45», sempre su una riga, il carattere si riduce da 10.000 in su ma mai sotto gli
   11 px; sotto il nome intero su due righe, mai tagliato), colonne da 96 px, dal più alto; le linee a 0 VP in fondo, più chiare
   (contrasto AA). Se non stanno nello schermo il bordo destro sfuma e sotto c'è «N linee frontali · scorri →», altrimenti sono

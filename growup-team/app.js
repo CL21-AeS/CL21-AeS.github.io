@@ -2007,7 +2007,8 @@ function vModelloDuplicare(){
    vpLineaVeri) e sotto il nome intero su due righe. Dal più alto a sinistra; le linee a 0 VP in fondo, più chiare. Con poche
    linee che stanno nello schermo, niente scorrimento e frontali centrati. Niente euro, premi o animazioni. Un pallino apre la
    scheda; «Scegli le linee» apre il foglio con un interruttore «Mostra nello schema» per ogni linea (078, solo del partner:
-   la linea resta in tutto il resto dell'app). Senza la mappa del mese in corso, o senza linee, la card non c'è. */
+   la linea resta in tutto il resto dell'app). Senza la mappa del mese in corso, o senza linee, la card non c'è.
+   Trascinare il dito sulla riga dei frontali la fa scorrere e basta: non cambia scheda (data-no-swipe, scelta di Stefano). */
 function lineeStrutturaReale(){
   const m = meseDi(oggi()), n = numeriMese(m);
   if(!n.mappa || n.personali == null) return null;
@@ -2044,7 +2045,7 @@ function vStrutturaReale(){
     <p class="small struttura-mappa">${esc(testoMappa(x.n.mese, x.n.mappa))}</p>
     <div class="struttura-schema">
       <div class="struttura-tu${quante ? " con-linee" : ""}" role="img" aria-label="Tu, ${num2(x.n.personali)} VP personali"><b>Tu</b><span class="num${classeVp(num2(x.n.personali))}">${num2(x.n.personali)} VP</span></div>
-      ${quante ? `<div class="struttura-riga">
+      ${quante ? `<div class="struttura-riga" data-no-swipe>
         <ul class="struttura-linee${quante === 1 ? " una" : ""}" role="list" aria-label="Le tue ${quante === 1 ? "linea frontale" : `${num(quante)} linee frontali`}, dal più alto">${x.linee.map(pallino).join("")}</ul>
       </div>` : `<p class="small struttura-vuota">Tutte le linee sono nascoste dallo schema.</p>`}
     </div>

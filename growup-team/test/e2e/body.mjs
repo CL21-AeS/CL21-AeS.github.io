@@ -11260,6 +11260,21 @@ const controllaModello = async (pg, chi, vp) => {
     check(m.barra && m.giu >= m.rigaTop - 0.5 && m.lineaSu, `143: dalla linea di «Tu» alla barra e ai frontali, tutto collegato (${dove})`);
   }
   check(await card.locator(".struttura-riga").evaluate(r => r.classList.contains("in-fondo")), "143: in fondo il bordo non sfuma più");
+  /* trascinando il dito sulla riga dei frontali scorre solo il disegno: la scheda Obiettivo resta (scelta di Stefano); fuori dal
+     disegno il gesto cambia scheda come sempre */
+  const trascina143 = (sel, x1, x2) => pg.evaluate(([sel, x1, x2]) => { const el = document.querySelector(sel), r = el.getBoundingClientRect(), y = r.top + Math.min(40, r.height / 2);
+    const tocca = (tipo, x) => { const t = new Touch({ identifier:1, target:el, clientX:x, clientY:y });
+      el.dispatchEvent(new TouchEvent(tipo, { bubbles:true, cancelable:true, touches:tipo === "touchend" ? [] : [t], changedTouches:[t] })); };
+    tocca("touchstart", x1); tocca("touchmove", (x1 + x2) / 2); tocca("touchmove", x2); tocca("touchend", x2); }, [sel, x1, x2]);
+  await card.locator(".struttura-riga").evaluate(r => { r.scrollLeft = 0; });
+  for(const [verso, x1, x2] of [["verso sinistra", 320, 60], ["verso destra", 60, 320]]){
+    await trascina143("#app .card.struttura-reale .struttura-riga .pallino-linea:nth-child(2)", x1, x2); await pg.waitForTimeout(250);
+    check(await pg.locator("button[data-act=vista-obiettivo][aria-selected=true]").count() === 1 && await card.count() === 1,
+      `143: trascinando il dito sui frontali (${verso}) la scheda Obiettivo resta`);
+  }
+  await trascina143("#app .card.modello-duplicare", 320, 60); await pg.waitForTimeout(250);
+  check(await pg.locator("button[data-act=vista-io][aria-selected=true]").count() === 1, "143: fuori dal disegno il gesto cambia scheda come sempre");
+  await alObiettivo(pg); await card.waitFor(); await card.scrollIntoViewIfNeeded();
   /* da tastiera: Tab sui pallini, la riga scorre fino al pulsante che ha il fuoco */
   await card.locator(".struttura-riga").evaluate(r => { r.scrollLeft = 0; });
   await card.locator(".pallino-linea button").last().focus(); await pg.waitForTimeout(80);
