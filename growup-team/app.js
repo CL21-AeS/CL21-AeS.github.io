@@ -10152,11 +10152,9 @@ function vCasella(c, s, i, primaVuota){
   return `<li class="casella vuota c-scegli" data-i="${i}" data-act="casella-ferma"><span class="grow"><span class="casella-tipo">Casella libera</span>
       <b class="casella-nome">da scegliere</b></span><button class="btn small" data-act="strategia-cambia">Scegli</button></li>`;
 }
-function vCaselle(caselle, s, quante){
+function vCaselle(caselle, s){
   const vuote = caselle.map((c, i) => c.tipo === "nuova_linea" || c.tipo === "profondita" ? i : -1).filter(i => i >= 0);
-  const l = caselle.slice(0, quante == null ? caselle.length : quante);
-  return `<ul class="caselle">${l.map((c, i) => vCasella(c, s, i, i === vuote[0])).join("")}</ul>
-    ${caselle.length > l.length ? `<p class="small altre-caselle">altre ${caselle.length - l.length}</p>` : ""}`;
+  return `<ul class="caselle">${caselle.map((c, i) => vCasella(c, s, i, i === vuote[0])).join("")}</ul>`;
 }
 /* la barra delle 4 tappe (fino ad Argento); ogni stato anche senza colore: ✓ fatta, ● in corso */
 function vTappe4(s){
@@ -10228,7 +10226,7 @@ Object.assign(AZIONI, {
      apre niente, funziona solo il loro pulsante (Lista › o Scegli). Scelta di Stefano, 20 novembre 2026: prima il tocco
      passava alla card e apriva la strategia a schermo intero. */
   "casella-ferma"(){},
-  /* dalla card o dalla schermata intera: la scheda partner della persona (la schermata intera si chiude) */
+  /* dalla card: la scheda partner della persona */
   "strategia-scheda"(el){ st.sheet = null; st.strategiaModifica = false; AZIONI["apri-scheda"](el); }
 });
 /* ==== «Come aiutarlo a qualificare» nella scheda partner (scelta di Stefano, 20 novembre 2026) ====
@@ -10306,28 +10304,28 @@ function vStrategia(){
   let x;
   try{ x = strategiaAttuale(); }catch(e){ return ""; }
   const { s, caselle } = x;
-  if(!s.pronta) return `<div class="card strategia senza-mappa"><span class="eyebrow">La tua strategia</span>
+  if(!s.pronta) return `<div class="card strategia senza-mappa" id="strategia"><span class="eyebrow">La tua strategia</span>
     <p class="strategia-vuota">La tua strategia compare quando arriva la mappa.</p>
     <p class="small" style="margin:0">${esc(testoMappa(mesePrecedente(), null))}</p></div>`;
-  if(x.daScegliere) return `<div class="card strategia scegli">
+  if(x.daScegliere) return `<div class="card strategia scegli" id="strategia">
     <span class="eyebrow">La tua strategia</span>
     <h2 class="strategia-titolo">Come vuoi lavorare?</h2>
     <p class="small" style="margin:0">${num(s.attive)} linee frontali attive · ${esc(testoMappaStrategia(s.chiuso.mese, s.chiuso.datiAl))}</p>
     ${vModi(s, "strategia-modo")}
     ${vLineeStrategia(s, [])}
   </div>`;
-  /* la schermata intera si apre solo con «Vedi tutto ›» (scelta di Stefano, 20 novembre 2026): toccando il resto della card
-     non si apre niente; le righe delle persone aprono la loro scheda, le caselle da trovare solo il loro pulsante */
-  return `<div class="card strategia">
+  /* tutte le caselle stanno nella card (9 dicembre 2026, scelta di Stefano: «Vedi tutto ›» e la schermata intera, che
+     mostrava le stesse cose, non ci sono più). Toccando la card non si apre niente; le righe delle persone aprono la loro
+     scheda, le caselle da trovare solo il loro pulsante; «Cambia» apre il foglio per cambiare le caselle */
+  return `<div class="card strategia" id="strategia">
     <div class="spread"><span class="eyebrow">La tua strategia</span><span class="small">${num(caselle.length)} caselle</span></div>
     ${vDopoPtb(caselle)}
     <h2 class="strategia-titolo">${esc(titoloStrategia(caselle, s))}</h2>
     ${vTappe4(s)}
-    ${vCaselle(caselle, s, 3)}
+    ${vCaselle(caselle, s)}
     ${vInvitatoDaAiutare(caselle)}
     ${vLineeStrategia(s, caselle)}
-    <div class="strategia-piede"><button class="btn small" data-act="strategia-cambia">Cambia</button>
-      <button class="btn small" data-act="strategia-apri">Vedi tutto ›</button></div>
+    <div class="strategia-piede"><button class="btn small" data-act="strategia-cambia">Cambia</button></div>
   </div>`;
 }
 /* nella festa della partenza: «Ecco la tua strategia» */
@@ -10340,22 +10338,13 @@ function vStrategiaFesta(){
     <ul class="festa-caselle">${x.caselle.slice(0, 3).map(c => `<li><span class="casella-tipo">${esc(TIPI_CASELLA[c.tipo] || "Casella libera")}</span>
       <b>${c.tipo === "aiuta" ? esc((st.struttura.find(p => p.id === c.persona_id) || {}).nome || "") : "da trovare"}</b></li>`).join("")}</ul></div>`;
 }
-/* la schermata intera (un foglio a tutta altezza: Indietro lo chiude) */
+/* il foglio della strategia serve solo a «Cambia» (a tutta altezza: Indietro lo chiude). La schermata intera con le caselle
+   non c'è più (9 dicembre 2026): mostrava le stesse cose della card, che ora ha tutte le caselle. */
 function vSheetStrategia(sh){
   if(sh !== "strategia") return "";
-  const x = strategiaAttuale(), { s } = x;
-  if(!s.pronta) return `<div class="strategia-intera"><h2>La tua strategia</h2><p>La tua strategia compare quando arriva la mappa.</p>
-    <button class="btn ghost wide" data-act="chiudi">Chiudi</button></div>`;
-  if(st.strategiaModifica) return vStrategiaModifica(x);
-  return `<div class="strategia-intera">
-    <div class="spread strategia-cima"><span class="eyebrow">La tua strategia</span><button class="x" data-act="chiudi" aria-label="Chiudi">×</button></div>
-    ${x.daScegliere ? "" : vDopoPtb(x.caselle)}
-    <h2 class="strategia-titolo">${esc(x.daScegliere ? "Come vuoi lavorare?" : titoloStrategia(x.caselle, x.s))}</h2>
-    ${vTappe4(s)}
-    ${x.daScegliere ? vModi(s, "strategia-modo") : vCaselle(x.caselle, s) + vInvitatoDaAiutare(x.caselle)}
-    ${vLineeStrategia(s, x.daScegliere ? [] : x.caselle)}
-    <div class="row strategia-piede"><button class="btn grow" data-act="strategia-cambia">Cambia</button></div>
-  </div>`;
+  const x = strategiaAttuale();
+  if(!x.s.pronta || !st.strategiaModifica) return "";
+  return vStrategiaModifica(x);
 }
 /* «Cambia»: ogni casella si sceglie da un elenco; da Argento in su anche quante caselle (da 3 a 20) */
 /* «Cambia», una casella alla volta in due scelte (Stefano, 19 novembre 2026): prima la LINEA (nuova linea frontale o una mia
@@ -10444,12 +10433,14 @@ document.addEventListener("change", e => {
   if(nuovo) nuovo.focus({ preventScroll:true });
 });
 Object.assign(AZIONI, {
-  /* la strategia sta nella scheda Obiettivo (5 dicembre 2026): da qualsiasi posto la si apra, chiudendola si resta lì */
+  /* la strategia sta nella scheda Obiettivo (5 dicembre 2026): da qualsiasi posto la si apra si va lì, alla card (dal 9
+     dicembre 2026 non c'è più la schermata intera) */
   "strategia-apri"(){ if(st.vista !== "obiettivo"){ st.vista = "obiettivo"; st.sotto = null; st.target = null; }
-    st.strategiaModifica = false; st.strategiaBozza = null; st.sheet = "strategia"; render(); },
+    st.strategiaModifica = false; st.strategiaBozza = null; if(st.sheet === "strategia") st.sheet = null; render();
+    const c = document.getElementById("strategia"); if(c) c.scrollIntoView({ block:"start" }); },
   "strategia-cambia"(){ const x = strategiaAttuale();
     st.strategiaBozza = { n:x.caselle.length || x.s.caselle, caselle:x.caselle.slice() }; st.strategiaModifica = true; st.sheet = "strategia"; render(); },
-  "strategia-annulla"(){ st.strategiaModifica = false; st.strategiaBozza = null; render(); },
+  "strategia-annulla"(){ st.strategiaModifica = false; st.strategiaBozza = null; st.sheet = null; render(); },
   async "strategia-modo"(el){ const x = strategiaAttuale(), m = el.dataset.modo;
     if(m === "personalizza"){ st.strategiaBozza = { n:x.s.caselle, caselle:proposteModo(x.s, m) }; st.strategiaModifica = true; st.sheet = "strategia"; render(); return; }
     if(await salvaSceltaStrategia({ n:x.s.caselle, modo:m, caselle:proposteModo(x.s, m) })){ render(); toast("Strategia scelta: la cambi quando vuoi con «Cambia»"); } },
@@ -10457,7 +10448,7 @@ Object.assign(AZIONI, {
     b.caselle = proposteModo(x.s, el.dataset.modo, b.n); b.modo = el.dataset.modo; render(); },
   "strategia-meno"(){ leggiBozzaStrategia(); const b = st.strategiaBozza; b.n = Math.max(CASELLE_MIN, b.n - 1); render(); },
   "strategia-piu"(){ leggiBozzaStrategia(); const b = st.strategiaBozza, s = strategiaAttuale().s; b.n = Math.min(s.caselleMax, b.n + 1); render(); },
-  async "strategia-proposta"(){ if(!(await salvaSceltaStrategia(null))) return; st.strategiaModifica = false; st.strategiaBozza = null; render(); toast("Di nuovo le caselle proposte dalla mappa"); },
+  async "strategia-proposta"(){ if(!(await salvaSceltaStrategia(null))) return; st.strategiaModifica = false; st.strategiaBozza = null; st.sheet = null; render(); toast("Di nuovo le caselle proposte dalla mappa"); },
   "strategia-lista"(el){ st.motivoLista = el.dataset.motivo || null; if(st.sheet) chiudiSheet();
     st.vista = "persone"; st.sezPersone = "lista"; st.personaId = null; st.invitoId = null; render(); window.scrollTo(0, 0); }
 });
@@ -10466,7 +10457,7 @@ Object.assign(MODULI, {
     const b = st.strategiaBozza || { n:CASELLE_MIN };
     const caselle = caselleDalForm(f);
     if(!(await salvaSceltaStrategia({ n:b.n, modo:b.modo || null, caselle }))) return;
-    st.strategiaModifica = false; st.strategiaBozza = null; render(); toast("Caselle salvate");
+    st.strategiaModifica = false; st.strategiaBozza = null; st.sheet = null; render(); toast("Caselle salvate");
   }
 });
 /* la card si apre anche dalla tastiera (Invio o spazio), come un pulsante */
