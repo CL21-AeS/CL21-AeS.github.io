@@ -11216,6 +11216,70 @@ const controllaModello = async (pg, chi, vp) => {
   await c.close();
 }
 
+// 144. Le caselle da costruire nella lista di Oggi (9 dicembre 2026, scelta di Stefano): «Nuovo in profondità» e «Nuova linea
+//      frontale» della strategia compaiono anche in Oggi, ogni giorno finché la casella non è riempita: lo stesso riquadro della
+//      card (stesso testo, «Lista ›»), una riga per casella, subito dopo gli appuntamenti in ritardo, mai dentro «Altre N».
+//      Durante il percorso di partenza no. Con la prova (i Valenti, Luca) a 360 px, chiaro e scuro.
+{
+  const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
+  const pg = await c.newPage(); const err = [];
+  pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
+  await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });
+  await pg.goto(BASE + "prova/"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=valenti]");
+  await pg.locator(".testata h1").waitFor(); await pg.waitForTimeout(500);
+  // nella card della strategia: le caselle da costruire
+  await alObiettivo(pg); await pg.locator("#app .card.strategia").waitFor();
+  const testi = l => l.evaluateAll(x => x.map(e => e.innerText.replace(/\s+/g, " ").trim()));
+  const nellaCard = await testi(pg.locator("#app .card.strategia li.casella.c-profondita, #app .card.strategia li.casella.c-nuova"));
+  check(nellaCard.length >= 2, "144: i Valenti hanno caselle da costruire nella strategia (" + nellaCard.length + ")");
+  await pg.click("button[data-act=vista-io]"); await pg.locator(".lista-oggi").waitFor();
+  const lista = pg.locator(".lista-oggi");
+  const inOggi = await testi(lista.locator("li.casella"));
+  check(JSON.stringify(inOggi) === JSON.stringify(nellaCard), "144: in Oggi una riga per ogni casella da costruire, con lo stesso testo della card (" + inOggi.join(" / ") + ")");
+  check(await lista.locator("li.casella button[data-act=strategia-lista]").count() === nellaCard.length && await lista.locator("li.casella button.primary").count() === 1,
+    "144: ogni riga con il suo «Lista ›» (il primo pesca, come nella card)");
+  // posizione: dopo gli appuntamenti in ritardo, prima di tutto il resto; mai in «Altre N»
+  const ordine = await lista.locator(".oggi-righe>li").evaluateAll(l => l.map(x => x.classList.contains("casella") ? "C" : x.dataset.cat || "x"));
+  const primaC = ordine.indexOf("C"), ultimaC = ordine.lastIndexOf("C");
+  check(primaC >= 0 && ordine.slice(0, primaC).every(x => x === "1") && ordine.slice(primaC, ultimaC + 1).every(x => x === "C") && !ordine.slice(ultimaC + 1).some(x => x === "1"),
+    "144: le caselle subito dopo gli appuntamenti in ritardo (" + ordine.join(",") + ")");
+  check(await lista.locator(".oggi-riga").count() <= 5, "144: le caselle non contano nelle 5 righe");
+  if(await lista.locator(".oggi-altre").count()){ await lista.locator(".oggi-altre").click();
+    check(await lista.locator("li.casella").count() === nellaCard.length, "144: aprendo «Altre N» le caselle restano quelle (mai dentro «Altre N»)");
+    await lista.locator(".oggi-altre").click(); }
+  const capo144 = await aCapoIn(lista, ".casella-tipo");
+  check(!capo144.length && await pg.evaluate(() => document.documentElement.scrollWidth <= 360), "144: a 360 px niente esce di lato (" + capo144.join("; ") + ")");
+  for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80);
+    await pg.evaluate(() => scrollTo(0, 0)); await pg.screenshot({ path:S + `/e2e/144-caselle-oggi-${tema}.png`, fullPage:true }); }
+  await pg.emulateMedia({ colorScheme:"light" });
+  // toccando il riquadro non si apre niente; «Lista ›» apre la Lista con il motivo, come nella card
+  await lista.locator("li.casella .casella-tipo").first().click(); await pg.waitForTimeout(200);
+  check(await pg.locator("button[data-act=vista-io][aria-selected=true]").count() === 1 && !(await pg.locator(".sheet").count()), "144: toccando il riquadro non si apre niente");
+  await lista.locator("li.casella button[data-act=strategia-lista]").first().click(); await pg.waitForTimeout(300);
+  check(await pg.locator(".card.motivo-lista").count() === 1 && /per la tua strategia/i.test(await pg.locator(".card.motivo-lista").innerText()),
+    "144: «Lista ›» apre la Lista con «Per la tua strategia», come dalla card");
+  // finché la casella non è riempita: riempita con «Cambia», sparisce anche da Oggi
+  await alObiettivo(pg); await pg.locator("#app .card.strategia button[data-act=strategia-cambia]").click();
+  await pg.locator(".sheet form[data-form=strategia]").waitFor();
+  const fs = pg.locator(".sheet fieldset.casella-scelta");
+  const vals = await fs.evaluateAll(l => l.map(f => { const li = f.querySelector("select.sel-linea").value, chi = f.querySelector("select.sel-chi"); return [li, chi ? chi.value : ""]; }));
+  const k = vals.findIndex(([li, chi]) => li === "nuova" || chi === "prof");
+  const altra = await fs.nth(k).locator("select.sel-linea option").evaluateAll(o => o.map(x => x.value).filter(v => v && v !== "nuova"));
+  await fs.nth(k).locator("select.sel-linea").selectOption(altra[0]); await pg.waitForTimeout(150);
+  const chi = await fs.nth(k).locator("select.sel-chi option").evaluateAll(o => o.map(x => x.value).filter(v => v !== "prof"));
+  await fs.nth(k).locator("select.sel-chi").selectOption(chi[0]);
+  await pg.click(".sheet form[data-form=strategia] button.primary"); await pg.locator(".sheet").waitFor({ state:"detached" });
+  await pg.click("button[data-act=vista-io]"); await pg.locator(".lista-oggi").waitFor();
+  check(await lista.locator("li.casella").count() === nellaCard.length - 1, "144: la casella riempita con «Cambia» esce anche da Oggi");
+  // durante il percorso di partenza no (Luca, appena entrato)
+  await pg.click(".prova-barra [data-prova=scegli]"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=luca]"); await pg.waitForTimeout(800);
+  check(!(await pg.locator("#app li.casella").count()), "144: durante il percorso di partenza nessuna casella in Oggi");
+  check(!err.length, "144: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await c.close();
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }

@@ -8870,8 +8870,20 @@ function rigaOggi(r){
       ${r.motivo ? `<span class="small oggi-motivo">${r.motivo}</span>` : ""}</button>
     ${r.azione || ""}</li>`;
 }
+/* Le caselle della strategia da costruire («Nuovo in profondità», «Nuova linea frontale»: 9 dicembre 2026, scelta di
+   Stefano) nella lista di Oggi, ogni giorno finché la casella non è riempita: lo stesso riquadro della card «La tua
+   strategia» (vCasella, con «Lista ›»), una riga per casella, subito dopo gli appuntamenti in ritardo. Non contano nelle 5
+   righe e non finiscono mai in «Altre N». Solo fuori dal percorso di partenza (la lista unica c'è solo lì). */
+function caselleOggi(){
+  if(percorsoAttivo()) return "";
+  let x;
+  try{ x = strategiaAttuale(); }catch(e){ return ""; }
+  if(!x || !x.s.pronta || x.daScegliere) return "";
+  const da = x.caselle.map((c, i) => ({ c, i })).filter(y => y.c.tipo === "nuova_linea" || y.c.tipo === "profondita");
+  return da.map((y, k) => vCasella(y.c, x.s, y.i, k === 0)).join("");
+}
 function vListaOggi(){
-  const { ap, g, righe } = righeOggi();
+  const { ap, g, righe } = righeOggi(), caselle = caselleOggi();
   /* il Seguimi: quante azioni fatte si salvano come prima (l'upline vede i numeri se la persona lo condivide) */
   if(g){ const r = riepilogoOggi(g);
     if(r.fatte !== g.fatte || JSON.stringify(r.per) !== JSON.stringify(g.per_tipo || {})){
@@ -8880,14 +8892,16 @@ function vListaOggi(){
   const tutte = !!st.oggiTutte, viste = tutte ? righe : righe.slice(0, RIGHE_OGGI), altre = righe.length - viste.length;
   const daFareIds = righe.filter(r => !r.fatta).map(r => r.id).concat([...ap.ids]), conto = contaFatteOggi(daFareIds, righe.filter(r => r.fatta).map(r => r.id));
   const abitudini = vAbitudiniOggi(), cima = conAppuntamenti(ap, ap.cima ? vAppuntamentoCima(ap.cima) : "");
-  const vuota = !righe.length && !ap.cima && !ap.dopo;
+  const vuota = !righe.length && !ap.cima && !ap.dopo && !caselle;
+  /* le caselle da costruire subito dopo gli appuntamenti in ritardo (cat 1) */
+  const ritardo = viste.filter(r => r.cat === 1 && !r.fatta).length;
   /* il «?» di «Da seguire oggi» (chi compare e perché) resta, accanto al conto, quando nella lista c'è qualcuno del gruppo */
   const ds = righe.some(r => r.ds);
   return `<div class="card oggi-lista lista-oggi">
     ${cima}
     ${vuota ? `<button class="riga-apri oggi-vuota" data-act="guida-vai" data-dove="lista"><span class="grow">Oggi nessuno da sentire. Scegli qualcuno dalla tua Lista</span>
       <span class="fr" aria-hidden="true">›</span></button>` : ""}
-    ${viste.length || abitudini ? `<ul class="oggi-righe">${viste.map(rigaOggi).join("")}${abitudini}</ul>` : ""}
+    ${viste.length || abitudini || caselle ? `<ul class="oggi-righe">${viste.slice(0, ritardo).map(rigaOggi).join("")}${caselle}${viste.slice(ritardo).map(rigaOggi).join("")}${abitudini}</ul>` : ""}
     ${altre > 0 ? `<button class="riga-apri oggi-altre" data-act="oggi-tutte" aria-expanded="false"><span class="grow">Altre ${num(altre)}</span><span class="fr" aria-hidden="true">›</span></button>`
       : tutte && righe.length > RIGHE_OGGI ? `<button class="riga-apri oggi-altre" data-act="oggi-tutte" aria-expanded="true"><span class="grow">Mostra meno</span><span class="fr" aria-hidden="true">▴</span></button>` : ""}
     ${conto.tot || ds ? `<p class="small oggi-conto con-aiuto">${conto.tot ? `${num(conto.fatte)} su ${num(conto.tot)} fatte` : ""}${

@@ -27,7 +27,9 @@
   (`vStrisciaOggi`: VP e data della mappa, per i leader VP di gruppo e %, contatti e piani della settimana sull'obiettivo,
   la serie in settimane) che apre «Il mio mese»; poi **una lista sola** (`righeOggi` / `vListaOggi`): l'appuntamento in
   cima e la riga grigia come prima, poi al massimo 5 righe e «Altre N ›», in quest'ordine: in ritardo → gruppo (i motivi
-  di «Da seguire oggi», le persone che aiuti, le linee vicine) → clienti → Lista → complimenti. Ogni persona una volta
+  di «Da seguire oggi», le persone che aiuti, le linee vicine) → clienti → Lista → complimenti. Subito dopo gli appuntamenti in
+  ritardo, fuori dal conto delle 5 e mai in «Altre N», una riga per ogni casella della strategia da costruire («Nuovo in
+  profondità», «Nuova linea frontale»: lo stesso riquadro della card, `vCasella`, con «Lista ›»; `caselleOggi`, 9 dicembre 2026). Ogni persona una volta
   sola, il motivo sotto il nome, le azioni di sempre (Fatto, × «Togli dalla scheda Oggi»; «Più tardi» resta
   sull'appuntamento in cima, per gli altri c'è l'agenda nella scheda della persona). Le abitudini in una riga a parte
   (non contano nelle 5), «N su M fatte» sotto la lista; vuota: «Oggi nessuno da sentire. Scegli qualcuno dalla tua
