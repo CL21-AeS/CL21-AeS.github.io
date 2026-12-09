@@ -241,6 +241,28 @@ button.x:hover{background:var(--bg)}
 .modello text{fill:var(--modello-testo);font-family:var(--f-testo);font-size:13px;font-weight:700;text-anchor:middle;dominant-baseline:central;white-space:nowrap}
 .modello text.tu{font-size:18px;font-weight:800}
 .modello-testo{margin:12px 0 0;font-size:15px;line-height:1.45;color:var(--ink)}
+/* «La tua struttura reale» (pagina Obiettivo): lo schema con i numeri veri, neutro come il modello, senza animazioni */
+.struttura-mappa{margin:2px 0 0}
+.struttura-tu{display:flex;flex-direction:column;align-items:center;justify-content:center;width:76px;height:76px;margin:12px auto 0;
+  border-radius:50%;background:var(--modello-fondo);border:2px solid var(--modello-bordo);color:var(--modello-testo);position:relative}
+.struttura-tu b{font-size:18px;font-weight:800;line-height:1.1}
+.struttura-tu .num{font-size:13px;font-weight:700;white-space:nowrap}
+.struttura-tu::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:12px;background:var(--modello-linea)}
+.struttura-linee{list-style:none;margin:12px 0 0;padding:12px 0 0;border-top:2px solid var(--modello-linea);
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px}
+.pallino-linea{position:relative;min-width:0}
+.pallino-apri{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;padding:0;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer}
+span.pallino-apri{cursor:default}
+.pallino-vp{display:flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;
+  background:var(--modello-fondo);border:2px solid var(--modello-bordo);color:var(--modello-testo);font-size:14px;font-weight:700;white-space:nowrap}
+.pallino-nome{max-width:100%;font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pallino-nascondi{position:absolute;top:-6px;right:-2px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;
+  padding:0;border:0;border-radius:50%;background:none;color:var(--ink2);cursor:pointer}
+.struttura-vuota{margin:12px 0 0}
+.struttura-nascoste{margin-top:12px}
+.struttura-nascoste-l{list-style:none;margin:0;padding:0}
+.struttura-nascoste-l li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.struttura-nascoste-l .grow{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .percorso{list-style:none;margin:10px 0 0;padding:0}
 .percorso>li{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .percorso>li:first-child{border-top:0}

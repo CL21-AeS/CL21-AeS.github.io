@@ -174,6 +174,9 @@ Nel progetto: **SQL Editor → New query**. Incolla e lancia, **in quest'ordine*
      Per toglierla: `supabase/076_mappa_gia_presente_togli.sql`
 41y. `supabase/077_niente_promemoria_import.sql` — la notifica del mattino senza «il report mappe ha N giorni»: il promemoria
      dell'import ora lo vede solo l'admin, nell'app. Per toglierla: `supabase/077_niente_promemoria_import_togli.sql`
+41z. `supabase/078_schema_linee_nascoste.sql` — le linee nascoste dallo schema «La tua struttura reale» (scheda Obiettivo):
+     solo del partner (RLS), solo sue linee frontali; si cancellano da sole se la linea esce dalla mappa o cambia sponsor.
+     Per toglierla: `supabase/078_schema_linee_nascoste_togli.sql`
 41n. `supabase/055b_contatti_cron.sql` — l'attività pianificata della cancellazione, ogni notte (solo su Supabase, come la 050b)
 42. `supabase/010_etichette.sql` — le soglie delle etichette del gruppo (Non aggiorna, Contatti / Piani / VP sotto soglia)
 20. `supabase/006b_chiusura_pianificata.sql` — non serve più: dal 4 dicembre 2026 non c'è un termine del giorno 5 (075b la ferma)
