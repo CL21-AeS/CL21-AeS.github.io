@@ -32,7 +32,7 @@
 <style>
 :root{
   /* Stile H · Smeraldo e rame (scelto il 16 ottobre 2026; tavola in design/tavola-grafica.html) */
-  --bg:#f6f3ec; --card:#ffffff; --ink:#10231c; --ink2:#4f5f58; --ink3:#5f6c66;
+  --bg:#f6f3ec; --card:#ffffff; --ink:#10231c; --ink2:#4f5f58; --ink3:#5f6c66; --ink-vuoto:#6b7771;
   --line:#e7e0d2; --accent:#0a3a2c; --accent-ink:#f7f0e3; --accent-wash:#e6efe9;
   --verde:#127256; --giallo:#8a5f00; --rosso:#b42318; --stella:#a8742a;
   --rame:#c26a3d; --rame2:#d98b4f; --eb:#a8552b; --traccia:#efe8da;
@@ -57,7 +57,7 @@
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --bg:#07130e; --card:#0f1f18; --ink:#eef5f0; --ink2:#a7b8ae; --ink3:#869890;
+    --bg:#07130e; --card:#0f1f18; --ink:#eef5f0; --ink2:#a7b8ae; --ink3:#869890; --ink-vuoto:#7a8c84;
     --line:#1f3329; --accent:#f08a4b; --accent-ink:#07130e; --accent-wash:#16291f;
     --verde:#34c08f; --giallo:#e2b45a; --rosso:#ff7b6b; --stella:#e2b45a;
     --rame:#e08a5a; --rame2:#f0a76f; --eb:#e2a46f; --traccia:#1c2e25;
@@ -73,7 +73,7 @@
   }
 }
 :root[data-theme="dark"]{
-  --bg:#07130e; --card:#0f1f18; --ink:#eef5f0; --ink2:#a7b8ae; --ink3:#869890;
+  --bg:#07130e; --card:#0f1f18; --ink:#eef5f0; --ink2:#a7b8ae; --ink3:#869890; --ink-vuoto:#7a8c84;
   --line:#1f3329; --accent:#f08a4b; --accent-ink:#07130e; --accent-wash:#16291f;
   --verde:#34c08f; --giallo:#e2b45a; --rosso:#ff7b6b; --stella:#e2b45a;
   --rame:#e08a5a; --rame2:#f0a76f; --eb:#e2a46f; --traccia:#1c2e25;
@@ -617,7 +617,12 @@ p.con-aiuto{display:flex}
 .sette-giorni{list-style:none;margin:0;padding:0}
 .sette-giorni>li{border-top:1px solid var(--line)}
 .sette-giorno{display:flex;width:100%;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer}
-.sette-giorno.vuoto{color:var(--ink3);cursor:default}
+/* un giorno senza niente da fare: una riga sottile, più bassa, testo piccolo e grigio chiaro (contrasto AA: 4,66:1 in chiaro,
+   4,81:1 in scuro sul fondo della card), senza linea sopra se viene dopo un altro giorno vuoto; non si tocca */
+.sette-giorni>li.vuoto+li.vuoto{border-top:0}
+.sette-giorno.vuoto{min-height:0;padding:1px 0;font-size:12px;line-height:16px;color:var(--ink-vuoto);cursor:default}
+.sette-giorni>li.vuoto:first-child .sette-giorno.vuoto,.sette-giorni>li:not(.vuoto)+li.vuoto .sette-giorno.vuoto{padding-top:4px}
+.sette-giorni>li.vuoto:has(+li:not(.vuoto)) .sette-giorno.vuoto,.sette-giorni>li.vuoto:last-child .sette-giorno.vuoto{padding-bottom:4px}
 .sette-giorno .grow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sette-cose{list-style:none;margin:0 0 8px;padding:0 0 0 12px;border-left:2px solid var(--line)}
 /* una cosa del giorno: l'ora e il nome sulla prima riga (si taglia con «…» solo il nome), il motivo sotto, in piccolo e sempre intero */

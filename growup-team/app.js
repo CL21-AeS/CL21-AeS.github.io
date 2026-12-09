@@ -9029,7 +9029,7 @@ function vProssimiSette(){
       <span class="fr" aria-hidden="true">${aperto ? "▴" : "▾"}</span></button>
     ${aperto ? `<ul class="sette-giorni">${giorni.map(d => { const l = cosePrevisteIl(d), su = st.setteGiorno === d && l.length;
       const testo = `${esc(giornoCorto(d))} · ${l.length ? plur(l.length, "cosa", "cose") : "niente in agenda"}`;
-      return `<li>${l.length ? `<button class="sette-giorno" data-act="sette-giorno" data-d="${d}" aria-expanded="${!!su}"><span class="grow">${testo}</span>
+      return `<li${l.length ? "" : ` class="vuoto"`}>${l.length ? `<button class="sette-giorno" data-act="sette-giorno" data-d="${d}" aria-expanded="${!!su}"><span class="grow">${testo}</span>
         <span class="fr" aria-hidden="true">${su ? "▴" : "▾"}</span></button>` : `<span class="sette-giorno vuoto">${testo}</span>`}
         ${su ? `<ul class="sette-cose">${l.map(x => `<li><button class="sette-cosa" data-act="${x.act}" data-id="${esc(x.id)}"${attrPerche(giornoCorto(d), x.segno, esc([x.quando, x.per].filter(Boolean).join(" · ")), x.card)}><span class="sette-nome">${x.quando ? `<span class="sette-ora">${esc(x.quando)}</span>` : ""}<b>${esc(x.nome)}</b></span>
           <span class="small sette-motivo">${esc(x.per)}</span></button></li>`).join("")}</ul>` : ""}</li>`; }).join("")}</ul>` : ""}`;
