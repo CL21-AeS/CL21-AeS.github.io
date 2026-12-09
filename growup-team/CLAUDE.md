@@ -31,18 +31,18 @@
   di «Da seguire oggi», le persone che aiuti, le linee vicine) → clienti → Lista → complimenti. Subito dopo gli appuntamenti in
   ritardo, fuori dal conto delle 5 e mai in «Altre N», una riga per ogni casella della strategia da costruire («Nuovo in
   profondità», «Nuova linea frontale»: lo stesso riquadro della card, `vCasella`, con «Lista ›»; `caselleOggi`, 9 dicembre 2026). Ogni persona una volta
-  sola, il motivo sotto il nome, le azioni di sempre (Fatto, × «Togli dalla scheda Oggi»; «Più tardi» resta
+  sola, il motivo sotto il nome (sempre intero: se serve va su due o più righe, mai tagliato; si taglia con «…» solo il nome), le azioni di sempre (Fatto, × «Togli dalla scheda Oggi»; «Più tardi» resta
   sull'appuntamento in cima, per gli altri c'è l'agenda nella scheda della persona). Le abitudini in una riga a parte
   (non contano nelle 5), «N su M fatte» sotto la lista; vuota: «Oggi nessuno da sentire. Scegli qualcuno dalla tua
   Lista ›». In fondo alla lista una riga **«Prossimi 7 giorni»** (`vProssimiSette`, 9 dicembre 2026) che si apre su 7 righe
   chiuse, una per giorno da domani («Gio 10 dic · 2 cose» / «… · niente in agenda»); un giorno aperto mostra solo le cose da
-  fare (appuntamenti e passi in agenda con ora, nome e per cosa; clienti che quel giorno entrano tra quelli da sentire; l'ultimo
+  fare (ora e nome sulla prima riga, il motivo sotto, intero, come nella lista: appuntamenti e passi in agenda con ora, nome e per cosa; clienti che quel giorno entrano tra quelli da sentire; l'ultimo
   giorno per il primo ordine di un nuovo che segui: `cosePrevisteIl`), ognuna apre la scheda; niente numeri né riepiloghi.
   In fondo una cosa sola (la domanda del giorno o «Per iniziare», `vInFondo`). Le azioni del Seguimi («Da fare
   oggi») entrano nella stessa lista solo per chi ha scelto «Seguimi giorno per giorno» nel **Profilo** (dove c'è anche
   la scelta di condividere con l'upline). Nel percorso di partenza la scheda Oggi resta quella di prima. **Regola**: la scheda Oggi
   sta in circa una schermata a 360 px, al massimo una e mezza (lo controlla la sezione 141 dei test con Giulia «Due mesi
-  dopo» e i Valenti: niente doppioni, niente testi a capo). Una cosa nuova per la scheda Oggi va in «Il mio mese», nella
+  dopo» e i Valenti: niente doppioni; nome, etichetta e «Fatto» non vanno a capo, il motivo sì, 9 dicembre 2026). Una cosa nuova per la scheda Oggi va in «Il mio mese», nella
   scheda della persona o come motivo di una riga, non in un riquadro in più. Misure e come tornare indietro: `STATO.md`,
   «La scheda Oggi semplice». L'«Analisi della persona» è una pagina a parte, aperta solo a richiesta (da «Il mio mese» e dalla scheda
   partner): solo dati, senza calcoli né consigli.

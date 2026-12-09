@@ -10131,9 +10131,11 @@ const controllaModello = async (pg, chi, vp) => {
   const tag = async nome => (await li(nome).locator(".oggi-nome .pill").innerText()).trim();
   check(await tag("Ema Promo") === "✓ Complimento" && await tag("Anna Sotto") === "! Da sentire" && await tag("Gina Ventitré") === "! Da sentire" && await tag("Olga Scaduta") === "! Da sentire",
     "128: in Io: «✓ Complimento» per la promozione, «! Da sentire» per sotto i 50, preavviso e non fatto");
-  // nella lista di oggi ogni riga sta su due righe fisse: il nome con la parola, sotto il motivo (troncato se lungo)
-  const aCapo = await aCapoIn(box, ".oggi-nome b, .oggi-nome .pill, .oggi-motivo");
-  check(!aCapo.length && await page.evaluate(() => document.documentElement.scrollWidth <= 360), "128: a 360 px niente scorrimento di lato, nome e parola su una riga (" + aCapo.join(" | ") + ")");
+  // nella lista di oggi il nome con la parola su una riga, sotto il motivo intero (dal 9 dicembre 2026 può andare a capo, mai tagliato)
+  const aCapo = await aCapoIn(box, ".oggi-nome b, .oggi-nome .pill");
+  const tagliati = await box.locator(".oggi-motivo").evaluateAll(l => l.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim()));
+  check(!aCapo.length && !tagliati.length && await page.evaluate(() => document.documentElement.scrollWidth <= 360),
+    "128: a 360 px niente scorrimento di lato, nome e parola su una riga, motivo intero (" + aCapo.concat(tagliati).join(" | ") + ")");
   const ritagli = { light:[], dark:[] };
   await page.evaluate(() => { window.scrollTo(0, 0); const x = document.createElement("style"); x.id = "foto128"; x.textContent = ".azioni{visibility:hidden}"; document.head.appendChild(x); });
   await page.waitForTimeout(80);
@@ -11036,7 +11038,8 @@ const controllaModello = async (pg, chi, vp) => {
 // 141. Scheda Oggi semplice, punto 5 (5 dicembre 2026): la nuova scheda Oggi fuori dal percorso di partenza. Tre parti: la
 //      striscia in cima (apre «Il mio mese»), UNA lista (appuntamento in cima, al massimo 5 righe e «Altre N ›», ogni persona
 //      una volta, l'ordine dei motivi, «N su M fatte»), in fondo una cosa sola. Niente più «Da fare oggi», binari o «Da seguire
-//      oggi». Con Giulia «Due mesi dopo» e i Valenti a 360 px: circa una schermata, niente testi a capo, nessun doppione.
+//      oggi». Con Giulia «Due mesi dopo» e i Valenti a 360 px: circa una schermata, nessun doppione; nome, etichetta e Fatto non
+//      vanno a capo, il motivo sotto il nome sì (9 dicembre 2026: sempre intero, mai tagliato).
 {
   const ritagli = { light:[], dark:[] };
   const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
@@ -11049,14 +11052,17 @@ const controllaModello = async (pg, chi, vp) => {
     const card = [...app.querySelectorAll(".card")].filter(c => !c.parentElement.closest(".card")).map(c => c.className);
     const ids = [...app.querySelectorAll(".lista-oggi [data-id]")].filter(e => e.matches(".oggi-riga, .appuntamento-cima .prossima-titolo, .riga-appuntamento")).map(e => e.dataset.id);
     const cat = [...app.querySelectorAll(".oggi-riga:not(.fatta)")].map(e => Number(e.dataset.cat));
-    const aCapo = [...app.querySelectorAll(".striscia-oggi small, .striscia-oggi b, .oggi-nome b, .oggi-motivo, .oggi-riga .btn, .abitudine-oggi, .oggi-conto, .oggi-altre .grow")]
+    /* il motivo sotto il nome può andare a capo (9 dicembre 2026, scelta di Stefano), ma non si taglia mai */
+    const tagliati = [...app.querySelectorAll(".oggi-motivo")].filter(e => e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === "ellipsis")
+      .map(e => e.textContent.trim().slice(0, 30));
+    const aCapo = [...app.querySelectorAll(".striscia-oggi small, .striscia-oggi b, .oggi-nome b, .oggi-riga .btn, .oggi-riga .pill, .abitudine-oggi, .oggi-conto, .oggi-altre .grow")]
       .filter(e => { const g = document.createRange(); g.selectNodeContents(e);   // le righe vere del testo, non l'altezza del pulsante
         const t = [...g.getClientRects()].filter(r => r.width > 1).map(r => r.bottom);   // testi più piccoli accanto non contano
         return t.length > 1 && Math.max(...t) - Math.min(...t) > parseFloat(getComputedStyle(e).fontSize) * 0.9; })
       .map(e => e.textContent.trim().slice(0, 30));
     const fuori = [...app.querySelectorAll("*")].filter(e => e.getBoundingClientRect().right > 360.5).length;
     const alto = document.documentElement.scrollHeight - (barra ? barra.getBoundingClientRect().height : 0);
-    return { card, ids, cat, aCapo, fuori, alto, righe:app.querySelectorAll(".oggi-riga").length };
+    return { card, ids, cat, aCapo, tagliati, fuori, alto, righe:app.querySelectorAll(".oggi-riga").length };
   });
   const controlla = async chi => {
     const e = await esame();
@@ -11066,7 +11072,8 @@ const controllaModello = async (pg, chi, vp) => {
     check(e.ids.length === new Set(e.ids).size, `141 ${chi}: nessuna persona due volte (${e.ids.join(",")})`);
     check(e.righe <= 5, `141 ${chi}: al massimo 5 righe (${e.righe})`);
     check(e.cat.every((x, i) => !i || x >= e.cat[i - 1]), `141 ${chi}: l'ordine dei motivi (${e.cat.join(",")})`);
-    check(!e.aCapo.length && !e.fuori, `141 ${chi}: a 360 px niente va a capo o esce (${e.aCapo.join(" | ")})`);
+    check(!e.aCapo.length && !e.fuori, `141 ${chi}: a 360 px nome, etichetta e Fatto non vanno a capo e niente esce (${e.aCapo.join(" | ")})`);
+    check(!e.tagliati.length, `141 ${chi}: il motivo sempre intero, mai tagliato con «…» (${e.tagliati.join(" | ")})`);
     check(e.alto <= 780 * 1.5, `141 ${chi}: al massimo una schermata e mezza (${e.alto} px, ${(e.alto / 780).toFixed(1)} schermate)`);
     check(await pg.locator(".per-iniziare, .domanda-installa, .domanda-notifiche, .domanda-condividi, .domanda-obiettivi").count() <= 1, `141 ${chi}: in fondo una cosa sola`);
     return e;
@@ -11314,12 +11321,14 @@ const controllaModello = async (pg, chi, vp) => {
   const due = lista.locator(".sette-giorni>li").nth(1);
   check(/· [2-9] cose$/.test(righe[1]), "145: tra 2 giorni almeno 2 cose (" + righe[1] + ")");
   await due.locator("button.sette-giorno").click();
-  const cose = await due.locator(".sette-cosa").evaluateAll(l => l.map(x => x.innerText.replace(/\s+/g, " ").trim()));
+  /* l'ora e il nome sulla prima riga, il motivo sotto (9 dicembre 2026) */
+  const cose = await due.locator(".sette-cosa").evaluateAll(l => l.map(x => x.querySelector(".sette-nome").innerText.replace(/\s+/g, " ").trim() + " · "
+    + x.querySelector(".sette-motivo").innerText.replace(/\s+/g, " ").trim()));
   check(cose.includes("alle 21 Luigi Brenna · Piano"), "145: l'appuntamento con l'ora, il nome e per cosa (" + cose.join(" / ") + ")");
   check(cose.some(x => /^Beppe Usai · Come si è trovato con /.test(x)), "145: il cliente da sentire quel giorno (" + cose.join(" / ") + ")");
   check(cose[0].startsWith("alle "), "145: prima le cose con l'ora");
   check(!/€|VP|obiettiv|%/.test(await lista.locator(".sette-giorni").innerText()), "145: niente numeri, obiettivi o riepiloghi");
-  const capo145 = await aCapoIn(lista, ".sette-giorno, .sette-cosa, .sette-apri .grow");
+  const capo145 = await aCapoIn(lista, ".sette-giorno, .sette-nome, .sette-apri .grow");
   check(!capo145.length && await pg.evaluate(() => document.documentElement.scrollWidth <= 360), "145: a 360 px niente a capo o fuori (" + capo145.join("; ") + ")");
   for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80);
     await apri.scrollIntoViewIfNeeded(); await pg.evaluate(() => scrollBy(0, -120)); await pg.screenshot({ path:S + `/e2e/145-prossimi-sette-${tema}.png` }); }
@@ -11360,6 +11369,71 @@ const controllaModello = async (pg, chi, vp) => {
   for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80);
     await pg.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await pg.waitForTimeout(80); await pg.screenshot({ path:S + `/e2e/147-in-corso-${tema}.png` }); }
   check(!err.length, "147: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await c.close();
+}
+
+// 148. Il motivo sempre leggibile (9 dicembre 2026, scelta di Stefano): nella lista di Oggi e in «Prossimi 7 giorni» (giorno aperto)
+//      il nome sulla prima riga (si taglia con «…» solo il nome), il motivo sotto, in piccolo, sempre intero (anche su due o più
+//      righe); «Fatto» e l'etichetta restano al loro posto e non vanno a capo. Con un nome lungo di prova («Maria Antonietta Bianchi
+//      Ferraresi»): Marisa Leone dei Valenti rinominata (la sua riga «La aiuti» ha il motivo più lungo) e la persona della prova in
+//      agenda tra 3 giorni. A 360 px, chiaro e scuro.
+{
+  const LUNGO = "Maria Antonietta Bianchi Ferraresi";
+  const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
+  const pg = await c.newPage(); const err = [];
+  pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
+  await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });
+  await pg.goto(BASE + "prova/"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=valenti]");
+  await pg.locator(".lista-oggi").waitFor(); await pg.waitForTimeout(300);
+  check(await pg.evaluate(n => window.__DB.persone.some(p => p.nome === n && p.proprietario === "X"), LUNGO), "148: nella prova dei Valenti c'è un nome lungo nella Lista");
+  await pg.evaluate(n => { window.__DB.partners.find(p => p.id === "xml").nome = n; }, LUNGO);
+  await pg.waitForTimeout(2200); await pg.reload(); await pg.locator(".lista-oggi").waitFor(); await pg.waitForTimeout(400);
+  /* una riga: il nome su una riga sola (tagliato o no), il motivo sotto e intero, etichetta e pulsanti su una riga e dentro i 360 px */
+  const esamina = (sel, nome, motivo, extra) => pg.locator(sel).evaluate((r, [nome, motivo, extra]) => {
+    const n = r.querySelector(nome), m = r.querySelector(motivo), righe = e => { const g = document.createRange(); g.selectNodeContents(e);   // come aCapoIn
+      const rr = [...g.getClientRects()].filter(x => x.width > 1).sort((x, y) => x.top - y.top);
+      let k = rr.length ? 1 : 0, fondo = rr.length ? rr[0].bottom : 0;
+      for(const x of rr){ if(x.top >= fondo - 2){ k++; fondo = x.bottom; } else fondo = Math.max(fondo, x.bottom); } return k; };
+    const altri = [...r.querySelectorAll(extra)];
+    return { nomeRighe:righe(n), nomeTagliato:n.scrollWidth > n.clientWidth + 1, sotto:m.getBoundingClientRect().top >= n.getBoundingClientRect().bottom - 1,
+      motivoIntero:m.scrollWidth <= m.clientWidth + 1 && getComputedStyle(m).textOverflow !== "ellipsis", motivoRighe:righe(m), motivo:m.textContent.trim(),
+      altriUnaRiga:altri.every(e => righe(e) <= 1), dentro:[...r.querySelectorAll("*")].every(e => e.getBoundingClientRect().right <= 360.5), altri:altri.length };
+  }, [nome, motivo, extra]);
+  const rigaOggi = `.oggi-riga[data-id=xml]`;
+  check(await pg.locator(rigaOggi).count() === 1, "148: Maria Antonietta (ex Marisa) nella lista di Oggi");
+  const o = await esamina(rigaOggi, ".oggi-nome b", ".oggi-motivo", ".pill, .btn");
+  check(o.nomeRighe === 1 && o.nomeTagliato, "148 Oggi: il nome lungo su una riga, tagliato con «…»");
+  check(o.sotto && o.motivoIntero && o.motivoRighe >= 2 && /mancano 3 linee da almeno 200 VP$/.test(o.motivo), `148 Oggi: il motivo sotto il nome, intero su ${o.motivoRighe} righe (${o.motivo})`);
+  check(o.altri === 2 && o.altriUnaRiga && o.dentro, "148 Oggi: «La aiuti» e «Fatto» non vanno a capo, niente fuori dai 360 px");
+  check(await pg.locator(`${rigaOggi} .oggi-nome .pill`).evaluate(e => { const b = e.previousElementSibling.getBoundingClientRect(), t = e.getBoundingClientRect();
+    return Math.abs((b.top + b.bottom) / 2 - (t.top + t.bottom) / 2) < 6 && t.left > b.left; }), "148 Oggi: l'etichetta resta accanto al nome");
+  const foto = async nome => { for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80);
+    await pg.screenshot({ path:S + `/e2e/148-${nome}-${tema}.png` }); } await pg.emulateMedia({ colorScheme:"light" }); };
+  await pg.locator(rigaOggi).evaluate(e => { e.scrollIntoView({ block:"center" }); });
+  await foto("motivo-oggi");
+  /* «Prossimi 7 giorni»: tra 3 giorni alle 18:30 */
+  await pg.click(".lista-oggi button[data-act=sette-apri]");
+  const tre = pg.locator(".sette-giorni>li").nth(2);
+  await tre.locator("button.sette-giorno").click();
+  const cosa = tre.locator(".sette-cosa", { hasText:"Maria Antonietta" });
+  check(await cosa.count() === 1, "148: Maria Antonietta in «Prossimi 7 giorni», tra 3 giorni");
+  await cosa.evaluate(e => e.classList.add("prova-148"));
+  const s7 = await esamina(".sette-cosa.prova-148", ".sette-nome", ".sette-motivo", ".sette-ora");
+  check(s7.nomeRighe === 1 && s7.sotto && s7.motivoIntero && s7.motivo === "Fissare il piano" && s7.altriUnaRiga && s7.dentro,
+    "148 Prossimi 7 giorni: ora e nome sulla prima riga, il motivo sotto e intero (" + s7.motivo + ")");
+  check((await cosa.locator(".sette-nome").innerText()).replace(/\s+/g, " ").trim() === "alle 18:30 " + LUNGO, "148 Prossimi 7 giorni: «alle 18:30» e il nome");
+  /* un nome ancora più lungo: si taglia solo il nome, il motivo resta intero */
+  await cosa.locator(".sette-nome b").evaluate(e => { e.textContent = "Maria Antonietta Bianchi Ferraresi in Castiglioni Lombardi"; });
+  await cosa.locator(".sette-motivo").evaluate(e => { e.textContent = "Come si è trovato con Multivitaminico Prova (31 giorni) e Omega Prova (60 giorni)"; });
+  const s7b = await esamina(".sette-cosa.prova-148", ".sette-nome b", ".sette-motivo", ".sette-ora");
+  check(s7b.nomeRighe === 1 && s7b.nomeTagliato && s7b.motivoIntero && s7b.motivoRighe >= 2 && s7b.altriUnaRiga && s7b.dentro,
+    `148 Prossimi 7 giorni: un nome più lungo si taglia, il motivo va su ${s7b.motivoRighe} righe intero`);
+  await pg.click(".lista-oggi button[data-act=sette-apri]"); await pg.click(".lista-oggi button[data-act=sette-apri]");
+  await pg.locator(".sette-giorni>li").nth(2).locator("button.sette-giorno").click();
+  await pg.locator(".sette-giorni>li").nth(2).evaluate(e => { e.scrollIntoView({ block:"center" }); });
+  await foto("motivo-sette");
+  check(!err.length, "148: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
   await c.close();
 }
 

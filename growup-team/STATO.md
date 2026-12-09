@@ -1,7 +1,23 @@
 # Growup Team — a che punto siamo
 
-Ultimo aggiornamento: 9 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
+Ultimo aggiornamento: 9 dicembre 2026 (sera). Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
+
+
+## Motivo leggibile, perché della scheda, giorni vuoti compatti (9 dicembre 2026, scelte di Stefano, app v172–, database non toccato)
+
+1. **Il motivo sempre leggibile** (app v172). Nella lista di Oggi e in «Prossimi 7 giorni» (giorno aperto) il nome sta sulla
+   prima riga (si taglia con «…» solo il nome) e il **motivo sotto, in piccolo, sempre intero**: se serve va su due o più righe,
+   mai tagliato. «Fatto», la spunta, la × e l'etichetta («La aiuti», «Cliente»…) restano dove erano e non vanno a capo. In
+   «Prossimi 7 giorni» la prima riga è «alle 18:30 Nome», sotto il per cosa (prima «alle 18:30 Nome · Fissare il piano» su una
+   riga, tagliata). **Regola cambiata** (scelta di Stefano): nella scheda Oggi può andare a capo solo il motivo; resta il limite
+   di una schermata e mezza a 360 px. Per starci il motivo ha l'interlinea 1,3 e le righe 5 px sopra e sotto (erano 6): i
+   Valenti ora misurano **1161 px** (limite 1170). Nella prova i Valenti hanno un nome lungo nella Lista, «Maria Antonietta
+   Bianchi Ferraresi», in agenda tra 3 giorni alle 18:30 per fissare il piano (versione 6 dei dati della prova: chi aveva la
+   prova sul telefono riparte da capo). Test: sezioni 128, 141 e 145 aggiornate, nuova 148 (nome lungo nella lista di Oggi e in
+   «Prossimi 7 giorni»). Anteprime: `design/anteprime/148-motivo-oggi-*.png`, `148-motivo-sette-*.png`.
+
+**Come tornare indietro**: «Revert» di una PR alla volta dall'ultima. Database non toccato.
 
 
 ## Strategia, struttura reale e prossimi 7 giorni (9 dicembre 2026, scelte di Stefano, 5 PR dalla #292, app v167–v171, migrazione 078 applicata)
@@ -83,7 +99,8 @@ resta com'era; «Il mio mese» mostra lì la vecchia Verifica.
 6. **Misure e controllo finale** (PR #291). **Misure a 360 × 780** (la barra della prova esclusa, scheda Oggi intera): Giulia «Due mesi dopo» da 4072 px (5,2
    schermate) a **1018 px (1,3)**; i Valenti da 4359 px (5,6) a **1031 px (1,3)**. L'obiettivo era circa una schermata, al
    massimo una e mezza. Nessuna persona due volte, nessun testo a capo nella striscia e nelle righe (il motivo lungo si
-   tronca con «…»), niente fuori dai 360 px: lo controlla la sezione 141 dei test, con Giulia e i Valenti.
+   tronca con «…»), niente fuori dai 360 px: lo controlla la sezione 141 dei test, con Giulia e i Valenti. (Dal 9 dicembre 2026 il motivo non si
+   tronca più: va a capo intero; vedi «Motivo leggibile» in cima.)
 
 **Test**: verdi, tranne tre controlli che falliscono anche sul codice di partenza: 132 (dipende dalla data), «manca solo la
 mappa: niente festa» (a volte fallisce da solo) e «Lia da sentire, ordina ogni 40 giorni» (a seconda dell'ora legge 39).

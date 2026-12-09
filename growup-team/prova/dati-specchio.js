@@ -211,6 +211,12 @@ window.GROWUP_PROVA_SPECCHIO = function(db){
     ["profondita", null, "xfn"], ["nuova_linea", null, null]]
     .map(([tipo, persona_id, linea_id], i) => ({ partner_id:X, posizione:i + 1, tipo, persona_id, linea_id, creato_il:ts(20) }));
 
+  /* un nome lungo nella Lista dei Valenti (9 dicembre 2026), per vedere a 360 px che si taglia solo il nome e il motivo resta
+     intero: in agenda tra 3 giorni alle 18:30 per fissare il piano (in «Prossimi 7 giorni»). Messo qui in fondo: gli id e i
+     numeri a caso delle altre persone non cambiano */
+  percorso(persona(X, "Maria Antonietta Bianchi Ferraresi", { origine:"corso di cucina", contatto:"333 200 0026", _creato:11, prossima_data:gg(-3),
+    prossima_ora:"18:30:00", prossima_per:"fissare_piano", prossima_come:"telefono" }), [["contatto", 4]]);
+
   /* ---- dentro i dati della prova ---- */
   const unisci = (t, l) => { db[t] = (db[t] || []).concat(l); };
   unisci("partners", partners); unisci("numeri", numeri); unisci("persone", persone); unisci("passi", passi); unisci("activities", activities);
