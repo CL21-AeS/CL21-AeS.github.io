@@ -73,11 +73,17 @@
   niente pulsanti né animazioni. Si vede anche nella versione semplificata, subito prima di «Vedi tutto il percorso» (in vista anche
   a percorso chiuso).
   Subito sotto (9 dicembre 2026, scelta di Stefano) **«La tua struttura reale»** (`vStrutturaReale`): lo stesso schema con i
-  numeri veri, solo dalla mappa del mese in corso (data sotto il titolo): «Tu» con i VP personali e un pallino neutro per ogni
-  linea frontale (nome e VP di gruppo della linea), dal più alto, 3 per riga; nessuna persona in profondità, niente euro, premi o
-  animazioni. Un pallino apre la scheda; l'occhio sbarrato lo nasconde dallo schema (con conferma) e «Linee nascoste (N)» lo
-  rimostra: vale solo per lo schema, le scelte stanno nel database (078, solo del partner) e si cancellano da sole se la linea
-  esce dalla mappa. Senza la mappa del mese o senza linee la card non c'è; si vede anche nella versione semplificata.
+  numeri veri, solo dalla mappa del mese in corso (data sotto il titolo), disegnato come una gerarchia che scorre di lato (app
+  v175): «Tu» in alto, al centro e fermo, con i VP personali; sotto una riga sola che scorre con il dito, con la barra che scorre
+  insieme ai frontali (sotto «Tu» c'è sempre). Un pallino neutro da 70 px per ogni linea frontale della mappa (dentro i VP di
+  gruppo della linea con due decimali, «2.620,45», sempre su una riga, il carattere si riduce da 10.000 in su ma mai sotto gli
+  11 px; sotto il nome intero su due righe, mai tagliato), colonne da 96 px, dal più alto; le linee a 0 VP in fondo, più chiare
+  (contrasto AA). Se non stanno nello schermo il bordo destro sfuma e sotto c'è «N linee frontali · scorri →», altrimenti sono
+  centrate. In «La tua struttura reale» **tutti i VP hanno due decimali** (`num2`). Un pallino apre la scheda; «Scegli le linee»
+  apre un foglio con un interruttore «Mostra nello schema» per ogni linea (niente occhio sbarrato né «Linee nascoste (N)»):
+  vale solo per lo schema, le scelte stanno nel database (078, solo del partner) e si cancellano da sole se la linea esce dalla
+  mappa. Nessuna persona in profondità, niente euro, premi o animazioni. Senza la mappa del mese o senza linee la card non c'è;
+  si vede anche nella versione semplificata.
 - **L'appuntamento in cima a Io** (4 dicembre 2026): un appuntamento di oggi con l'ora (Lista o Clienti) sale in cima quando parte
   il suo promemoria (tra 30 minuti e 2 ore prima), resta in cima a ora passata finché non si tocca Fatto o Più tardi; prima, una
   riga grigia sopra «La prossima cosa». Motivo neutro, mai la stessa persona due volte. Una sola regola: `appuntamentoOggi()`.

@@ -1252,6 +1252,7 @@ function render(){
   applicaRicerca();
   filtroInVista();
   muoviDopo(prima);
+  misuraStruttura();
   aggiornaPreviste();
   allineaStoria();
   /* 065: aperto dal tocco su un avviso, la scheda non si poteva aprire: si va a «I tuoi nuovi in partenza» */
@@ -1998,48 +1999,96 @@ function vModelloDuplicare(){
     <p class="modello-testo">Tu e 3 persone, ${vp} ciascuno: è il Path to Bronze. Insegnalo alle tue 3 e loro alle loro: duplicando questo modello costruisci la strada verso ciò che vuoi.</p>
   </div>`;
 }
-/* «La tua struttura reale» (9 dicembre 2026, scelta di Stefano): subito sotto «Il modello da duplicare», lo stesso schema con i
-   numeri veri. In alto «Tu» con i VP personali; sotto un pallino per ogni linea frontale della mappa del mese in corso, con il
-   nome e i VP di gruppo della linea (VP veri: con le linee al 21% dentro, vpLineaVeri), dal più alto, 3 per riga a 360 px.
-   Solo i frontali, nessuna persona in profondità; pallini neutri come il modello, niente euro né premi, nessuna animazione.
-   VP solo dalla mappa del mese in corso, con la data sotto il titolo; senza quella mappa, o senza linee, la card non c'è.
-   Toccando un pallino si apre la scheda; l'occhio sbarrato lo nasconde (con conferma) e «Linee nascoste (N)» in fondo le
-   rimostra. Nascondere vale solo qui: le linee nascoste (078) le vede solo il partner e la linea resta in tutto il resto. */
+/* «La tua struttura reale» (9 dicembre 2026, scelta di Stefano; disegno a gerarchia che scorre, stesso giorno): subito sotto
+   «Il modello da duplicare», lo stesso schema con i numeri veri, solo dalla mappa del mese in corso (data sotto il titolo).
+   In alto, al centro e fermo, «Tu» con i VP personali; una linea scende fino alla barra orizzontale. Sotto, una riga sola che
+   scorre di lato con il dito (la barra scorre con i frontali, così sotto «Tu» c'è sempre): un pallino neutro per ogni linea
+   frontale della mappa, con dentro i VP di gruppo della linea con due decimali (VP veri: con le linee al 21% dentro,
+   vpLineaVeri) e sotto il nome intero su due righe. Dal più alto a sinistra; le linee a 0 VP in fondo, più chiare. Con poche
+   linee che stanno nello schermo, niente scorrimento e frontali centrati. Niente euro, premi o animazioni. Un pallino apre la
+   scheda; «Scegli le linee» apre il foglio con un interruttore «Mostra nello schema» per ogni linea (078, solo del partner:
+   la linea resta in tutto il resto dell'app). Senza la mappa del mese in corso, o senza linee, la card non c'è. */
 function lineeStrutturaReale(){
   const m = meseDi(oggi()), n = numeriMese(m);
   if(!n.mappa || n.personali == null) return null;
-  const linee = n.linee.map(l => { const p = l.id ? st.struttura.find(x => x.id === l.id) : null;
-    return { id:l.id, nome:l.nome, vp:Math.round(p && p.codice_amway ? vpLineaVeri(p.codice_amway, l.vp, m) : l.vp), apri:!!p }; })
+  const tutte = n.linee.map(l => { const p = l.id ? st.struttura.find(x => x.id === l.id) : null;
+    return { id:l.id, nome:l.nome, vp:Math.round((p && p.codice_amway ? vpLineaVeri(p.codice_amway, l.vp, m) : l.vp) * 100) / 100, apri:!!p }; })
     .sort((a, b) => b.vp - a.vp || a.nome.localeCompare(b.nome, "it"));
-  const nasc = st.lineeNascoste || new Set();
-  return { n, linee:linee.filter(l => !(l.id && nasc.has(l.id))), nascoste:linee.filter(l => l.id && nasc.has(l.id)) };
+  const nasc = st.lineeNascoste || new Set(), nascosta = l => !!(l.id && nasc.has(l.id));
+  return { n, tutte, linee:tutte.filter(l => !nascosta(l)), nascoste:tutte.filter(nascosta) };
 }
-const ICONA_NASCONDI = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3.1 3.9M6.6 6.6C3.9 8.4 2.5 12 2.5 12s3.5 7 9.5 7a9.6 9.6 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>`;
+/* il nome su due righe: il taglio tra le parole che rende le due righe più pari (con due parole: nome sopra, cognome sotto) */
+function nomeDueRighe(nome){
+  const p = String(nome || "").trim().split(/\s+/).filter(Boolean);
+  if(p.length < 2) return [p.join(" "), ""];
+  let meglio = 1, peggio = Infinity;
+  for(let i = 1; i < p.length; i++){ const a = p.slice(0, i).join(" ").length, b = p.slice(i).join(" ").length, x = Math.max(a, b);
+    if(x < peggio){ peggio = x; meglio = i; } }
+  return [p.slice(0, meglio).join(" "), p.slice(meglio).join(" ")];
+}
+/* il numero sta sempre nel pallino su una riga: da 10.000 in su il carattere si riduce (mai sotto gli 11 px) */
+function classeVp(testo){ const n = String(testo).length; return n <= 8 ? "" : n === 9 ? " vp-9" : n === 10 ? " vp-10" : " vp-11"; }
 function vStrutturaReale(){
   if(!st.profilo) return "";
   let x;
   try{ x = lineeStrutturaReale(); }catch(e){ return ""; }
-  if(!x || !(x.linee.length + x.nascoste.length)) return "";
-  const aperte = !!st.lineeNascosteAperte;
-  const pallino = l => { const dentro = `<span class="pallino-vp num">${num(l.vp)}</span><span class="pallino-nome">${esc(l.nome)}</span>`;
-    return `<li class="pallino-linea">${l.apri ? `<button class="pallino-apri" data-act="apri-scheda" data-id="${esc(l.id)}" aria-label="${esc(l.nome)}, ${num(l.vp)} VP di gruppo: apri la scheda">${dentro}</button>`
-      : `<span class="pallino-apri">${dentro}</span>`}${l.id ? `<button class="pallino-nascondi" data-act="linea-nascondi" data-id="${esc(l.id)}" aria-label="Nascondi la linea di ${esc(l.nome)} dallo schema">${ICONA_NASCONDI}</button>` : ""}</li>`; };
+  if(!x || !x.tutte.length) return "";
+  const pallino = l => { const vp = num2(l.vp), [r1, r2] = nomeDueRighe(l.nome), zero = !(l.vp > 0);
+    const dentro = `<span class="pallino-vp num${classeVp(vp)}" aria-hidden="true">${vp}</span><span class="pallino-nome" aria-hidden="true"><span>${esc(r1)}</span>${r2 ? `<span>${esc(r2)}</span>` : ""}</span>`;
+    const etichetta = `${esc(l.nome)}, ${vp} VP di gruppo`;
+    return `<li class="pallino-linea${zero ? " zero" : ""}">${l.apri ? `<button class="pallino-apri" data-act="apri-scheda" data-id="${esc(l.id)}" aria-label="${etichetta}">${dentro}</button>`
+      : `<span class="pallino-apri" role="img" aria-label="${etichetta}">${dentro}</span>`}</li>`; };
+  const quante = x.linee.length;
   return `<div class="card struttura-reale">
     <span class="eyebrow">La tua struttura reale</span>
     <p class="small struttura-mappa">${esc(testoMappa(x.n.mese, x.n.mappa))}</p>
-    <div class="struttura-tu" role="img" aria-label="Tu, ${num(x.n.personali)} VP personali"><b>Tu</b><span class="num">${num(x.n.personali)} VP</span></div>
-    ${x.linee.length ? `<ul class="struttura-linee" aria-label="Le tue linee frontali, VP di gruppo">${x.linee.map(pallino).join("")}</ul>`
-      : `<p class="small struttura-vuota">Tutte le linee sono nascoste.</p>`}
-    ${x.nascoste.length ? `<button class="riga-apri struttura-nascoste" data-act="linee-nascoste" aria-expanded="${aperte}"><span class="grow">Linee nascoste (${num(x.nascoste.length)})</span>
-      <span class="fr" aria-hidden="true">${aperte ? "▴" : "▾"}</span></button>
-    ${aperte ? `<ul class="struttura-nascoste-l">${x.nascoste.map(l => `<li><span class="grow">${esc(l.nome)} <span class="small">· ${num(l.vp)} VP</span></span>
-      <button class="btn small" data-act="linea-mostra" data-id="${esc(l.id)}">Mostra di nuovo</button></li>`).join("")}</ul>` : ""}` : ""}
+    <div class="struttura-schema">
+      <div class="struttura-tu${quante ? " con-linee" : ""}" role="img" aria-label="Tu, ${num2(x.n.personali)} VP personali"><b>Tu</b><span class="num${classeVp(num2(x.n.personali))}">${num2(x.n.personali)} VP</span></div>
+      ${quante ? `<div class="struttura-riga">
+        <ul class="struttura-linee${quante === 1 ? " una" : ""}" role="list" aria-label="Le tue ${quante === 1 ? "linea frontale" : `${num(quante)} linee frontali`}, dal più alto">${x.linee.map(pallino).join("")}</ul>
+      </div>` : `<p class="small struttura-vuota">Tutte le linee sono nascoste dallo schema.</p>`}
+    </div>
+    <div class="struttura-piede">
+      ${quante ? `<p class="struttura-scorri" aria-hidden="true">${num(quante)} ${quante === 1 ? "linea frontale" : "linee frontali"} · scorri →</p>` : ""}
+      <button class="btn ghost small" data-act="scegli-linee">Scegli le linee</button>
+    </div>
   </div>`;
 }
+/* dopo ogni disegno: la riga scorre solo se le linee non stanno nello schermo (allora il bordo destro sfuma e sotto c'è
+   «N linee frontali · scorri →»); arrivati in fondo il bordo non sfuma più. Parte sempre da sinistra. */
+function misuraStruttura(){
+  for(const s of document.querySelectorAll("#app .struttura-schema")){
+    const r = s.querySelector(".struttura-riga");
+    const scorre = !!r && r.scrollWidth > r.clientWidth + 1;
+    s.classList.toggle("scorre", scorre);
+    s.closest(".struttura-reale").classList.toggle("scorre", scorre);
+    if(r && !r.dataset.ascolta){ r.dataset.ascolta = "1";
+      r.addEventListener("scroll", () => r.classList.toggle("in-fondo", r.scrollLeft + r.clientWidth >= r.scrollWidth - 2), { passive:true }); }
+    if(r) r.classList.toggle("in-fondo", r.scrollLeft + r.clientWidth >= r.scrollWidth - 2);
+  }
+}
+window.addEventListener("resize", () => misuraStruttura());
 async function caricaLineeNascoste(){
   try{ st.lineeNascoste = new Set(((await api.lineeNascoste()) || []).map(r => r.persona_id)); }catch(e){ st.lineeNascoste = new Set(); }
 }
-if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { lineeStrutturaReale });
+/* il foglio «Scegli le linee»: tutte le linee frontali della mappa del mese, ognuna con l'interruttore «Mostra nello schema».
+   Si salva subito (078). */
+function vSheetStruttura(s){
+  if(s !== "scegli-linee") return "";
+  let x = null;
+  try{ x = lineeStrutturaReale(); }catch(e){ x = null; }
+  const tutte = x ? x.tutte : [], nasc = st.lineeNascoste || new Set();
+  return `<h2>Scegli le linee</h2>
+    <p class="small">Le linee spente non compaiono nello schema «La tua struttura reale». Restano nel Gruppo e in tutto il resto dell'app.</p>
+    ${tutte.length ? `<p class="small scegli-linee-testa" aria-hidden="true">Mostra nello schema</p>
+    <ul class="scegli-linee">${tutte.map(l => { const on = !(l.id && nasc.has(l.id)), vp = num2(l.vp);
+      return `<li><button class="interruttore" role="switch" aria-checked="${on}" data-act="linea-schema" data-id="${esc(l.id || "")}"${l.id ? "" : " disabled"}
+        aria-label="Mostra nello schema: ${esc(l.nome)}, ${vp} VP di gruppo"><span class="grow"><b>${esc(l.nome)}</b><span class="small">${vp} VP di gruppo</span></span>
+        <span class="toggle${on ? " on" : ""}" aria-hidden="true"></span></button></li>`; }).join("")}</ul>`
+      : `<p class="muted">Nessuna linea frontale nella mappa del mese.</p>`}
+    <button class="btn ghost wide" style="margin-top:12px" data-act="chiudi">Chiudi</button>`;
+}
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { lineeStrutturaReale, nomeDueRighe });
 /* «Il tuo percorso fino a Diamante», con la tappa dell'obiettivo evidenziata (t = tappaPerCifra) */
 function vPercorsoDiamante(t){
   const S = tappePercorso(), { indice, attuale } = percorso();
@@ -4588,7 +4637,7 @@ function toastImport(e){
 /* ---- 10. Fogli in basso ---- */
 function vSheet(){
   const s = st.sheet;
-  const sp = vSheetAgenda(s) || vSheetIncontro(s) || vSheetAvvisoPredefinito(s) || vSheetPersone(s) || vSheetTarget(s) || vSheetClienti(s) || vSheetOrdiniAmway(s) || vSheetListino(s) || vSheetMiei(s) || vSheetGuida(s) || vSheetStrategia(s);
+  const sp = vSheetAgenda(s) || vSheetIncontro(s) || vSheetAvvisoPredefinito(s) || vSheetPersone(s) || vSheetTarget(s) || vSheetClienti(s) || vSheetOrdiniAmway(s) || vSheetListino(s) || vSheetMiei(s) || vSheetGuida(s) || vSheetStrategia(s) || vSheetStruttura(s);
   if(sp) return sp;
   if(s === "installa") return `<h2>Installa l'app</h2>${corpoInstalla()}`;
   if(s === "codici-tolti") return `<h2>Codici Amway tolti</h2>
@@ -10411,18 +10460,17 @@ function vLineeStrategia(s, caselle){
     <p class="small linee-mappa">VP: ${esc(testoMappaStrategia(s.recente && s.recente.mese, s.recente && s.recente.datiAl))}</p>
   </div>`;
 }
-/* «La tua struttura reale»: nascondere e rimostrare le linee (vStrutturaReale, accanto al modello da duplicare) */
+/* «La tua struttura reale»: il foglio «Scegli le linee» e i suoi interruttori (si salva subito, 078) */
 Object.assign(AZIONI, {
-  "linee-nascoste"(){ st.lineeNascosteAperte = !st.lineeNascosteAperte; render(); },
-  async "linea-nascondi"(el){
-    const id = el.dataset.id, nome = nomeDi(id) || "questa linea";
-    if(!confirm(`Nascondi questa linea dallo schema?\n\n${nome} resta nel Gruppo e in tutto il resto dell'app.`)) return;
-    try{ await api.nascondiLinea(id); }catch(e){ toast("Non riesco a nasconderla: riprova tra poco"); return; }
-    await caricaLineeNascoste(); render(); toast("Linea nascosta dallo schema");
-  },
-  async "linea-mostra"(el){
-    try{ await api.mostraLinea(el.dataset.id); }catch(e){ toast("Non riesco a rimostrarla: riprova tra poco"); return; }
-    await caricaLineeNascoste(); render(); toast("Di nuovo nello schema");
+  "scegli-linee"(){ st.errore = ""; st.sheet = "scegli-linee"; render(); },
+  async "linea-schema"(el){
+    const id = el.dataset.id; if(!id) return;
+    const nasc = st.lineeNascoste || (st.lineeNascoste = new Set()), mostra = nasc.has(id);
+    if(mostra) nasc.delete(id); else nasc.add(id);
+    render();
+    try{ await (mostra ? api.mostraLinea(id) : api.nascondiLinea(id)); }
+    catch(e){ if(mostra) nasc.add(id); else nasc.delete(id); render(); toast("Non riesco a salvare: riprova tra poco"); return; }
+    await caricaLineeNascoste(); render();
   }
 });
 Object.assign(AZIONI, {
