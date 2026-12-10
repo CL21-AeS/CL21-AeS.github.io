@@ -9984,7 +9984,8 @@ const controllaModello = async (pg, chi, vp) => {
     privacy_accettata_il:"2025-01-01T10:00:00.000Z", confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-01T10:00:00.000Z",
     ultimo_aggiornamento:ora, data_iscrizione:"2024-01-10" });
   DB.partners.push(gestito(11, "Ema Promo", "2026-11-27"), gestito(12, "Anna Sotto", "2026-11-19"), gestito(13, "Ugo Attesa", "2026-11-20"),
-    gestito(14, "Nino Trenta", "2026-11-04"), gestito(15, "Rita Trentuno", "2026-11-03"), gestito(16, "Olga Scaduta", "2026-11-03"));
+    gestito(14, "Nino Trenta", "2026-11-04"), gestito(15, "Rita Trentuno", "2026-11-03"), gestito(16, "Olga Scaduta", "2026-11-03"),
+    gestito(17, "Lia Vicina", "2026-11-10"));
   const riga = (n, mese, vpp, dati_al) => ({ visto_da:"R", partner_id:id(n), mese, vpp, vpg:vpp, percentuale:null, linee:[], nascoste:false, dati_al });
   DB.numeri = (DB.numeri || []).filter(x => !String(x.partner_id).startsWith("a1270000")).concat([
     riga(11, "2026-11", 51.15, "2026-12-01T08:06:52.000Z"), riga(11, "2026-12", 0, "2026-12-04T07:22:06.000Z"),
@@ -10031,6 +10032,16 @@ const controllaModello = async (pg, chi, vp) => {
     && await ps.locator("button[data-act=invita]").isVisible(), "127: in attesa come prima: VP / 50, barra, «restano 16 giorni», «Invitalo in Growup»");
   check(!(await aCapo()).length, "127: in attesa a 360 px i numeri su una riga");
   await foto("In attesa");
+  // i giorni (10 dicembre 2026, scelta di Stefano): mai pesca; neutri, a 7 giorni o meno «!» e ambra
+  const tinta = v => ps.locator(".giorni-ordine").evaluate((e, v) => { const x = document.createElement("i"); x.style.color = `var(${v})`; document.body.append(x);
+    const c = getComputedStyle(x).color; x.remove(); return getComputedStyle(e).color === c; }, v);
+  check((await ps.locator(".giorni-ordine").innerText()).trim() === "restano 16 giorni" && await tinta("--ink2") && !(await tinta("--stab-att-ink")),
+    "127: 16 giorni: «restano 16 giorni» neutro, non pesca");
+  await scheda("Lia Vicina");
+  check((await ps.locator(".giorni-ordine").innerText()).trim() === "! restano 6 giorni" && await tinta("--giallo"),
+    "127: 7 giorni o meno: «! restano 6 giorni» in ambra (" + (await ps.locator(".giorni-ordine").innerText()).trim() + ")");
+  check(!(await aCapo()).length, "127: con «!» a 360 px i numeri su una riga");
+  await foto("In attesa · 7 giorni o meno");
   // il giorno 30 si vede, il 31 no; non fatto: niente
   await scheda("Nino Trenta");
   check(await ps.count() === 1 && (await ps.locator(".esito-ordine b").innerText()).trim() === "✓ Fatto · 60 VP", "127: il giorno 30 la card c'è ancora");
