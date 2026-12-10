@@ -1689,7 +1689,7 @@ begin
 
     -- i permessi: senza accesso solo invito_aperto
     perform growup_test.ok(has_function_privilege('anon', 'public.invito_aperto(text)', 'execute')
-                           and not has_function_privilege('anon', 'public.crea_invito(text,text)', 'execute')
+                           and not has_function_privilege('anon', 'public.crea_invito(text,text,uuid)', 'execute')
                            and not has_function_privilege('anon', 'public.entra_con_invito(text,text,date,integer,integer)', 'execute')
                            and not has_function_privilege('authenticated', 'public.avvisa(uuid,text,text)', 'execute'),
                            '041: permessi delle funzioni degli inviti');
@@ -3145,6 +3145,87 @@ begin
     perform growup_test.ok(b = any(no) and not exists (select 1 from public.partners p where p.id = any(coalesce(si, '{}') || coalesce(no, '{}'))
                                                          and public.inizia_nuovo(p) <> (p.id = any(coalesce(si, '{}')))),
                            '079: partenze() dà allo sponsor la stessa regola (inizia_nuovo)');
+  end;
+
+  -- ---- 080: il contatto della Lista collegato al suo invito ----
+  declare
+    pl uuid; pb uuid; g80 uuid; inv80 jsonb; r80 public.partners; a80 public.partners;
+  begin
+    execute 'reset role';
+    -- una persona della mappa nella downline di A (importata da A), iscritta il 15 novembre secondo la mappa
+    insert into public.partners (nome, sponsor_id, stato, gestore_id, creato_da, codice_amway, mappa_mese, data_iscrizione, confermato_il)
+      values ('Lia Mappa', a, 'gestito', a, a, '8800801', date_trunc('month', current_date)::date, date '2026-11-15', now()) returning id into g80;
+    -- una persona di un'altra linea (sotto C), con un codice che A scriverà a mano
+    insert into public.partners (nome, sponsor_id, stato, gestore_id, creato_da, codice_amway, mappa_mese, data_iscrizione, confermato_il)
+      values ('Altra Linea', c, 'gestito', c, c, '8800899', date_trunc('month', current_date)::date, date '2026-11-20', now());
+    perform growup_test.come(u3);   -- B ha un suo contatto
+    insert into public.persone (nome) values ('Contatto di B') returning id into pb;
+    perform growup_test.come(u2);   -- A
+    insert into public.persone (nome) values ('Lia Lista') returning id into pl;
+    perform growup_test.deve_fallire(format('select public.crea_invito(%L, %L, %L)', 'Lia', '8800801', pb),
+                                     '080: un invito non si collega al contatto di un altro');
+    inv80 := public.crea_invito('Lia Lista', '8800801', pl);
+    perform growup_test.ok((select partner_id = g80 and data_iscrizione = date '2026-11-15' from public.lista_partner() where persona_id = pl),
+                           '080: il contatto prende la persona della mappa e la sua data di iscrizione');
+    perform growup_test.deve_fallire('select persona_id from public.inviti', '080: il collegamento non si legge dalla tabella degli inviti');
+    perform public.annulla_invito((inv80->>'id')::uuid);
+    perform growup_test.ok(exists (select 1 from public.lista_partner() where persona_id = pl and partner_id = g80),
+                           '080: con l''invito annullato il collegamento resta');
+    perform public.rigenera_invito((inv80->>'id')::uuid);
+    perform growup_test.ok(exists (select 1 from public.lista_partner() where persona_id = pl and partner_id = g80),
+                           '080: con l''invito rigenerato il collegamento resta');
+    execute 'reset role';
+    update public.inviti set scade_il = now() - interval '1 minute', creato_il = creato_il - interval '1 minute' where id = (inv80->>'id')::uuid;
+    perform growup_test.come(u2);
+    perform growup_test.ok(exists (select 1 from public.lista_partner() where persona_id = pl and partner_id = g80),
+                           '080: con l''invito scaduto il collegamento resta');
+    -- rifatto con un codice di un'altra linea (non è nella mappa di A): vale l'ultimo, e non dice niente
+    perform growup_test.deve_fallire(format('select public.crea_invito(%L, %L, %L)', 'Lia', '8800899', pl),
+                                     '080: un codice di un''altra linea non si invita');
+    execute 'reset role';
+    update public.partners set codice_amway = '8800898' where codice_amway = '8800899';
+    perform growup_test.come(u2);
+    perform public.crea_invito('Lia Lista', '8800899', pl);   -- un codice che oggi non è in nessuna mappa
+    execute 'reset role';
+    update public.partners set codice_amway = '8800899' where codice_amway = '8800898';   -- poi compare in un'altra linea
+    perform growup_test.come(u2);
+    perform growup_test.ok(not exists (select 1 from public.lista_partner() where persona_id = pl),
+                           '080: rifatto con un codice diverso vale l''ultimo; un codice fuori dalla propria struttura non dice niente');
+    execute 'reset role';   -- in una transazione sola creato_il è lo stesso: gli inviti di prima vanno indietro di un'ora
+    update public.inviti set creato_il = creato_il - interval '1 hour' where persona_id = pl;
+    perform growup_test.come(u2);
+    perform public.crea_invito('Lia Lista', '8800801', pl);
+    perform growup_test.ok((select count(*) from public.lista_partner() where persona_id = pl and partner_id = g80) = 1,
+                           '080: di nuovo con il codice giusto: torna il collegamento (una riga sola)');
+    -- l'upline (R) e chi sta sotto (B) non vedono il contatto né il collegamento
+    perform growup_test.come(u1);
+    perform growup_test.ok(not exists (select 1 from public.lista_partner() where persona_id = pl)
+                           and not exists (select 1 from public.persone where id = pl), '080: l''upline non vede il contatto né il collegamento');
+    perform growup_test.come(u3);
+    perform growup_test.ok(not exists (select 1 from public.lista_partner() where persona_id = pl), '080: B non vede il collegamento di A');
+    -- il codice dell'upline e il proprio non danno mai una data, anche se sono in una mappa
+    -- (gli inviti qui sotto si scrivono da owner: crea_invito non li permetterebbe)
+    execute 'reset role';
+    select * into r80 from public.partners where id = r;
+    select * into a80 from public.partners where id = a;
+    update public.partners set codice_amway = '8800800', mappa_mese = date_trunc('month', current_date)::date, data_iscrizione = date '2010-01-10'
+     where id = r;
+    update public.partners set mappa_mese = date_trunc('month', current_date)::date, data_iscrizione = date '2011-01-10' where id = a;
+    insert into public.inviti (codice_hash, creato_da, nome, codice_amway, scade_il, persona_id, creato_il)
+      values (md5('080-upline'), a, 'Upline', '8800800', now(), pl, now() + interval '1 hour');
+    perform growup_test.come(u2);
+    perform growup_test.ok(not exists (select 1 from public.lista_partner() where persona_id = pl), '080: il codice dell''upline non dà nessuna data');
+    execute 'reset role';
+    insert into public.inviti (codice_hash, creato_da, nome, codice_amway, scade_il, persona_id, creato_il)
+      values (md5('080-io'), a, 'Io', (select codice_amway from public.partners where id = a), now(), pl, now() + interval '2 hours');
+    perform growup_test.come(u2);
+    perform growup_test.ok(not exists (select 1 from public.lista_partner() where persona_id = pl), '080: il proprio codice non dà nessuna data');
+    execute 'reset role';
+    update public.partners set codice_amway = r80.codice_amway, mappa_mese = r80.mappa_mese, data_iscrizione = r80.data_iscrizione where id = r;
+    update public.partners set mappa_mese = a80.mappa_mese, data_iscrizione = a80.data_iscrizione where id = a;
+    perform growup_test.come(null);
+    perform growup_test.deve_fallire('select * from public.lista_partner()', '080: anon non chiede');
+    execute 'reset role';
   end;
 
   -- ---- Nessuna tabella senza RLS ----

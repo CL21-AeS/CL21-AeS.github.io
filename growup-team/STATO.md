@@ -4,6 +4,59 @@ Ultimo aggiornamento: 10 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## La data di iscrizione: cosa resta da fare (10 dicembre 2026, dopo le 4 PR dei punti 2-5)
+
+- **Ordine di unione**: #305 (punto 2) → #306 (punto 3) → #307 (punto 4) → PR del punto 5. Ognuna parte dalla precedente.
+- **Migrazioni da applicare a Supabase** dopo l'unione e l'ok di Stefano, in quest'ordine: `079_data_solo_mappa.sql`, poi
+  `080_lista_e_invito.sql`. Finché la 080 non c'è, l'invito dalla Lista funziona lo stesso (senza collegamento).
+- **Da decidere con Stefano**:
+  - nel Gruppo «Nuovo · restano N gg» sta sempre su una riga, ma a 360 px va sotto il nome (accanto c'è posto solo per le
+    etichette corte). Con il nome stretto per tenerla accanto, i nomi lunghi andavano su tre righe: scartato;
+  - nella card «Il primo ordine» della scheda partner i giorni («restano N giorni») sono ancora in pesca (`pesca-t`): il punto 5
+    chiedeva il pesca solo per selezione e azione principale, ma parlava solo dell'etichetta del Gruppo.
+  - uno dei 2 profili di test (quello che ha scelto «Inizio») da ora vede il percorso di partenza.
+
+## L'etichetta «Nuovo» del Gruppo (10 dicembre 2026, decisione di Stefano, PR del punto 5, app v183, nessuna migrazione)
+
+`etichettaNuovo`: «Nuovo · restano N gg» neutra; a 7 giorni o meno «!» davanti e in ambra («! Nuovo · restano 5 gg»,
+«! Nuovo · resta 1 giorno», «! Nuovo · ultimo giorno»); «Nuovo · ordine ✓» in verde; «Nuovo · sotto i 50» neutra. Niente
+più pesca (`.pill.nuovo` senza sfondo): il pesca resta solo per la selezione e l'azione principale. Ogni stato si capisce senza
+colori (!, ✓, parole). L'etichetta non va mai a capo; se accanto al nome non c'è posto, va sulla riga sotto.
+**Test**: sezione 156 (anteprime `156-gruppo-nuovo-light/dark.png`, con nomi lunghi inventati), sezione 63 aggiornata.
+**Per tornare indietro**: Revert della PR.
+
+## La scheda della Lista di un Partner (10 dicembre 2026, decisione di Stefano, PR del punto 4, app v182, nessuna migrazione)
+
+Nella scheda della Lista di un contatto chiuso come Partner la riga di chiusura (`rigaChiusura`) non usa più il giorno del passo
+di chiusura:
+- **collegato tramite l'invito (punto 3) e nella mappa**: «✓ Partner dal [data di iscrizione della mappa]» e sotto lo stato del
+  primo ordine con la regola unica (`rigaOrdineLista`, da `esitoPrimoOrdine`), solo finché c'è la card «Il primo ordine»:
+  «! Primo ordine · restano N giorni» («resta 1 giorno», «oggi è l'ultimo giorno»), in ambra a 7 giorni o meno, altrimenti
+  neutro; «✓ Primo ordine fatto · N VP» in verde con «mappa del …» sotto; «Primo ordine · N VP» neutro con «mappa del …» e
+  «sotto i 50 VP della promozione». Ogni pezzo su una riga sua: a 360 px niente va a capo.
+- **non collegato, fuori dalla propria struttura o senza data nella mappa**: solo «✓ Partner».
+- Il giorno della chiusura resta solo nell'elenco dei passi. «✓ Cliente dal …» come prima.
+- Ogni stato si capisce senza colori (✓, !, parole). Il pesca resta solo per «Invitalo in Growup».
+- **Test**: sezione 155 (anteprime `155-lista-partner-light/dark.png`), sezioni 110 e 113 aggiornate.
+- **Per tornare indietro**: Revert della PR.
+
+## La Lista collegata alla mappa tramite l'invito (10 dicembre 2026, decisione di Stefano, PR del punto 3, app v181, migrazione 080 da applicare)
+
+**Cosa fa**: «Invitalo in Growup» dalla scheda di un contatto della Lista (chiuso come Partner) crea un invito che ricorda da quale
+contatto parte (`inviti.persona_id`). Nessun campo nuovo da compilare: conta il codice Amway che si scrive in Invita.
+- **Database (080)**: la colonna `inviti.persona_id` (vuota per gli inviti di prima; se il contatto si cancella torna vuota), senza
+  nessun permesso di lettura dal telefono. `crea_invito(nome, codice, persona)` accetta solo un contatto proprio
+  (`non_autorizzato`). `lista_partner()` dà, per i contatti di chi chiama: la persona con il codice dell'**ultimo** invito del
+  contatto (anche scaduto, annullato, rigenerato o usato) e la sua data di iscrizione della mappa, **solo** se è nella propria
+  downline in una mappa (`vedo`, mai sé stessi). Un codice dell'upline, di un'altra linea o fuori dalla struttura non dà niente;
+  l'upline non vede mai il contatto né il collegamento. Controlli «080» in `tests_rls.sql`.
+- **App**: il pulsante della Lista passa il contatto (`data-persona`, `st.invitaPersona`); `caricaListaPartner()` (con le
+  persone) riempie `st.listaPartner` (contatto → partner e data). Finché la 080 non è applicata l'invito si fa lo stesso, senza
+  contatto (PGRST202), e `st.listaPartner` resta vuoto. Cosa si vede nella scheda della Lista: punto 4 (PR a parte).
+- **Demo**: `creaInvito` con il contatto e `listaPartner` con le stesse regole (`prova/api-prova.js`).
+- **Test**: sezione 154 (nomi e codici inventati).
+- **Per tornare indietro**: `supabase/080_lista_e_invito_togli.sql` (il collegamento si perde, gli inviti restano), poi Revert della PR.
+
 ## La data di iscrizione arriva solo dalla mappa (10 dicembre 2026, decisione di Stefano, PR del punto 2, app v180, migrazione 079 da applicare)
 
 **La regola**: la data di iscrizione di un partner (`partners.data_iscrizione`) si prende **solo** dalla «Data di ingresso» delle

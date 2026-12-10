@@ -128,9 +128,10 @@
       return { stato:"ok", nome:i.nome, da:da.nome.trim(), qualifiche:(db.stages || []).slice() }; },
     inviti: async () => { const io = mio(); if(!io) return [];
       return (db.invitiP || []).filter(x => x.creato_da === io.id).sort((x, y) => x.creato_il < y.creato_il ? 1 : -1)
-        .map(x => { const c = Object.assign({}, x); delete c.codice; return c; }); },
-    creaInvito: async (nome, codice) => { const io = mio(); if(!io) throw new Error("non_autenticato");
+        .map(x => { const c = Object.assign({}, x); delete c.codice; delete c.persona_id; return c; }); },   // 080: persona_id non si legge
+    creaInvito: async (nome, codice, persona) => { const io = mio(); if(!io) throw new Error("non_autenticato");
       if(!io.confermato_il && !io.is_admin) throw new Error("in_attesa");
+      if(persona && !(db.persone || []).some(x => x.id === persona && x.proprietario === io.id)) throw new Error("non_autorizzato");
       if(!String(nome || "").trim()) throw new Error("nome_mancante");
       if(!/^\d{4,12}$/.test(codice || "")) throw new Error("codice_amway_non_valido");
       if((db.codiciTolti || []).some(c => c.codice_amway === codice)) throw new Error("codice_tolto");
@@ -138,8 +139,19 @@
       const copie = db.partners.filter(p => p.codice_amway === codice && p.stato === "gestito");
       if(copie.length && !copie.some(c => sotto(io.id).some(x => x.id === c.id))) throw new Error("codice_amway_altra_linea");
       const ora = new Date(), i = { id:uid(), codice:hex(), creato_da:io.id, nome:String(nome).trim(), codice_amway:codice,
-        creato_il:ora.toISOString(), scade_il:new Date(ora.getTime() + 7 * 864e5).toISOString(), annullato_il:null, usato_il:null, usato_da:null };
+        creato_il:ora.toISOString(), scade_il:new Date(ora.getTime() + 7 * 864e5).toISOString(), annullato_il:null, usato_il:null, usato_da:null,
+        persona_id:persona || null };
       db.invitiP = (db.invitiP || []).concat([i]); salva(); return { id:i.id, codice:i.codice, scade_il:i.scade_il }; },
+    /* 080: i miei contatti della Lista con un mio invito: per l'ultimo invito, la persona della mia downline nella mappa con quel
+       codice (vedo, mai io) e la sua data di iscrizione; un codice fuori dalla mia struttura non dà niente */
+    listaPartner: async () => { const io = mio(); if(!io) throw new Error("non_autenticato");
+      const ultimo = {};
+      (db.invitiP || []).filter(i => i.creato_da === io.id && i.persona_id && (db.persone || []).some(x => x.id === i.persona_id && x.proprietario === io.id))
+        .forEach(i => { const u = ultimo[i.persona_id]; if(!u || i.creato_il >= u.creato_il) ultimo[i.persona_id] = i; });
+      return Object.values(ultimo).flatMap(i => {
+        const y = db.partners.filter(p => p.codice_amway === i.codice_amway && p.id !== io.id && p.mappa_mese && vedo(io, p))
+          .sort((a, b) => (a.stato === "gestito") - (b.stato === "gestito"))[0];
+        return y ? [{ persona_id:i.persona_id, partner_id:y.id, data_iscrizione:y.data_iscrizione || null }] : []; }); },
     /* 052: solo admin, nel gruppo di un Platino senza app con il gruppo nascosto nella mappa */
     creaInvitoPlatino: async (nome, codice, sottoId, sopraDi) => { const io = mio(); if(!io || !io.is_admin) throw new Error("non_autorizzato");
       const nascosto = id => { const p = db.partners.find(x => x.id === id);

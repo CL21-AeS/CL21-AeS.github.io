@@ -858,7 +858,8 @@ span.una-riga{display:inline-block;vertical-align:bottom}
 .barre-partenza i{height:5px;border-radius:4px;background:var(--traccia)}
 .barre-partenza i.fatta{background:var(--progresso)}
 .barre-partenza i.qui{background:var(--azione)}
-.pill.nuovo{background:var(--stab-att);color:var(--stab-att-ink);white-space:nowrap}
+/* «Nuovo» nel Gruppo (punto 5): neutra, ambra con «!» a 7 giorni o meno (.g), verde con l'ordine (.v); mai pesca */
+.pill.nuovo{white-space:nowrap;flex:none}
 .card.partenza-scheda{display:flex;flex-direction:column;gap:10px}
 .partenza-scheda b.grande{font-size:32px}
 .partenza-scheda b.grande small{font-size:17px;color:var(--ink2)}
@@ -946,6 +947,13 @@ label.check.tutti{margin:8px 0 2px;font-weight:700;color:var(--ink)}
 /* testo solo per chi legge con lo screen reader («Contatto · segnato con la chiusura») */
 .visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .chiusura-persona.ok{color:var(--verde);border-color:color-mix(in srgb,var(--verde) 35%,transparent)}
+/* Partner collegato alla mappa (punto 4): sotto «✓ Partner dal …» lo stato del primo ordine, ogni pezzo su una riga sua;
+   «!» in attesa (ambra a 7 giorni o meno), ✓ verde con la promozione, neutro sotto i 50 */
+.chiusura-persona>span{display:block;overflow:hidden;text-overflow:ellipsis}
+.chiusura-persona .ordine-lista{margin-top:4px;font-size:13px;font-weight:700;color:var(--ink2)}
+.chiusura-persona .ordine-lista.ok{color:var(--verde)}
+.chiusura-persona .ordine-lista.g{color:var(--giallo)}
+.chiusura-persona .ordine-lista-nota{font-size:12px;font-weight:500;color:var(--ink2)}
 .prossima{display:flex;flex-direction:column;margin-top:14px;padding:10px 12px;background:var(--bg);border-radius:10px}
 fieldset.field{border:0;padding:0;margin:14px 0 0;min-width:0}
 fieldset.field legend{padding:0;margin-bottom:6px;font-size:13px;font-weight:700;color:var(--ink2)}
