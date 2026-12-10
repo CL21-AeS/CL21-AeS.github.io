@@ -12015,7 +12015,9 @@ const controllaModello = async (pg, chi, vp) => {
   const invita = async codice => {
     await schedaChiusi(page, "Anna Partner");
     await page.click("button[data-act=invita]:has-text('Invitalo in Growup')");
-    await page.fill(".sheet input[name=codice_amway]", codice); await page.fill(".sheet input[name=codice_amway2]", codice);
+    await page.locator(".sheet input[name=codice_amway]").waitFor(); await page.waitForTimeout(500);   // il foglio finisce di disegnarsi
+    for(let i = 0; i < 3 && await page.locator(".sheet input[name=codice_amway]").inputValue() !== codice; i++){
+      await page.fill(".sheet input[name=codice_amway]", codice); await page.fill(".sheet input[name=codice_amway2]", codice); await page.waitForTimeout(200); }
     await page.click(".sheet button.primary"); await page.locator(".sheet h2", { hasText:"Il link per" }).waitFor();
     await page.click(".sheet [data-act=chiudi]").catch(() => {}); await page.waitForTimeout(300); };
   const lp = () => page.evaluate(() => JSON.parse(JSON.stringify(GROWUP_TEST.st.listaPartner || {})));
