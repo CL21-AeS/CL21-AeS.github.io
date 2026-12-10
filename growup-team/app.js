@@ -4221,7 +4221,7 @@ function rigaInvito(x){
     ${x.usato_il ? "" : `<button class="btn small" data-act="rigenera-invito" data-id="${esc(x.id)}">Nuovo link</button>`}
     ${aperto ? `<button class="btn small ghost" data-act="annulla-invito" data-id="${esc(x.id)}">Annulla</button>` : ""}</li>`;
 }
-/* ---- Versione semplificata (punto 3): nel Gruppo restano «Invita» e una frase; struttura, preferiti, in attesa e storico
+/* ---- Versione semplificata (punto 3): nel Gruppo restano gli inviti e una frase (dal 10 dicembre 2026 si invita dalla scheda); struttura, preferiti, in attesa e storico
    del gruppo non si vedono. Con almeno un partner sotto (nella mappa, in attesa della mappa o un suo nuovo in partenza) il
    Gruppo si vede intero. ---- */
 function haPartnerSotto(){ return figli(st.profilo.id).length > 0 || (st.inAttesa || []).length > 0 || (st.partenze || []).length > 0; }
@@ -5489,6 +5489,7 @@ async function caricaListaPartner(){
   try{ st.listaPartner = Object.fromEntries((await api.listaPartner() || []).map(x => [x.persona_id, { partner_id:x.partner_id, data_iscrizione:x.data_iscrizione }])); }
   catch(e){ st.listaPartner = st.listaPartner || {}; }
 }
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { api, caricaListaPartner });   // solo i test (sezione 154)
 /* 055: «si cancella tra N giorni» per chi è fermo da quasi 24 mesi (null se non scade entro 30 giorni) */
 function scadenzaDi(pid){ const d = (st.scadenze || {})[pid]; return d ? Math.max(0, giorniTra(oggi(), d)) : null; }
 function testoScadenza(n){ return n === 0 ? "si cancella stanotte" : n === 1 ? "si cancella domani" : `si cancella tra ${n} giorni`; }

@@ -5501,7 +5501,7 @@ for(const tema of ["light", "dark"]){
 //     «Il mio mese», niente promemoria dell'import.
 //     Punto 2, Obiettivo: restano l'obiettivo, la riga della tappa che vale la cifra e «La prossima tappa»; il percorso
 //     fino a Diamante e «Come arrivarci» dietro «Vedi tutto il percorso». Persone non cambia.
-//     Punto 3, Gruppo: restano «Invita» e «Qui vedrai le persone che inviterai.»; con almeno un partner sotto (nella mappa,
+//     Punto 3, Gruppo: restano gli inviti e «Qui vedrai le persone del tuo gruppo quando importi la tua mappa…» (10 dicembre 2026); con almeno un partner sotto (nella mappa,
 //     in attesa o un suo nuovo in partenza) il Gruppo si vede intero.
 //     Punto 4, Profilo e uscita: 079, chi dichiara almeno il 3% (anche Path to Bronze) non è nel percorso e ha tutta l'app;
 //     dopo i 30 giorni, una volta sola, «Da oggi vedi tutta l'app.». La festa: sez. 61.
@@ -5576,14 +5576,14 @@ for(const tema of ["light", "dark"]){
       && !(await page.locator(".card.prossima-tappa").count()), chi + ", Obiettivo: tutto il percorso in vista, come prima");
     await page.click("button[data-act=vista-io]");
   };
-  const FRASE = "Qui vedrai le persone che inviterai.";
+  const FRASE = "Qui vedrai le persone del tuo gruppo quando importi la tua mappa";
   const gruppoSemplice84 = async (chi, foto) => {
     await page.click("button[data-act=vista-gruppo]"); await page.locator(".card.invita").waitFor();
     check(await page.locator(".card.gruppo-semplice", { hasText:FRASE }).isVisible(), chi + ", Gruppo: la frase «" + FRASE + "»");
     check(!(await page.locator(".albero.struttura").count()) && !(await page.locator(".card .eyebrow", { hasText:"Preferiti" }).count())
       && !(await page.locator(".card.in-attesa, .nuovi-partenza").count()) && !(await page.getByText("Storico del gruppo").count())
       && !(await page.locator(".mappa-gruppo").count()), chi + ", Gruppo: niente struttura, preferiti, in attesa, storico del gruppo");
-    check(await page.locator(".card.invita").count() === 1, chi + ", Gruppo: «Invita» c'è");
+    check(await page.locator(".card.invita").count() === 1, chi + ", Gruppo: gli inviti ci sono");
     if(foto) await foto84(foto);
     await page.click("button[data-act=vista-io]");
   };
@@ -12023,8 +12023,8 @@ const controllaModello = async (pg, chi, vp) => {
       mappa_mese:mese, data_iscrizione:"2026-11-20", confermato_il:ora, creato_il:ora }]);
   const err = []; ({ ctx, page } = await apriChiusi()); page.on("pageerror", e => err.push(String(e)));
   const invita = async codice => {
-    await page.evaluate(([c, p]) => api.creaInvito("Anna Partner", c, p).then(async () => { st.invitiMiei = await api.inviti() || []; })
-      .then(() => caricaListaPartner()), [codice, idChiusi(10)]);
+    await page.evaluate(([c, p]) => GROWUP_TEST.api.creaInvito("Anna Partner", c, p).then(async () => { GROWUP_TEST.st.invitiMiei = await GROWUP_TEST.api.inviti() || []; })
+      .then(() => GROWUP_TEST.caricaListaPartner()), [codice, idChiusi(10)]);
     await page.waitForTimeout(300); };
   const lp = () => page.evaluate(() => JSON.parse(JSON.stringify(GROWUP_TEST.st.listaPartner || {})));
   check(!Object.keys(await lp()).length, "154: senza inviti dalla Lista nessun collegamento");
