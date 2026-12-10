@@ -8364,6 +8364,9 @@ const apriChiusi = async () => { const r = await apri({ viewport:{ width:360, he
   await r.page.locator(".testata h1").waitFor(); if(await r.page.locator(".sheet").count()) await r.page.click(".sheet [data-act=chiudi]").catch(() => {});
   await r.page.click("button[data-act=vista-persone]"); return r; };
 const schedaChiusi = async (pg, nome) => { if(await pg.locator("button[data-act=torna-lista]").count()) await pg.click("button[data-act=torna-lista]");
+  /* dal 10 dicembre 2026 chi è chiuso come Partner si vede solo con il filtro «Partner» */
+  await pg.click("button[data-act=filtro-lista][data-filtro=tutti]");
+  if(!(await pg.locator("button[data-act=apri-persona]", { hasText:nome }).count())) await pg.click("button[data-act=filtro-lista][data-filtro=partner]");
   await pg.locator("button[data-act=apri-persona]", { hasText:nome }).click(); await pg.locator("button[data-act=passo]").waitFor(); };
 /* i pulsanti e le righe di una parte della pagina che vanno a capo (come la sezione 66: più righe di testo) */
 const aCapoIn = (loc, sel) => loc.evaluate((root, sel) => [...root.querySelectorAll(sel)].filter(e => e.getBoundingClientRect().width > 0).filter(e => {
