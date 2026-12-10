@@ -17,7 +17,7 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 - **Il collegamento Lista ↔ mappa è tolto** (sotto, «La Lista senza i Partner»): chi inizia l'attività si segue nel Gruppo
   («I miei nuovi», PR successiva).
 
-## «I miei nuovi» nel Gruppo (10 dicembre 2026, scelta di Stefano, app v187, migrazione 082 da applicare)
+## «I miei nuovi» nel Gruppo (10 dicembre 2026, scelta di Stefano, app v187, migrazione 082 applicata il 10 dicembre 2026)
 
 «Le persone che iniziano l'attività dovrebbero essere in una sezione a parte… un percorso che faccio insieme a loro e ogni cosa
 che faccio mi dovrebbe comparire in Oggi.» Le scelte di Stefano: i passi sono quelli di sempre; il nuovo resta finché chi lo segue
@@ -115,7 +115,7 @@ contatto parte (`inviti.persona_id`). Nessun campo nuovo da compilare: conta il 
 - **Test**: sezione 154 (nomi e codici inventati).
 - **Per tornare indietro**: `supabase/080_lista_e_invito_togli.sql` (il collegamento si perde, gli inviti restano), poi Revert della PR.
 
-## La data di iscrizione arriva solo dalla mappa (10 dicembre 2026, decisione di Stefano, PR del punto 2, app v180, migrazione 079 da applicare)
+## La data di iscrizione arriva solo dalla mappa (10 dicembre 2026, decisione di Stefano, PR del punto 2, app v180, migrazione 079 applicata il 10 dicembre 2026)
 
 **La regola**: la data di iscrizione di un partner (`partners.data_iscrizione`) si prende **solo** dalla «Data di ingresso» delle
 mappe Amway importate (044b). Nessun'altra data (scritta a mano all'ingresso, passi della Lista, inviti) è una data di iscrizione.
