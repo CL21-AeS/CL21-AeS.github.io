@@ -1265,7 +1265,7 @@ await page.click("button[data-filtro=corso]");
 check(!await page.locator("button[data-act=apri-persona]", { hasText:"Nina Nonora" }).count(), "Non ora: non è tra In corso");
 /* grafica 5: i filtri stanno su una riga sola che scorre; i pulsanti in alto su una riga */
 { const f = await page.locator(".filtri button[data-act=filtro-lista]").evaluateAll(l => l.map(b => [b.offsetTop, b.offsetHeight]));
-  check(f.length === 5 && f.every(x => x[0] === f[0][0]) && f.every(x => x[1] <= 40), "Lista: i filtri su una riga sola, nessuno va a capo");
+  check(f.length === 6 && f.every(x => x[0] === f[0][0]) && f.every(x => x[1] <= 40), "Lista: i filtri su una riga sola, nessuno va a capo");
   const t = await page.locator(".testa-sezione .pulsanti .btn").evaluateAll(l => l.map(b => b.offsetHeight));
   check(t.length === 2 && t.every(h => h <= 40), "Lista: «Importa» e «+ Nome» senza andare a capo"); }
 await page.click("button[data-filtro=riprendere]");
@@ -1291,7 +1291,8 @@ await page.click("button[data-act=persone-tante]");
 await page.fill(".sheet textarea[name=righe]", "Marta Neri, 333 999, palestra\nLuigi Verdi");
 await page.click(".sheet button:has-text('Aggiungi')");
 await page.getByText("1 nome aggiunto").waitFor();
-check(await page.getByText("Chiusi · 2").isVisible() && await page.getByText("In lista · 2").isVisible(), "filtri con i conteggi (il cliente non è tra i chiusi)");
+check(await page.getByText("Chiusi · 1").isVisible() && await page.getByText("Partner · 1").isVisible() && await page.getByText("In lista · 2").isVisible(),
+  "filtri con i conteggi (il cliente non è tra i chiusi; dal 10 dicembre 2026 il Partner sta solo in «Partner»)");
 check(!(await page.locator(".persone button[data-act=togli-da-io]").count()), "nella lista nessuna × (quella è solo su Io)");
 await ctx.close();
 // lo sponsor vede solo i numeri della lista di chi sta sotto
@@ -8363,6 +8364,9 @@ const apriChiusi = async () => { const r = await apri({ viewport:{ width:360, he
   await r.page.locator(".testata h1").waitFor(); if(await r.page.locator(".sheet").count()) await r.page.click(".sheet [data-act=chiudi]").catch(() => {});
   await r.page.click("button[data-act=vista-persone]"); return r; };
 const schedaChiusi = async (pg, nome) => { if(await pg.locator("button[data-act=torna-lista]").count()) await pg.click("button[data-act=torna-lista]");
+  /* dal 10 dicembre 2026 chi è chiuso come Partner si vede solo con il filtro «Partner» */
+  await pg.click("button[data-act=filtro-lista][data-filtro=tutti]");
+  if(!(await pg.locator("button[data-act=apri-persona]", { hasText:nome }).count())) await pg.click("button[data-act=filtro-lista][data-filtro=partner]");
   await pg.locator("button[data-act=apri-persona]", { hasText:nome }).click(); await pg.locator("button[data-act=passo]").waitFor(); };
 /* i pulsanti e le righe di una parte della pagina che vanno a capo (come la sezione 66: più righe di testo) */
 const aCapoIn = (loc, sel) => loc.evaluate((root, sel) => [...root.querySelectorAll(sel)].filter(e => e.getBoundingClientRect().width > 0).filter(e => {
@@ -8436,6 +8440,7 @@ async function tavola(path, ritagli, scuro){
   preparaChiusi();
   ({ ctx, page } = await apriChiusi());
   const riga = nome => page.locator(".persone li", { has:page.locator("button[data-act=apri-persona]", { hasText:nome }) });
+  await page.click("button[data-act=filtro-lista][data-filtro=partner]");   // dal 10 dicembre 2026 i Partner solo con il filtro
   for(const nome of ["Anna Partner", "Bruno Completo"]){
     const r = riga(nome), v = r.locator(".esito-si");
     check(!(await r.locator(".punti").count()) && await v.count() === 1 && (await v.innerText()).trim() === "✓"
@@ -8444,6 +8449,7 @@ async function tavola(path, ritagli, scuro){
       const verde = getComputedStyle(x).color; x.remove(); return getComputedStyle(e).color === verde; }), `Lista, ${nome}: il ✓ è verde`);
     check((await r.locator(".persona .grow .small").last().innerText()).trim() === "Partner", `Lista, ${nome}: sotto il nome «Partner», come prima`);
   }
+  await page.click("button[data-act=filtro-lista][data-filtro=tutti]");
   for(const nome of ["Carla No", "Dino Nonora", "Fabio Silenzio"]){
     const r = riga(nome);
     check(!(await r.locator(".punti").count()) && !(await r.locator(".esito-si").count()), `Lista, ${nome}: niente pallini e niente ✓`);
@@ -12008,68 +12014,10 @@ const controllaModello = async (pg, chi, vp) => {
   await c.close();
 }
 
-// 154. La Lista collegata alla mappa tramite l'invito (10 dicembre 2026, punto 3 di Stefano): un invito che ricorda un contatto
-//      della Lista (crea_invito con la persona; dal 10 dicembre 2026 nell'app non c'è più il pulsante nella Lista: qui si chiama
-//      direttamente, in attesa di decidere con Stefano come collegare la Lista). Se il codice Amway è di una persona della propria downline
-//      nella mappa, il contatto prende la sua data di iscrizione (solo dalla mappa); vale l'ultimo invito; un codice fuori dalla
-//      propria struttura non dice niente; l'upline non vede né il contatto né il collegamento. Nomi e codici inventati.
-{
-  preparaChiusi();
-  const pid = idChiusi(1), mese = new Date().toISOString().slice(0, 7) + "-01", ora = new Date().toISOString();
-  DB.partners = DB.partners.filter(p => ![idChiusi(30), idChiusi(31)].includes(p.id)).concat([
-    { id:idChiusi(30), nome:"Lia Mappa", sponsor_id:pid, stato:"gestito", gestore_id:pid, creato_da:pid, codice_amway:"7970030",
-      mappa_mese:mese, data_iscrizione:"2026-11-15", confermato_il:ora, creato_il:ora },
-    { id:idChiusi(31), nome:"Ugo Altralinea", sponsor_id:"R", stato:"gestito", gestore_id:"R", creato_da:"R", codice_amway:"7970031",
-      mappa_mese:mese, data_iscrizione:"2026-11-20", confermato_il:ora, creato_il:ora }]);
-  const err = []; ({ ctx, page } = await apriChiusi()); page.on("pageerror", e => err.push(String(e)));
-  const invita = async codice => {
-    await page.evaluate(([c, p]) => GROWUP_TEST.api.creaInvito("Anna Partner", c, p).then(async () => { GROWUP_TEST.st.invitiMiei = await GROWUP_TEST.api.inviti() || []; })
-      .then(() => GROWUP_TEST.caricaListaPartner()), [codice, idChiusi(10)]);
-    await page.waitForTimeout(300); };
-  const lp = () => page.evaluate(() => JSON.parse(JSON.stringify(GROWUP_TEST.st.listaPartner || {})));
-  check(!Object.keys(await lp()).length, "154: senza inviti dalla Lista nessun collegamento");
-  await invita("7970030");
-  await sync(page);
-  const inv = DB.invitiP.filter(i => i.creato_da === pid).sort((a, b) => a.creato_il < b.creato_il ? 1 : -1)[0];
-  check(inv && inv.persona_id === idChiusi(10) && inv.codice_amway === "7970030", "154: l'invito ricorda il contatto della Lista da cui parte");
-  let x = (await lp())[idChiusi(10)];
-  check(x && x.partner_id === idChiusi(30) && x.data_iscrizione === "2026-11-15", "154: il contatto prende la data di iscrizione della mappa (" + JSON.stringify(x) + ")");
-  check(!(await lp())[idChiusi(11)], "154: un contatto senza invito collegato non ha niente");
-  check(await page.evaluate(() => (GROWUP_TEST.st.invitiMiei || []).length > 0 && !GROWUP_TEST.st.invitiMiei.some(i => "persona_id" in i)),
-    "154: il collegamento non si legge con gli inviti");
-  check(!err.length, "154: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
-  await sync(page); await ctx.close();
-  // l'invito annullato (o scaduto) resta collegato
-  const riapri = async () => { ({ ctx, page } = await apriChiusi()); await page.waitForTimeout(300); };
-  DB.invitiP.find(i => i.id === inv.id).annullato_il = new Date().toISOString();
-  await riapri();
-  check(((await lp())[idChiusi(10)] || {}).partner_id === idChiusi(30), "154: con l'invito annullato il collegamento resta");
-  // rifatto con un codice che non è nella propria struttura: vale l'ultimo e non dice niente, anche quando poi compare in un'altra linea
-  await invita("7970099");
-  check(!(await lp())[idChiusi(10)], "154: rifatto con un altro codice vale l'ultimo: niente data");
-  await sync(page); await ctx.close();
-  DB.partners.find(p => p.id === idChiusi(31)).codice_amway = "7970099";
-  await riapri();
-  check(!(await lp())[idChiusi(10)], "154: un codice di un'altra linea non dice niente");
-  await ctx.close();
-  // l'upline non vede il contatto né il collegamento
-  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + "a".repeat(32)));
-  await page.getByText("Ciao Stefano e Alessia").waitFor(); await page.waitForTimeout(500);
-  check(!Object.keys(await lp()).length && !(await page.evaluate(() => GROWUP_TEST.st.persone.some(p => p.nome === "Anna Partner"))),
-    "154: l'upline non vede il contatto né il collegamento");
-  await ctx.close();
-  DB.partners = DB.partners.filter(p => ![idChiusi(30), idChiusi(31)].includes(p.id));
-  DB.invitiP = DB.invitiP.filter(i => i.creato_da !== pid);
-  togliChiusi();
-}
-
-// 155. La scheda della Lista di un contatto chiuso come Partner (10 dicembre 2026, punto 4 di Stefano). Collegato tramite l'invito
-//      (punto 3) a una persona della propria downline nella mappa: «✓ Partner dal [data di iscrizione della mappa]» e sotto lo
-//      stato del primo ordine con la regola unica, finché c'è la card «Il primo ordine»: «! Primo ordine · restano N giorni»
-//      (ambra a 7 giorni o meno), «✓ Primo ordine fatto · N VP» in verde con la promozione, «Primo ordine · N VP» neutro sotto i 50.
-//      Non collegato, fuori dalla propria struttura o oltre i 30 giorni: solo «✓ Partner» (o «✓ Partner dal …» senza riga del
-//      primo ordine). Il giorno della chiusura resta solo nei passi. Anteprime a 360 px, tema chiaro e scuro. Nomi inventati.
-//      Il telefono è al 4 dicembre 2026.
+// 155. La Lista senza i Partner (10 dicembre 2026, scelta di Stefano; prima qui c'erano le sezioni 154 e 155 del collegamento
+//      Lista ↔ mappa, tolto con la 081). Chi è chiuso come Partner non si vede né in «Tutti» né in «Chiusi»: solo con il
+//      filtro «Partner», l'ultimo. La sua scheda dice solo «✓ Partner» (la data di iscrizione viene solo dalla mappa, nel
+//      Gruppo). I filtri stanno su una riga che scorre. Anteprime a 360 px in chiaro e scuro. Nomi inventati.
 {
   const id = n => "a1550000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
   const ora = "2026-12-04T08:00:00.000Z", chiave = "d5".repeat(16), pid = id(1);
@@ -12077,93 +12025,48 @@ const controllaModello = async (pg, chi, vp) => {
   DB.partners.push({ id:pid, nome:"Pia Lista", sponsor_id:"R", stato:"attivo", codice_invito:"PL155X", codice_amway:"7955001", chiave,
     privacy_accettata_il:"2025-01-01T10:00:00.000Z", confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-01T10:00:00.000Z",
     ultimo_aggiornamento:ora, data_iscrizione:"2024-01-10", percentuale_iniziale:9 });
-  const gestito = (n, nome, isc, sponsor) => DB.partners.push({ id:id(n), nome, sponsor_id:sponsor || pid, stato:"gestito", gestore_id:sponsor || pid,
-    codice_amway:"79550" + String(n).padStart(2, "0"), mappa_mese:"2026-12-01", partenza_confermata_il:ora, creato_il:"2026-10-01T10:00:00.000Z", data_iscrizione:isc });
-  gestito(11, "Ada Lontana", "2026-11-27"); gestito(12, "Bea Vicina", "2026-11-10"); gestito(13, "Cesi Fatto", "2026-11-19");
-  gestito(14, "Dora Sotto", "2026-11-19"); gestito(15, "Ella Vecchia", "2026-10-01"); gestito(17, "Gio Altrove", "2026-11-25", "R");
-  const riga = (n, mese, vpp, dati_al) => ({ visto_da:"R", partner_id:id(n), mese, vpp, vpg:vpp, percentuale:null, linee:[], nascoste:false, dati_al });
-  DB.numeri = (DB.numeri || []).filter(x => !String(x.partner_id).startsWith("a1550000")).concat([
-    riga(13, "2026-12", 62, "2026-12-04T07:22:06.000Z"), riga(14, "2026-12", 15, "2026-12-04T07:22:06.000Z")]);
   DB.persone = (DB.persone || []).filter(p => p.proprietario !== pid); DB.passi = (DB.passi || []).filter(p => p.proprietario !== pid);
-  DB.invitiP = (DB.invitiP || []).filter(i => i.creato_da !== pid);
-  const contatto = (n, nome, codice) => {
-    DB.persone.push({ id:id(30 + n), proprietario:pid, nome, fase:"lista", esito:"partner", prossima_data:null, prossima_nota:null, creato_il:"2026-10-01T10:00:00.000Z" });
-    DB.passi.push({ id:id(30 + n) + "-c", persona_id:id(30 + n), proprietario:pid, tipo:"chiusura", data:"2026-12-02", esito:"partner", importato:false,
-      attivita_id:null, creato_il:"2026-12-02T10:00:00.000Z" });
-    if(codice) DB.invitiP.push({ id:id(60 + n), codice:"inv155" + n, creato_da:pid, nome, codice_amway:codice, creato_il:"2026-12-02T11:00:00.000Z",
-      scade_il:"2026-12-09T11:00:00.000Z", annullato_il:null, usato_il:null, usato_da:null, persona_id:id(30 + n) }); };
-  contatto(1, "Ada Lontana", "7955011"); contatto(2, "Bea Vicina", "7955012"); contatto(3, "Cesi Fatto", "7955013");
-  contatto(4, "Dora Sotto", "7955014"); contatto(5, "Ella Vecchia", "7955015"); contatto(6, "Fede Senzainvito", null);
-  contatto(7, "Gio Altrove", "7955017");
+  const contatto = (n, nome, esito, fase) => {
+    DB.persone.push({ id:id(30 + n), proprietario:pid, nome, fase:fase || "lista", esito:esito || null, prossima_data:null, prossima_nota:null,
+      creato_il:"2026-10-0" + n + "T10:00:00.000Z" });
+    if(esito) DB.passi.push({ id:id(30 + n) + "-c", persona_id:id(30 + n), proprietario:pid, tipo:"chiusura", data:"2026-12-02", esito, importato:false,
+      attivita_id:null, creato_il:"2026-12-02T10:00:00.000Z" }); };
+  contatto(1, "Ada Partner", "partner"); contatto(2, "Bruno Bartolomeo Partnerlungo", "partner"); contatto(3, "Carlo No", "no");
+  contatto(4, "Dina Inlista"); contatto(5, "Ezio Incorso", null, "contattato");
   const err = [];
   ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio:new Date("2026-12-04T10:00:00+01:00") }, "#chiave=" + chiave));
   page.on("pageerror", e => err.push(String(e)));
   await page.locator(".testata h1").waitFor(); await page.waitForTimeout(300);
   if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
-  await page.click("button[data-act=vista-persone]");
-  const apriContatto = async nome => { if(await page.locator("button[data-act=torna-lista]").count()) await page.click("button[data-act=torna-lista]");
-    await page.locator("button[data-act=apri-persona]", { hasText:nome }).click(); await page.locator("button[data-act=passo]").waitFor(); await page.waitForTimeout(80); };
-  const card = () => page.locator("#app .card").first(), cp = () => card().locator(".chiusura-persona");
-  const righe = async () => (await cp().locator(":scope > span").allInnerTexts()).map(t => t.replace(/\s+/g, " ").trim());
-  const restano = n => page.evaluate(x => GROWUP_TEST.esitoPrimoOrdine(x).restano, id(n));
+  await page.click("button[data-act=vista-persone]"); await page.locator("button[data-act=filtro-lista]").first().waitFor();
+  const nomi = async () => (await page.locator(".persone button[data-act=apri-persona]").allInnerTexts()).map(t => t.split("\n")[0].trim()).sort();
+  const chip = async f => (await page.locator(`button[data-act=filtro-lista][data-filtro=${f}]`).innerText()).trim();
+  check(JSON.stringify(await nomi()) === JSON.stringify(["Carlo No", "Dina Inlista", "Ezio Incorso"]) && await chip("tutti") === "Tutti · 3",
+    "155: «Tutti» senza i Partner (" + (await nomi()).join(", ") + ")");
+  check(await chip("chiusi") === "Chiusi · 1" && await chip("partner") === "Partner · 2", "155: «Chiusi» senza i Partner; «Partner · 2»");
+  const f = await page.locator(".filtri button[data-act=filtro-lista]").evaluateAll(l => l.map(b => [b.offsetTop, b.offsetHeight, b.dataset.filtro]));
+  check(f.length === 6 && f[5][2] === "partner" && f.every(x => x[0] === f[0][0] && x[1] <= 40), "155: sei filtri su una riga, «Partner» l'ultimo");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "155: a 360 px niente esce di lato");
   const ritagli = { light:[], dark:[] };
-  const foto = async titolo => { const b = await card().boundingBox(), clip = { x:0, y:Math.max(0, b.y - 8), width:360, height:Math.min(780, b.height + 16) };
-    for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(80);
-      ritagli[tema].push({ titolo, png:await page.screenshot({ clip }) }); } await page.emulateMedia({ colorScheme:"light" }); };
-  const colore = (sel, v) => cp().locator(sel).evaluate((e, v) => { const x = document.createElement("i"); x.style.color = `var(${v})`; document.body.append(x);
-    const c = getComputedStyle(x).color; x.remove(); return getComputedStyle(e).color === c; }, v);
-  const niente = async () => { const d = await cp().evaluate(e => [...e.querySelectorAll(":scope > span")].every(s => s.scrollWidth <= s.clientWidth
-    && s.getBoundingClientRect().height < 24)); return d && await page.evaluate(() => document.documentElement.scrollWidth <= 360); };
-  const giorni = r => r === 0 ? "oggi è l'ultimo giorno" : r === 1 ? "resta 1 giorno" : `restano ${r} giorni`;
-  // A. collegato, in attesa, più di 7 giorni: neutro
-  await apriContatto("Ada Lontana");
-  let r = await restano(11), x = await righe();
-  check(r > 7 && JSON.stringify(x) === JSON.stringify([`✓ Partner ${dalIt("2026-11-27")}`, `! Primo ordine · ${giorni(r)}`]),
-    "155: collegato: «✓ Partner dal 27 novembre» (la data della mappa) e «! Primo ordine · restano N giorni» (" + x.join(" | ") + ")");
-  check(!(await cp().locator(".ordine-lista.g").count()) && await colore(".ordine-lista", "--ink2"), "155: più di 7 giorni: la riga del primo ordine è neutra");
-  check(!/2 dicembre|dal 2 dic/.test(await cp().innerText()), "155: il giorno della chiusura non è nella riga «✓ Partner»");
-  check(await niente(), "155: a 360 px niente va a capo né esce di lato");
-  // B. collegato, 7 giorni o meno: «!» e ambra
-  await apriContatto("Bea Vicina");
-  r = await restano(12); x = await righe();
-  check(r <= 7 && x[1] === `! Primo ordine · ${giorni(r)}` && await cp().locator(".ordine-lista.g").count() === 1 && await colore(".ordine-lista", "--giallo"),
-    "155: 7 giorni o meno: «! Primo ordine · …» in ambra (" + x.join(" | ") + ")");
-  check(await niente(), "155: ambra: a 360 px niente va a capo");
-  await foto("Collegato · restano pochi giorni (ambra)");
-  // C. promozione: ✓ verde
-  await apriContatto("Cesi Fatto");
-  x = await righe();
-  check(JSON.stringify(x) === JSON.stringify([`✓ Partner ${dalIt("2026-11-19")}`, "✓ Primo ordine fatto · 62 VP", "mappa del 4 dicembre"])
-    && await colore(".ordine-lista", "--verde"), "155: promozione: «✓ Primo ordine fatto · 62 VP» in verde e «mappa del 4 dicembre» (" + x.join(" | ") + ")");
-  check(await niente(), "155: promozione: a 360 px niente va a capo");
-  await foto("Collegato · primo ordine fatto");
-  // D. sotto i 50: neutro, senza ✓
-  await apriContatto("Dora Sotto");
-  x = await righe();
-  check(JSON.stringify(x) === JSON.stringify([`✓ Partner ${dalIt("2026-11-19")}`, "Primo ordine · 15 VP", "mappa del 4 dicembre", "sotto i 50 VP della promozione"])
-    && await colore(".ordine-lista", "--ink2"), "155: sotto i 50: «Primo ordine · 15 VP» neutro, «sotto i 50 VP della promozione» (" + x.join(" | ") + ")");
-  check(await niente(), "155: sotto i 50: a 360 px niente va a capo");
-  // E. oltre i 30 giorni: la card non c'è più e nemmeno la riga del primo ordine
-  await apriContatto("Ella Vecchia");
-  x = await righe();
-  check(JSON.stringify(x) === JSON.stringify([`✓ Partner ${dalIt("2026-10-01")}`]), "155: oltre i 30 giorni: solo «✓ Partner dal 1° ottobre» (" + x.join(" | ") + ")");
-  // F. senza invito collegato e G. codice di un'altra linea: solo «✓ Partner»
-  await apriContatto("Fede Senzainvito");
-  x = await righe();
-  check(JSON.stringify(x) === JSON.stringify(["✓ Partner"]), "155: non collegato: solo «✓ Partner» (" + x.join(" | ") + ")");
-  check(await niente(), "155: non collegato: a 360 px niente va a capo");
-  await foto("Non collegato");
-  await apriContatto("Gio Altrove");
-  x = await righe();
-  check(JSON.stringify(x) === JSON.stringify(["✓ Partner"]), "155: codice di un'altra linea: solo «✓ Partner», niente data (" + x.join(" | ") + ")");
-  // il giorno della chiusura resta nei passi
-  check(/Chiusura/.test(await page.locator(".card", { hasText:"I passi" }).innerText()), "155: il giorno della chiusura resta nell'elenco dei passi");
+  const foto = async (titolo, loc) => { for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(100);
+    const b = await loc.boundingBox();
+    ritagli[tema].push({ titolo, png:await page.screenshot({ clip:{ x:0, y:Math.max(0, b.y - 8), width:360, height:Math.min(780, b.height + 16) }, fullPage:true }) }); }
+    await page.emulateMedia({ colorScheme:"light" }); };
+  await foto("Lista · Tutti (senza i Partner)", page.locator(".card", { hasText:"La mia lista" }));
+  await page.click("button[data-act=filtro-lista][data-filtro=partner]");
+  await page.locator(".filtri button.on[data-filtro=partner]").scrollIntoViewIfNeeded();
+  check(JSON.stringify(await nomi()) === JSON.stringify(["Ada Partner", "Bruno Bartolomeo Partnerlungo"]), "155: con il filtro «Partner» i Partner si vedono");
+  await foto("Lista · filtro Partner", page.locator(".card", { hasText:"La mia lista" }));
+  await page.locator("button[data-act=apri-persona]", { hasText:"Bruno Bartolomeo" }).click(); await page.locator("button[data-act=passo]").waitFor();
+  const cp = page.locator("#app .card").first().locator(".chiusura-persona");
+  check((await cp.innerText()).trim() === "✓ Partner" && !(await page.locator("button[data-act=invita], button[data-act=invita-partner]").count()),
+    "155: la scheda dice solo «✓ Partner», senza data e senza invito");
+  await foto("Scheda della Lista · Partner, nome lungo", page.locator("#app .card").first());
   await tavola(S + "/e2e/155-lista-partner-light.png", ritagli.light); await tavola(S + "/e2e/155-lista-partner-dark.png", ritagli.dark, true);
   check(!err.length, "155: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
   await ctx.close();
   DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1550000"));
   DB.persone = DB.persone.filter(p => p.proprietario !== pid); DB.passi = DB.passi.filter(p => p.proprietario !== pid);
-  DB.invitiP = DB.invitiP.filter(i => i.creato_da !== pid);
 }
 
 // 156. L'etichetta «Nuovo» nel Gruppo (10 dicembre 2026, punto 5 di Stefano): «Nuovo · restano N gg»; a 7 giorni o meno «!» davanti
