@@ -4,6 +4,35 @@ Ultimo aggiornamento: 10 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## «La tua struttura reale»: totale e percentuali (10 dicembre 2026, scelte di Stefano, 1 PR, app v179, database non toccato)
+
+- **In alto a destra** della card: i VP di gruppo totali con i decimali e la percentuale, «8.756,73 VP · 21%», e sotto in
+  piccolo «mappa del 9 dicembre» (la data che prima stava sotto il titolo). Sono **gli stessi numeri della striscia in cima a
+  Oggi**, dalla stessa fonte (`numeriMese`: VP di gruppo e percentuale della mappa): in Oggi il numero resta arrotondato
+  («8.757 · 21%», poco spazio), qui ha i decimali come tutti i VP della card (scelta di Stefano). Senza percentuale: «0%».
+  A 360 px il totale va sotto il titolo, a destra (non stanno sulla stessa riga).
+- **Dentro ogni pallino**, sotto i VP (che restano dove sono, con i decimali), la **percentuale della linea** (`pctLinea`):
+  la tabella delle percentuali che l'app usa già (`st.livelli`, `percentualeDa`), nessuna soglia scritta nel codice, sui **VP
+  della mappa** della linea, cioè senza le persone al 21% più in basso, come fa Amway (scelta di Stefano; il numero nel
+  pallino invece le comprende, `vpLineaVeri`: di solito coincidono). 0 VP o sotto la prima soglia: «0%». Dalla soglia più
+  alta della tabella in su (oggi 10.000 VP) la linea è qualificata: «21% ✓» in verde (`lineaQualificata`). Le altre
+  percentuali in colore neutro, nessun colore nuovo. Con la tabella di oggi (21% a 10.000 VP) il caso «linea al 21% sotto i
+  10.000 VP» non può capitare.
+- **Niente «mancano … al …%» sotto i pallini** (scelta di Stefano): a 360 px non stava su una riga nelle colonne da 96 px
+  (109–133 px di testo).
+- Il lettore di schermo legge «Nome Cognome, 2.620,45 VP di gruppo, 9%» (e «, linea qualificata»).
+
+**Test**: nuova sezione 153 (i Valenti a 360 px, chiaro e scuro): totale e percentuale uguali alla striscia di Oggi e al VP di
+gruppo della mappa (nella prova personali + tutte le linee), in alto a destra su una riga con la data sotto in piccolo; la
+percentuale di ogni linea calcolata in modo indipendente con la tabella della prova; 0% a 0 VP e sotto i 200 VP; soglie
+199,99 / 9.999,99 / 10.000; la percentuale su una riga dentro il pallino da 70 px, sotto i VP, colore neutro; niente
+«mancano»; una linea portata a 12.345,67 VP: «21% ✓» in verde, contrasto AA. Aggiornata la sezione 143 (il numero del pallino
+ora è `.pallino-numero`, l'etichetta dice anche la percentuale). **Anteprime** a 360 px in chiaro e scuro:
+`design/anteprime/153-struttura-percentuali-*.png`, `153-struttura-qualificata-*.png`.
+
+**Come tornare indietro**: «Revert» della PR. Database non toccato.
+
+
 ## La tabella di «Come arrivarci» più leggibile (10 dicembre 2026, scelta di Stefano, 1 PR, app v178, database non toccato)
 
 La tabella delle linee in «Come arrivarci» (scheda partner e, la stessa, nella pagina Obiettivo) resta scorrevole di lato

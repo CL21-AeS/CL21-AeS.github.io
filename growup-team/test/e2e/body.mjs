@@ -11187,8 +11187,8 @@ const controllaModello = async (pg, chi, vp) => {
       cols:lis.map(l => l.getBoundingClientRect()), barraScorrimento:r.offsetHeight - r.clientHeight,
       maschera:getComputedStyle(r).maskImage || getComputedStyle(r).webkitMaskImage };
   });
-  const linee = await card.locator(".pallino-linea").evaluateAll(l => l.map(x => ({ testo:x.querySelector(".pallino-vp").textContent,
-    vp:Number(x.querySelector(".pallino-vp").textContent.replace(/\./g, "").replace(",", ".")), zero:x.classList.contains("zero"),
+  const linee = await card.locator(".pallino-linea").evaluateAll(l => l.map(x => ({ testo:x.querySelector(".pallino-numero").textContent,
+    vp:Number(x.querySelector(".pallino-numero").textContent.replace(/\./g, "").replace(",", ".")), zero:x.classList.contains("zero"),
     nome:[...x.querySelectorAll(".pallino-nome > span")].map(s => s.textContent).join(" "), righe:x.querySelectorAll(".pallino-nome > span").length,
     etichetta:(x.querySelector("button.pallino-apri") || {}).getAttribute ? x.querySelector("button.pallino-apri").getAttribute("aria-label") : null,
     top:Math.round(x.getBoundingClientRect().top), w:x.getBoundingClientRect().width })));
@@ -11200,8 +11200,8 @@ const controllaModello = async (pg, chi, vp) => {
     "143: le linee a 0 VP in fondo («0,00»), segnate come più chiare (" + zeri.length + ")");
   check(linee.every(x => x.top === linee[0].top), "143: una riga sola");
   check(linee.every(x => Math.abs(x.w - 96) <= 1), "143: colonne fisse da 96 px (" + [...new Set(linee.map(x => Math.round(x.w)))].join(",") + ")");
-  check(linee.every(x => x.etichetta && new RegExp("^.+, \\d{1,3}(\\.\\d{3})*,\\d{2} VP di gruppo$").test(x.etichetta) && x.etichetta.startsWith(x.nome)),
-    "143: ogni frontale è un pulsante «Nome Cognome, N VP di gruppo» (" + linee[0].etichetta + ")");
+  check(linee.every(x => x.etichetta && new RegExp("^.+, \\d{1,3}(\\.\\d{3})*,\\d{2} VP di gruppo, \\d+%$").test(x.etichetta) && x.etichetta.startsWith(x.nome)),
+    "143: ogni frontale è un pulsante «Nome Cognome, N VP di gruppo, N%» (" + linee[0].etichetta + ")");
   check(linee.filter(x => x.nome.split(" ").length === 2).every(x => x.righe === 2), "143: nome sopra e cognome sotto (due righe)");
   const lungo = linee.find(x => x.nome === "Maria Vittoria Bevilacqua Santangelo");
   check(!!lungo, "143: il nome lungo della prova c'è, intero (" + linee.map(x => x.nome).join(" | ") + ")");
@@ -11213,10 +11213,10 @@ const controllaModello = async (pg, chi, vp) => {
     "143: nessuna animazione");
   /* il numero sta sempre dentro il pallino, su una riga, mai sotto gli 11 px; il nome mai tagliato, dentro la sua colonna */
   const dentro = async nome => card.evaluate(k => [...k.querySelectorAll(".pallino-linea")].map(li => {
-    const v = li.querySelector(".pallino-vp"), cs = getComputedStyle(v), rg = document.createRange(); rg.selectNodeContents(v);
+    const v = li.querySelector(".pallino-vp"), cs = getComputedStyle(v), rg = document.createRange(); rg.selectNodeContents(li.querySelector(".pallino-numero"));
     const t = rg.getBoundingClientRect(), b = v.getBoundingClientRect(), bordo = parseFloat(cs.borderLeftWidth);
     const nomi = [...li.querySelectorAll(".pallino-nome > span")], lr = li.getBoundingClientRect();
-    return { testo:v.textContent, px:parseFloat(cs.fontSize), largo:Math.round(b.width), riga:rg.getClientRects().length === 1,
+    return { testo:li.querySelector(".pallino-numero").textContent, px:parseFloat(cs.fontSize), largo:Math.round(b.width), riga:rg.getClientRects().length === 1,
       sta:t.left >= b.left + bordo - 0.5 && t.right <= b.right - bordo + 0.5,
       nome:nomi.every(s => { const r = s.getBoundingClientRect(); return s.scrollWidth <= s.clientWidth + 1 && r.left >= lr.left - 0.5 && r.right <= lr.right + 0.5; })
         && getComputedStyle(li.querySelector(".pallino-nome")).textOverflow !== "ellipsis" };
@@ -11344,7 +11344,7 @@ const controllaModello = async (pg, chi, vp) => {
   await situazione(15, true);
   const g = await dentro(), dieci = g.find(x => x.testo === "12.345,67");
   check(!!dieci && g[0].testo === "12.345,67" && dieci.sta && dieci.riga && dieci.px >= 11 && dieci.px < 14, "143: 12.345,67 sta nel pallino su una riga, con il carattere ridotto (" + (dieci && dieci.px) + " px)");
-  check(/^Gianni Rota, 12\.345,67 VP di gruppo$/.test(await card.locator(".pallino-linea").first().locator("button").getAttribute("aria-label")), "143: «Gianni Rota, 12.345,67 VP di gruppo» per il lettore di schermo");
+  check(/^Gianni Rota, 12\.345,67 VP di gruppo, 21%, linea qualificata$/.test(await card.locator(".pallino-linea").first().locator("button").getAttribute("aria-label")), "143: «Gianni Rota, 12.345,67 VP di gruppo, 21%, linea qualificata» per il lettore di schermo");
   for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80); await card.screenshot({ path:S + `/e2e/143-struttura-oltre-10000-${tema}.png` }); }
   /* il nome lungo, in fondo alla riga: va a capo dentro la sua colonna */
   for(const tema of ["light", "dark"]){ await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(80);
@@ -11935,6 +11935,94 @@ const controllaModello = async (pg, chi, vp) => {
   await pg.emulateMedia({ colorScheme:"light" });
   check(await pg.evaluate(() => document.documentElement.scrollWidth <= 360), "152: a 360 px niente esce di lato");
   check(!err.length, "152: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await c.close();
+}
+
+// 153. «La tua struttura reale»: totale e percentuali (10 dicembre 2026, scelte di Stefano). In alto a destra i VP di gruppo
+//      totali con la percentuale («8.756,73 VP · 21%»), sotto in piccolo la data della mappa: stessa fonte e stessi numeri della
+//      striscia in cima a Oggi. Dentro ogni pallino, sotto i VP, la percentuale della linea con la tabella delle percentuali
+//      dell'app, sui VP della mappa (0% a 0 VP o sotto la prima soglia); dalla soglia più alta in su «21% ✓» in verde. Niente
+//      «mancano» (scelta di Stefano: non ci sta a 360 px). Colori neutri. Con la prova (i Valenti) a 360 px, chiaro e scuro.
+{
+  const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
+  const pg = await c.newPage(); const err = [];
+  pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
+  await pg.addInitScript(() => { window.GROWUP_TEST = window.GROWUP_TEST || {}; });
+  await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });
+  await pg.goto(BASE + "prova/"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=valenti]");
+  await pg.locator(".testata h1").waitFor(); await pg.waitForTimeout(500);
+  // la striscia in cima a Oggi
+  await pg.click("button[data-act=vista-io]"); await pg.locator(".striscia-oggi").waitFor();
+  const striscia = (await pg.locator(".striscia-oggi .striscia-c.vp b").innerText()).replace(/\s+/g, " ").trim();
+  await alObiettivo(pg); const card = pg.locator("#app .card.struttura-reale"); await card.waitFor(); await card.scrollIntoViewIfNeeded();
+  const VPN = s => Number(s.replace(/\./g, "").replace(",", "."));
+  const tot = (await card.locator(".struttura-totale b").innerText()).replace(/\s+/g, " ").replace(/^VP di gruppo:\s*/, "").trim();
+  const mt = tot.match(/^(\d{1,3}(?:\.\d{3})*,\d{2}) VP · (\d+)%$/);
+  check(!!mt, "153: in alto a destra i VP di gruppo totali con i decimali e la percentuale (" + tot + ")");
+  const ms = striscia.match(/^([\d.]+) · (\d+)%$/);
+  check(!!ms && mt && Math.round(VPN(mt[1])) === VPN(ms[1]) && mt[2] === ms[2], `153: gli stessi numeri della striscia in cima a Oggi (${tot} / ${striscia})`);
+  const dati = await pg.evaluate(() => { const x = window.GROWUP_TEST.lineeStrutturaReale(); return { gruppo:x.n.gruppo, personali:x.n.personali,
+    linee:x.n.linee.map(l => ({ id:l.id, vp:l.vp })), somma:x.n.linee.reduce((t, l) => t + l.vp, 0) }; });
+  check(mt && Math.abs(VPN(mt[1]) - dati.gruppo) < 0.005, "153: il totale è il VP di gruppo della mappa (" + dati.gruppo + ")");
+  check(Math.abs(dati.personali + dati.somma - dati.gruppo) < 0.01, "153: nella prova il totale è personali + tutte le linee");
+  const pos = await card.evaluate(k => { const t = k.querySelector(".struttura-totale b").getBoundingClientRect(), d = k.querySelector(".struttura-totale .struttura-mappa").getBoundingClientRect(),
+    tu = k.querySelector(".struttura-tu").getBoundingClientRect(), cs = getComputedStyle(k), dentro = k.getBoundingClientRect().right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
+    const bb = k.querySelector(".struttura-totale b"), rg = document.createRange(); rg.setStartAfter(bb.querySelector(".visually-hidden")); rg.setEnd(bb, bb.childNodes.length);
+    return { destra:Math.abs(t.right - dentro) <= 1 && Math.abs(d.right - dentro) <= 1, sotto:d.top >= t.bottom - 1, sopraTu:d.bottom <= tu.top + 1,
+      unaRiga:new Set([...rg.getClientRects()].filter(r => r.width > 2).map(r => Math.round(r.top))).size === 1, piccola:parseFloat(getComputedStyle(k.querySelector(".struttura-totale .struttura-mappa")).fontSize) < parseFloat(getComputedStyle(k.querySelector(".struttura-totale b")).fontSize) }; });
+  check(pos.destra && pos.sotto && pos.sopraTu && pos.unaRiga && pos.piccola, "153: totale in alto a destra su una riga, sotto in piccolo «mappa del …», sopra lo schema (" + JSON.stringify(pos) + ")");
+  check(/^mappa (del |dell'|del 1°)/.test((await card.locator(".struttura-totale .struttura-mappa").innerText()).trim()), "153: la data della mappa sotto il totale");
+  // la percentuale di ogni linea: la tabella delle percentuali della prova, sui VP della mappa
+  const TAB = [[3, 200], [6, 600], [9, 1200], [12, 2400], [15, 4000], [18, 7000], [21, 10000]];
+  const attesa = vp => { let p = 0; for(const [pc, v] of TAB) if(vp >= v) p = pc; return p; };
+  const pal = await card.locator(".pallino-linea").evaluateAll(l => l.map(x => ({ id:(x.querySelector("button[data-id]") || { dataset:{} }).dataset.id,
+    pct:x.querySelector(".pallino-pct").textContent, q:x.querySelector(".pallino-vp").classList.contains("qualificata") })));
+  const mappa = new Map(dati.linee.map(l => [l.id, l.vp]));
+  check(pal.length === 15 && pal.every(x => x.pct === attesa(mappa.get(x.id)) + "%"), "153: in ogni pallino la percentuale della linea con la tabella delle percentuali (" + pal.map(x => x.pct).join(" ") + ")");
+  check(pal.some(x => x.pct === "15%") && pal.some(x => x.pct === "3%") && pal.filter(x => mappa.get(x.id) === 0).every(x => x.pct === "0%") && pal.some(x => mappa.get(x.id) > 0 && mappa.get(x.id) < 200 && x.pct === "0%"),
+    "153: 0% a 0 VP e sotto la prima soglia");
+  check(!pal.some(x => x.q) && !/✓/.test(await card.locator(".struttura-linee").innerText()), "153: nessuna linea dei Valenti sopra la soglia più alta: niente ✓");
+  check(!/mancan/i.test(await card.innerText()), "153: niente «mancano» sotto i pallini");
+  check(await pg.evaluate(() => window.GROWUP_TEST.pctLinea(9999.99) === 18 && window.GROWUP_TEST.pctLinea(10000) === 21 && window.GROWUP_TEST.lineaQualificata(10000)
+    && !window.GROWUP_TEST.lineaQualificata(9999.99) && window.GROWUP_TEST.pctLinea(199.99) === 0 && window.GROWUP_TEST.pctLinea(0) === 0), "153: soglie dalla tabella (199,99 → 0%, 9.999,99 → 18%, 10.000 → 21% qualificata)");
+  const misuraPct = () => card.evaluate(k => [...k.querySelectorAll(".pallino-linea")].map(li => {
+    const v = li.querySelector(".pallino-vp"), p = li.querySelector(".pallino-pct"), n = li.querySelector(".pallino-numero"), b = v.getBoundingClientRect(), r = p.getBoundingClientRect();
+    const rg = document.createRange(); rg.selectNodeContents(p); const rp = rg.getBoundingClientRect(), bordo = parseFloat(getComputedStyle(v).borderLeftWidth);
+    return { largo:Math.round(b.width), alto:Math.round(b.height), riga:rg.getClientRects().length === 1, sta:rp.left >= b.left + bordo - 0.5 && rp.right <= b.right - bordo + 0.5 && rp.top >= b.top && rp.bottom <= b.bottom,
+      sotto:r.top >= n.getBoundingClientRect().bottom - 1, colore:getComputedStyle(p).color, neutro:getComputedStyle(v).color, q:v.classList.contains("qualificata") }; }));
+  const verde = () => pg.evaluate(() => { const i = document.createElement("i"); i.style.color = "var(--verde)"; document.body.appendChild(i); const c = getComputedStyle(i).color; i.remove(); return c; });
+  for(const tema of ["light", "dark"]){
+    await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(100);
+    const d = await misuraPct();
+    check(d.every(x => x.riga && x.sta && x.sotto && x.largo === 70 && x.alto === 70), `153 ${tema}: la percentuale sta nel pallino da 70 px, su una riga, sotto i VP`);
+    check(d.every(x => x.colore === x.neutro), `153 ${tema}: le percentuali in colore neutro, come i VP del pallino`);
+    await card.locator(".struttura-riga").evaluate(r => { r.scrollLeft = 0; }); await pg.waitForTimeout(60);
+    await card.screenshot({ path:S + `/e2e/153-struttura-percentuali-${tema}.png` });
+  }
+  await pg.emulateMedia({ colorScheme:"light" });
+  // una linea qualificata: «21% ✓» in verde (una linea dei Valenti portata a 12.345,67 VP nella mappa)
+  await pg.evaluate(() => { const d = window.__DB, m = new Date().toISOString().slice(0, 7), r = d.numeri.find(x => x.partner_id === "X" && x.mese === m);
+    d.__linee153 = JSON.parse(JSON.stringify(r.linee)); const gr = d.partners.find(p => p.nome === "Gianni Rota"); r.linee.find(l => l.codice === gr.codice_amway).vpg = 12345.67; });
+  await pg.waitForTimeout(300); await pg.reload(); await pg.locator(".testata h1").waitFor(); await alObiettivo(pg); await card.waitFor(); await card.scrollIntoViewIfNeeded(); await pg.waitForTimeout(100);
+  const primo = card.locator(".pallino-linea").first();
+  const pq = (await primo.locator(".pallino-pct").innerText()).trim(), nq = (await primo.innerText()).replace(/\s+/g, " ");
+  check(pq === "21% ✓" && /Gianni Rota/.test(nq), "153: la linea da 10.000 VP in su ha «21% ✓» (" + pq + " · " + nq + ")");
+  check((await card.locator(".pallino-pct", { hasText:"✓" }).count()) === 1, "153: solo la linea qualificata ha la ✓");
+  for(const tema of ["light", "dark"]){
+    await pg.emulateMedia({ colorScheme:tema }); await pg.waitForTimeout(100);
+    const d = await misuraPct(), q = d.find(x => x.q), v = await verde();
+    const aa = await primo.evaluate(li => { const rgb = s => s.match(/[\d.]+/g).slice(0, 3).map(Number), lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const v = li.querySelector(".pallino-vp"), a = lum(rgb(getComputedStyle(li.querySelector(".pallino-pct")).color)), b = lum(rgb(getComputedStyle(v).backgroundColor)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); });
+    check(q && q.colore === v && q.riga && q.sta, `153 ${tema}: «21% ✓» in verde, su una riga dentro il pallino`);
+    check(d.filter(x => !x.q).every(x => x.colore === x.neutro), `153 ${tema}: le altre percentuali restano neutre`);
+    check(aa >= 4.5, `153 ${tema}: «21% ✓» leggibile, contrasto almeno AA (${aa.toFixed(2)}:1)`);
+    await card.screenshot({ path:S + `/e2e/153-struttura-qualificata-${tema}.png` });
+  }
+  await pg.emulateMedia({ colorScheme:"light" });
+  await pg.evaluate(() => { const d = window.__DB, m = new Date().toISOString().slice(0, 7), r = d.numeri.find(x => x.partner_id === "X" && x.mese === m); r.linee = d.__linee153; delete d.__linee153; });
+  check(await pg.evaluate(() => document.documentElement.scrollWidth <= 360), "153: a 360 px niente esce di lato");
+  check(!err.length, "153: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
   await c.close();
 }
 

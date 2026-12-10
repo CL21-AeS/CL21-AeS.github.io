@@ -83,7 +83,10 @@
   apre un foglio con un interruttore «Mostra nello schema» per ogni linea (niente occhio sbarrato né «Linee nascoste (N)»):
   vale solo per lo schema, le scelte stanno nel database (078, solo del partner) e si cancellano da sole se la linea esce dalla
   mappa. Nessuna persona in profondità, niente euro, premi o animazioni. Senza la mappa del mese o senza linee la card non c'è;
-  si vede anche nella versione semplificata.
+  si vede anche nella versione semplificata. **Totale e percentuali** (10 dicembre 2026): in alto a destra «8.756,73 VP · 21%»
+  (gli stessi numeri della striscia di Oggi, `numeriMese`) con sotto «mappa del …»; dentro ogni pallino, sotto i VP, la
+  percentuale della linea con la tabella delle percentuali (`pctLinea`, sui VP della mappa), «21% ✓» in verde dalla soglia
+  più alta in su (`lineaQualificata`); niente «mancano» sotto i pallini (non ci sta a 360 px, scelta di Stefano).
 - **La scheda partner si apre sopra la sezione di partenza** (10 dicembre 2026): in alto resta accesa la sezione da cui si è
   aperta (Oggi, Obiettivo, Persone, Gruppo), in cima «‹ Oggi» / «‹ Obiettivo» / «‹ Il mio gruppo»; chiudendola (anche con Indietro
   o il gesto) si torna lì allo stesso punto (`st.schedaDa`, `chiudiScheda`). Le schede di Lista e Clienti restano in Persone.
