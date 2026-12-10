@@ -42,7 +42,13 @@ function creaApi(){
     /* 041: l'invito personale. Senza accesso si chiede solo se il link è aperto (e i nomi, solo se lo è) */
     invitoAperto: codice => q(sb.rpc("invito_aperto", { p_codice:codice })),
     inviti:       () => q(sb.from("inviti").select("id,nome,codice_amway,creato_il,scade_il,annullato_il,usato_il,usato_da").order("creato_il", { ascending:false })),
-    creaInvito:   (nome, codice) => q(sb.rpc("crea_invito", { p_nome:nome, p_codice_amway:codice })),
+    /* 080: dalla scheda di un contatto della Lista l'invito ricorda il contatto (p_persona); finché la 080 non è applicata
+       (PGRST202, funzione con quel parametro non trovata) l'invito si fa lo stesso, senza il contatto */
+    creaInvito:   async (nome, codice, persona) => {
+      if(persona){ const { data, error } = await sb.rpc("crea_invito", { p_nome:nome, p_codice_amway:codice, p_persona:persona });
+        if(!error) return data; if(error.code !== "PGRST202") throw error; }
+      return q(sb.rpc("crea_invito", { p_nome:nome, p_codice_amway:codice })); },
+    listaPartner: () => q(sb.rpc("lista_partner")),
     /* 052: solo admin, nel gruppo di un Platino che non usa l'app: sotto di lui (sotto) o sopra chi usa l'app (sopraDi) */
     creaInvitoPlatino: (nome, codice, sotto, sopraDi) => q(sb.rpc("crea_invito_platino",
       { p_nome:nome, p_codice_amway:codice, p_sotto:sotto || null, p_sopra_di:sopraDi || null })),
@@ -234,6 +240,8 @@ const st = {
   invitiMiei: [],         // gli inviti personali che ho creato (041)
   invitoFatto: null,      // { nome, codice, scade_il }: il link appena creato o rigenerato (si vede solo adesso)
   invitaNome: "",         // il nome già scritto nel foglio «Invita» (dalla Lista)
+  invitaPersona: null,    // 080: il contatto della Lista da cui parte l'invito (l'invito lo ricorda)
+  listaPartner: {},       // 080: contatto della Lista → { partner_id, data_iscrizione } (solo la mia downline nella mappa)
   invitoRiserva: null,    // l'invito lasciato per "entra con il tuo link": si può tornare indietro
   struttura: [],          // io e la mia downline
   accessi: new Map(),     // chi è da confermare o bloccato, tra chi vedo
@@ -4905,8 +4913,8 @@ const AZIONI = {
   obiettivi(){ st.errore = ""; st.sheet = "obiettivi"; render(); },
   "obiettivo-mese"(){ st.errore = ""; st.sheet = "obiettivo-mese"; render(); },
   importa(){ st.imp = null; st.errore = ""; st.sheet = "importa"; render(); },
-  invita(el){ st.invitaNome = (el && el.dataset.nome) || ""; st.invitaPlatino = null; st.errore = ""; st.sheet = "invita"; render(); focusSheet(); },
-  "invita-platino"(el){ st.invitaNome = ""; st.errore = ""; st.sheet = "invita";
+  invita(el){ st.invitaNome = (el && el.dataset.nome) || ""; st.invitaPersona = (el && el.dataset.persona) || null; st.invitaPlatino = null; st.errore = ""; st.sheet = "invita"; render(); focusSheet(); },
+  "invita-platino"(el){ st.invitaNome = ""; st.invitaPersona = null; st.errore = ""; st.sheet = "invita";
     st.invitaPlatino = { sotto:el.dataset.sotto || null, sopra:el.dataset.sopra || null, titolo:el.dataset.titolo || "" }; render(); focusSheet(); },
   async "annulla-invito"(el){
     const x = (st.invitiMiei || []).find(y => y.id === el.dataset.id);
@@ -5228,8 +5236,9 @@ const MODULI = {
     if(err){ mostraErroreForm(f, err); return; }
     try{
       const x = st.invitaPlatino;
-      const r = x ? await api.creaInvitoPlatino(nome, codice, x.sotto, x.sopra) : await api.creaInvito(nome, codice);
+      const r = x ? await api.creaInvitoPlatino(nome, codice, x.sotto, x.sopra) : await api.creaInvito(nome, codice, st.invitaPersona);
       st.invitaPlatino = null;
+      if(st.invitaPersona){ st.invitaPersona = null; caricaListaPartner().then(render); }
       st.invitoFatto = { nome, codice:r.codice, scade_il:r.scade_il }; st.invitaNome = ""; st.errore = ""; st.sheet = "invito-link";
       st.invitiMiei = await api.inviti() || []; render();
     }catch(e){ mostraErroreForm(f, messaggioInvita(e)); }
@@ -5457,6 +5466,14 @@ async function caricaPersone(){
   }catch(e){ st.cerchie = st.cerchie || []; st.pc = st.pc || []; }
   if(st.cerchiaLista && !st.cerchie.some(c => c.id === st.cerchiaLista)) st.cerchiaLista = null;
   if(st.cerchiaClienti && !st.cerchie.some(c => c.id === st.cerchiaClienti)) st.cerchiaClienti = null;
+  await caricaListaPartner();
+}
+/* 080: i contatti della mia Lista invitati da «Invitalo in Growup» che sono partner nella mia downline nella mappa, con la data
+   di iscrizione della mappa (vale l'ultimo invito del contatto). Lo calcola il database: un codice fuori dalla mia struttura
+   non dà niente; senza la 080 applicata resta vuoto */
+async function caricaListaPartner(){
+  try{ st.listaPartner = Object.fromEntries((await api.listaPartner() || []).map(x => [x.persona_id, { partner_id:x.partner_id, data_iscrizione:x.data_iscrizione }])); }
+  catch(e){ st.listaPartner = st.listaPartner || {}; }
 }
 /* 055: «si cancella tra N giorni» per chi è fermo da quasi 24 mesi (null se non scade entro 30 giorni) */
 function scadenzaDi(pid){ const d = (st.scadenze || {})[pid]; return d ? Math.max(0, giorniTra(oggi(), d)) : null; }
@@ -5784,7 +5801,7 @@ function vPersona(){
         <button class="btn small" data-act="agenda" data-id="${esc(p.id)}">${p.prossima_data ? "Cambia" : "Metti in agenda"}</button>
         ${p.prossima_data ? `<button class="btn small ghost" data-act="persona-calendario">Nel calendario</button>` : ""}</span>
     </div>
-    ${invitalo ? `<button class="btn primary wide" style="margin-top:12px" data-act="invita" data-nome="${esc(p.nome)}">Invitalo in Growup</button>` : ""}
+    ${invitalo ? `<button class="btn primary wide" style="margin-top:12px" data-act="invita" data-nome="${esc(p.nome)}" data-persona="${esc(p.id)}">Invitalo in Growup</button>` : ""}
     <button class="btn${invitalo ? "" : " primary"} wide" style="margin-top:${invitalo ? 8 : 12}px" data-act="passo">Segna un passo · ${TIPI_PASSO[passoProposto(p)].nome}</button>
     ${p.esito === "cliente" ? `<button class="btn wide" style="margin-top:8px" data-act="apri-cliente" data-id="${esc(p.id)}">Apri nei Clienti</button>` : ""}
     ${p.esito ? `<button class="btn ghost wide" style="margin-top:8px" data-act="riapri-persona">Riapri il percorso</button>` : ""}

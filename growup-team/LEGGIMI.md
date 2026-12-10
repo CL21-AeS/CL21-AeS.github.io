@@ -181,6 +181,10 @@ Nel progetto: **SQL Editor → New query**. Incolla e lancia, **in quest'ordine*
      più (chi è già nella mappa tiene la sua), nessuno la cambia a mano, il percorso di partenza lo decide la qualifica
      dichiarata («Inizio» = percorso), via le vecchie funzioni degli inserimenti a mano, tolte le date scritte a mano di chi
      non è mai stato in una mappa. Per toglierla: `supabase/079_data_solo_mappa_togli.sql`
+41ź. `supabase/080_lista_e_invito.sql` — «Invitalo in Growup» dalla scheda di un contatto della Lista: l'invito ricorda il
+     contatto (`inviti.persona_id`, non si legge dal telefono). `lista_partner()` dà, solo per i propri contatti, la persona
+     della propria downline nella mappa con quel codice Amway (l'ultimo invito vale) e la sua data di iscrizione; mai sé
+     stessi, l'upline o altre linee. Per toglierla: `supabase/080_lista_e_invito_togli.sql`
 41n. `supabase/055b_contatti_cron.sql` — l'attività pianificata della cancellazione, ogni notte (solo su Supabase, come la 050b)
 42. `supabase/010_etichette.sql` — le soglie delle etichette del gruppo (Non aggiorna, Contatti / Piani / VP sotto soglia)
 20. `supabase/006b_chiusura_pianificata.sql` — non serve più: dal 4 dicembre 2026 non c'è un termine del giorno 5 (075b la ferma)
