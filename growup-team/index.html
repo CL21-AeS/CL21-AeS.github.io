@@ -864,7 +864,9 @@ span.una-riga{display:inline-block;vertical-align:bottom}
 .partenza-scheda b.grande{font-size:32px}
 .partenza-scheda b.grande small{font-size:17px;color:var(--ink2)}
 .partenza-scheda .ok{color:var(--progresso)}
-.partenza-scheda .pesca-t{color:var(--stab-att-ink)}
+/* i giorni per il primo ordine (10 dicembre 2026, scelta di Stefano): neutri, «!» e ambra a 7 giorni o meno; mai pesca */
+.partenza-scheda .giorni-ordine{color:var(--ink2)}
+.partenza-scheda .giorni-ordine.g{color:var(--giallo)}
 /* 4 dicembre 2026: il primo ordine fatto (verde) o sotto i 50 (neutro), ogni pezzo su una riga sua, mai a capo */
 .partenza-scheda .esito-ordine{display:flex;flex-direction:column;gap:2px}
 .partenza-scheda .esito-ordine b{font-size:20px;white-space:nowrap}

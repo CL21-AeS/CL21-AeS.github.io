@@ -3377,7 +3377,7 @@ function vPartenzaScheda(p){
     return `<div class="card partenza-scheda">
       <span class="eyebrow">Il primo ordine</span>
       <div class="spread" style="align-items:baseline"><b class="num grande">${sm ? "—" : num(vp)}<small> / ${num(e.min)} VP</small></b>
-        <b class="pesca-t">${e.restano === 0 ? "oggi è l'ultimo giorno" : e.restano === 1 ? "resta 1 giorno" : `restano ${e.restano} giorni`}</b></div>
+        <b class="giorni-ordine${e.restano <= 7 ? " g" : ""}">${e.restano <= 7 ? `<span aria-hidden="true">! </span>` : ""}${e.restano === 0 ? "oggi è l'ultimo giorno" : e.restano === 1 ? "resta 1 giorno" : `restano ${e.restano} giorni`}</b></div>
       <div class="bar" role="progressbar" aria-label="VP del primo ordine" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
       <p class="small" style="margin:0">${sm ? `${esc(testoMappa(meseDi(oggi()), null).replace(/^./, c => c.toUpperCase()))}. ` : "Dalla mappa importata. "}Non usa Growup: il suo percorso si vede quando entra con il suo invito.</p>
       ${invita}
