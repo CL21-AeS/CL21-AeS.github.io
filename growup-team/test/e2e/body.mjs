@@ -3942,9 +3942,9 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   check(DB.partenzaTolti.some(x => x.partner_id === "R" && x.nuovo_id === "sp8a" && x.fase === 1), "nel database: chi è stato tolto e a che punto era");
   // l'etichetta Nuovo e il filtro Nuovi
   const struttura = page.locator(".albero.struttura").first();
-  check((await struttura.locator("li", { hasText:"Sara Nuova" }).locator(".pill.nuovo").innerText()).trim() === "Nuovo · 27 gg"
-    && (await struttura.locator("li", { hasText:"Gino Mappa" }).locator(".pill.nuovo").innerText()).trim() === "Nuovo · 24 gg"
-    && !(await struttura.locator("li", { hasText:"Aldo Avviato" }).locator(".pill.nuovo").count()), "struttura: «Nuovo · N gg» per gli iscritti da meno di 30 giorni");
+  check((await struttura.locator("li", { hasText:"Sara Nuova" }).locator(".pill.nuovo").innerText()).trim() === "Nuovo · restano 27 gg"
+    && (await struttura.locator("li", { hasText:"Gino Mappa" }).locator(".pill.nuovo").innerText()).trim() === "Nuovo · restano 24 gg"
+    && !(await struttura.locator("li", { hasText:"Aldo Avviato" }).locator(".pill.nuovo").count()), "struttura: «Nuovo · restano N gg» per gli iscritti da meno di 30 giorni");
   await page.click("button[data-act=filtro-gruppo][data-filtro=nuovi]");
   check((await page.locator(".elenco-filtro li").allInnerTexts()).filter(t => /Sara Nuova|Gino Mappa|Aldo Avviato/.test(t)).length === 2, "filtro Nuovi: gli iscritti da meno di 30 giorni");
   await page.click("button[data-act=filtro-gruppo][data-filtro=tutti]");
@@ -12159,6 +12159,68 @@ const controllaModello = async (pg, chi, vp) => {
   DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1550000"));
   DB.persone = DB.persone.filter(p => p.proprietario !== pid); DB.passi = DB.passi.filter(p => p.proprietario !== pid);
   DB.invitiP = DB.invitiP.filter(i => i.creato_da !== pid);
+}
+
+// 156. L'etichetta «Nuovo» nel Gruppo (10 dicembre 2026, punto 5 di Stefano): «Nuovo · restano N gg»; a 7 giorni o meno «!» davanti
+//      e in ambra («! Nuovo · restano 5 gg», «! Nuovo · resta 1 giorno», «! Nuovo · ultimo giorno»); «Nuovo · ordine ✓» in verde;
+//      «Nuovo · sotto i 50» neutra. Mai pesca. Sempre su una riga a 360 px, anche accanto a un nome lungo. Anteprime in chiaro e
+//      scuro. Nomi inventati. Il telefono è al 4 dicembre 2026.
+{
+  const id = n => "a1560000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const ora = "2026-12-04T08:00:00.000Z", chiave = "d6".repeat(16), pid = id(1);
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1560000"));
+  DB.partners.push({ id:pid, nome:"Lea Gruppo", sponsor_id:"R", stato:"attivo", codice_invito:"LG156X", codice_amway:"7956001", chiave,
+    privacy_accettata_il:"2025-01-01T10:00:00.000Z", confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-01T10:00:00.000Z",
+    ultimo_aggiornamento:ora, data_iscrizione:"2024-01-10", percentuale_iniziale:9 });
+  const gestito = (n, nome, isc) => DB.partners.push({ id:id(n), nome, sponsor_id:pid, stato:"gestito", gestore_id:pid,
+    codice_amway:"79560" + String(n).padStart(2, "0"), mappa_mese:"2026-12-01", partenza_confermata_il:ora, creato_il:"2026-10-01T10:00:00.000Z", data_iscrizione:isc });
+  gestito(11, "Massimiliano Bartolomeo Castellani", "2026-11-10"); gestito(12, "Ada Lontana", "2026-11-27");
+  gestito(13, "Ugo Domani", "2026-11-05"); gestito(14, "Ivo Oggi", "2026-11-04"); gestito(15, "Cesi Fatto", "2026-11-19");
+  gestito(16, "Dora Sotto", "2026-11-19"); gestito(17, "Annamaria Benedetta Fiorentini", "2026-11-27");
+  const riga = (n, mese, vpp) => ({ visto_da:"R", partner_id:id(n), mese, vpp, vpg:vpp, percentuale:null, linee:[], nascoste:false, dati_al:"2026-12-04T07:22:06.000Z" });
+  DB.numeri = (DB.numeri || []).filter(x => !String(x.partner_id).startsWith("a1560000")).concat([riga(15, "2026-12", 62), riga(16, "2026-12", 15)]);
+  const err = [];
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio:new Date("2026-12-04T10:00:00+01:00") }, "#chiave=" + chiave));
+  page.on("pageerror", e => err.push(String(e)));
+  await page.locator(".testata h1").waitFor(); await page.waitForTimeout(300);
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  await page.click("button[data-act=vista-gruppo]"); await page.locator(".albero.struttura").first().waitFor(); await page.waitForTimeout(200);
+  const li = nome => page.locator(".albero.struttura").first().locator("li", { hasText:nome }).first();
+  const pill = async nome => (await li(nome).locator(".pill.nuovo").innerText()).replace(/\s+/g, " ").trim();
+  const restano = n => page.evaluate(x => GROWUP_TEST.esitoPrimoOrdine(x).restano, id(n));
+  const colore = (nome, v) => li(nome).locator(".pill.nuovo").evaluate((e, v) => { const x = document.createElement("i"); x.style.color = `var(${v})`;
+    document.body.append(x); const c = getComputedStyle(x).color; x.remove(); return getComputedStyle(e).color === c; }, v);
+  const pesca = nome => li(nome).locator(".pill.nuovo").evaluate(e => { const x = document.createElement("i"); x.style.color = "var(--azione)"; document.body.append(x);
+    const c = getComputedStyle(x).color; x.remove(); const s = getComputedStyle(e);
+    return [s.color, s.backgroundColor, s.borderTopColor].some(k => k === c) || /rgb\(253, 228, 211\)|rgb\(67, 39, 26\)/.test(s.backgroundColor); });
+  const unaRiga = nome => li(nome).locator(".pill.nuovo").evaluate(e => e.getBoundingClientRect().height < 28 && e.scrollWidth <= e.clientWidth + 1
+    && e.getBoundingClientRect().right <= 360);
+  const ra = await restano(12), rb = await restano(11), ru = await restano(13);
+  check(ra > 7 && await pill("Ada Lontana") === `Nuovo · restano ${ra} gg` && await colore("Ada Lontana", "--ink2"), "156: più di 7 giorni: «Nuovo · restano N gg» neutra (" + await pill("Ada Lontana") + ")");
+  check(rb <= 7 && rb > 1 && await pill("Massimiliano Bartolomeo Castellani") === `! Nuovo · restano ${rb} gg` && await colore("Massimiliano Bartolomeo Castellani", "--giallo"),
+    "156: 7 giorni o meno: «! Nuovo · restano N gg» in ambra (" + await pill("Massimiliano Bartolomeo Castellani") + ")");
+  check(ru === 1 && await pill("Ugo Domani") === "! Nuovo · resta 1 giorno" && await colore("Ugo Domani", "--giallo"), "156: un giorno: «! Nuovo · resta 1 giorno» (" + await pill("Ugo Domani") + ")");
+  check(await pill("Ivo Oggi") === "! Nuovo · ultimo giorno" && await colore("Ivo Oggi", "--giallo"), "156: il giorno 30: «! Nuovo · ultimo giorno» (" + await pill("Ivo Oggi") + ")");
+  check(await pill("Cesi Fatto") === "Nuovo · ordine ✓" && await colore("Cesi Fatto", "--verde"), "156: promozione: «Nuovo · ordine ✓» in verde");
+  check(await pill("Dora Sotto") === "Nuovo · sotto i 50" && await colore("Dora Sotto", "--ink2"), "156: sotto i 50: «Nuovo · sotto i 50» neutra");
+  for(const nome of ["Ada Lontana", "Massimiliano Bartolomeo Castellani", "Ugo Domani", "Ivo Oggi", "Cesi Fatto", "Dora Sotto", "Annamaria Benedetta Fiorentini"]){
+    check(!(await pesca(nome)), `156: ${nome}: l'etichetta non è pesca`);
+    check(await unaRiga(nome), `156: ${nome}: l'etichetta sta su una riga a 360 px, accanto al nome`);
+  }
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "156: a 360 px niente esce di lato");
+  const ritagli = { light:[], dark:[] };
+  for(const tema of ["light", "dark"]){
+    await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(100);
+    const b1 = await li("Massimiliano Bartolomeo Castellani").boundingBox(), lista = page.locator(".albero.struttura").first();
+    const b = await lista.boundingBox();
+    ritagli[tema].push({ titolo:"Gruppo · nomi lunghi e tutte le etichette", png:await page.screenshot({ clip:{ x:0, y:Math.max(0, b.y - 8), width:360, height:Math.min(900, b.height + 16) }, fullPage:true }) });
+    ritagli[tema].push({ titolo:"Nome lungo · ! restano pochi giorni", png:await page.screenshot({ clip:{ x:0, y:Math.max(0, b1.y - 4), width:360, height:b1.height + 8 }, fullPage:true }) });
+  }
+  await page.emulateMedia({ colorScheme:"light" });
+  await tavola(S + "/e2e/156-gruppo-nuovo-light.png", ritagli.light); await tavola(S + "/e2e/156-gruppo-nuovo-dark.png", ritagli.dark, true);
+  check(!err.length, "156: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await ctx.close();
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1560000"));
 }
 
 await browser.close();

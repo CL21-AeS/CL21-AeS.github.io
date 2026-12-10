@@ -4,6 +4,27 @@ Ultimo aggiornamento: 10 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## La data di iscrizione: cosa resta da fare (10 dicembre 2026, dopo le 4 PR dei punti 2-5)
+
+- **Ordine di unione**: #305 (punto 2) → #306 (punto 3) → #307 (punto 4) → PR del punto 5. Ognuna parte dalla precedente.
+- **Migrazioni da applicare a Supabase** dopo l'unione e l'ok di Stefano, in quest'ordine: `079_data_solo_mappa.sql`, poi
+  `080_lista_e_invito.sql`. Finché la 080 non c'è, l'invito dalla Lista funziona lo stesso (senza collegamento).
+- **Da decidere con Stefano**:
+  - nel Gruppo «Nuovo · restano N gg» sta sempre su una riga, ma a 360 px va sotto il nome (accanto c'è posto solo per le
+    etichette corte). Con il nome stretto per tenerla accanto, i nomi lunghi andavano su tre righe: scartato;
+  - nella card «Il primo ordine» della scheda partner i giorni («restano N giorni») sono ancora in pesca (`pesca-t`): il punto 5
+    chiedeva il pesca solo per selezione e azione principale, ma parlava solo dell'etichetta del Gruppo.
+  - uno dei 2 profili di test (quello che ha scelto «Inizio») da ora vede il percorso di partenza.
+
+## L'etichetta «Nuovo» del Gruppo (10 dicembre 2026, decisione di Stefano, PR del punto 5, app v183, nessuna migrazione)
+
+`etichettaNuovo`: «Nuovo · restano N gg» neutra; a 7 giorni o meno «!» davanti e in ambra («! Nuovo · restano 5 gg»,
+«! Nuovo · resta 1 giorno», «! Nuovo · ultimo giorno»); «Nuovo · ordine ✓» in verde; «Nuovo · sotto i 50» neutra. Niente
+più pesca (`.pill.nuovo` senza sfondo): il pesca resta solo per la selezione e l'azione principale. Ogni stato si capisce senza
+colori (!, ✓, parole). L'etichetta non va mai a capo; se accanto al nome non c'è posto, va sulla riga sotto.
+**Test**: sezione 156 (anteprime `156-gruppo-nuovo-light/dark.png`, con nomi lunghi inventati), sezione 63 aggiornata.
+**Per tornare indietro**: Revert della PR.
+
 ## La scheda della Lista di un Partner (10 dicembre 2026, decisione di Stefano, PR del punto 4, app v182, nessuna migrazione)
 
 Nella scheda della Lista di un contatto chiuso come Partner la riga di chiusura (`rigaChiusura`) non usa più il giorno del passo
