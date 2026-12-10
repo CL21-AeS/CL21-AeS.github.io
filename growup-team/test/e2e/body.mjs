@@ -36,10 +36,8 @@ await page.click("button[data-act=ho-gia]");
 await page.getByText("Entra in Growup").waitFor();
 await page.click("button[data-act=torna-invito]");
 await page.getByText("ti diamo il benvenuto in Growup").waitFor(); check(true, "si torna all'invito");
-await page.click("form button.primary");
-check(await page.getByText("serve la data di iscrizione").isVisible(), "data obbligatoria per chi inizia");
-/* una data di iscrizione di 5 giorni fa: il conto alla rovescia dei 30 giorni è sempre aperto, qualunque giorno giri il test */
-await page.fill("input[name=data]", new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10));
+check(!(await page.locator("form[data-form=ingresso] input[name=data], form[data-form=ingresso] input[type=date]").count())
+  && !(await page.getByText("Data di iscrizione").count()), "079: all'ingresso niente data di iscrizione (arriva solo dalla mappa)");
 await page.check("input[name=privacy]");
 check(await page.locator("form button.primary").innerText() === "Avanti", "consegna 9: pulsante Avanti (passo 1 di 2)");
 check((await page.locator(".ingresso-testa h1").innerText()).replace(/\s+/g, " ").includes("ti diamo il benvenuto in Growup")
@@ -93,7 +91,9 @@ await sync(page);
 const anna = DB.partners.find(p => p.nome === "Anna Bianchi");
 check(anna.sponsor_id === "R", "Anna sotto Stefano e Alessia");
 await page.click("text=Fatto, l'ho salvato");
-await alMese(page); check(await page.getByText(/Mancano \d+ giorni per non pagare/).isVisible(), "conto alla rovescia (in «Il mio mese»)");
+await alMese(page); check(!(await page.getByText(/Mancano \d+ giorni per non pagare/).count())
+  && await page.getByText("I 30 giorni partono dalla data di iscrizione della tua mappa Amway").first().isVisible(),
+  "079: senza la mappa niente conto alla rovescia: i 30 giorni partono dalla data della mappa (in «Il mio mese»)");
 
 // 2. Attività (regressione)
 // + Contatto: apre "un nome", la persona entra già contattata e il contatto conta nella settimana; si resta su Io
@@ -312,7 +312,7 @@ check(DB.partners.find(p => p.nome === "Marco Rossi").id === marco.id && DB.part
 ({ ctx, page } = await apri({}, invitoPer("R", "Bea Verdi", "2000005")));
 await page.getByText("Benvenuto in Growup").waitFor();
 await page.selectOption("select[name=qualifica]", "pin:12");
-check(await page.getByText("(facoltativa)").isVisible(), "data facoltativa per chi ha già un pin");
+check(!(await page.locator("form[data-form=ingresso] input[type=date]").count()), "079: anche con un pin niente data di iscrizione all'ingresso");
 await page.check("input[name=privacy]"); await page.click("form button.primary");
 await perche(page);
 await page.getByText("Ciao Bea").waitFor(); await tappaMese(page);
@@ -1043,7 +1043,7 @@ await ctx.close();
 // Nora entra con l'invito della radice: resta in attesa finché la mappa non la mette sotto Bianca
 ({ ctx, page } = await apri({}, invitoPer("R", "Nora Sotto", "4000002")));
 await page.getByText("Ti hanno invitato Stefano e Alessia").waitFor();
-await page.fill("input[name=data]", oggiStr); await page.check("input[name=privacy]"); await page.click("form button.primary");
+await page.check("input[name=privacy]"); await page.click("form button.primary");
 await page.getByText("Dove vuoi arrivare?").waitFor();
 await sync(page); await ctx.close();
 const nora = DB.partners.find(p => p.nome === "Nora Sotto");
@@ -2834,7 +2834,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   // un avviato con un gruppo e la mappa non ancora importata: «Importa la tua mappa» in «Per iniziare», senza ×
   { const ora = new Date().toISOString(), gfa = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
     DB.partners.push({ id:"pp46", nome:"Pina Passi", sponsor_id:"R", stato:"attivo", chiave:"4b".repeat(16), codice_invito:"PP46PP", codice_amway:"7946001",
-      data_iscrizione:gfa(90), privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora, conPercorso:true });
+      data_iscrizione:gfa(90), privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora, conPercorso:true, percentuale_iniziale:3 });
     DB.partners.push({ id:"pp46u", nome:"Ugo Pina", sponsor_id:"pp46", stato:"gestito", gestore_id:"pp46", codice_invito:"PP46UU", codice_amway:"7946002",
       data_iscrizione:gfa(400), creato_il:ora });
     ({ ctx, page } = await apri({}, "#chiave=" + "4b".repeat(16)));
@@ -3731,16 +3731,16 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   const ora = new Date().toISOString();
   // Ada ha un punto con l'upline salvato prima (fissato per oggi, non fatto): i dati restano, l'app non li mostra più
   DB.partners.push({ id:"av6", nome:"Ada Avviata", sponsor_id:"R", stato:"attivo", chiave:"a6".repeat(16), codice_invito:"AV6AV6", codice_amway:"7900001",
-    data_iscrizione:giorniFa(60), privacy_accettata_il:ora, conPercorso:true, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora, punto_upline:giorniFa(0) });
+    data_iscrizione:giorniFa(60), privacy_accettata_il:ora, conPercorso:true, percentuale_iniziale:3, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora, punto_upline:giorniFa(0) });
   // Gea è avviata e ha un gruppo (Ugo, sotto di lei)
   DB.partners.push({ id:"ag6", nome:"Gea Avviata", sponsor_id:"R", stato:"attivo", chiave:"d6".repeat(16), codice_invito:"AG6AG6", codice_amway:"7900004",
-    data_iscrizione:giorniFa(120), privacy_accettata_il:ora, conPercorso:true, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora, punto_upline:giorniFa(1) });
+    data_iscrizione:giorniFa(120), privacy_accettata_il:ora, conPercorso:true, percentuale_iniziale:3, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora, punto_upline:giorniFa(1) });
   DB.partners.push({ id:"ag6u", nome:"Ugo Sotto", sponsor_id:"ag6", stato:"gestito", gestore_id:"ag6", codice_invito:"AG6UUU", codice_amway:"7900005",
     data_iscrizione:giorniFa(400), creato_il:ora });
   DB.partners.push({ id:"nu6", nome:"Nino Nuovo", sponsor_id:"R", stato:"attivo", chiave:"b6".repeat(16), codice_invito:"NU6NU6", codice_amway:"7900002",
     data_iscrizione:giorniFa(5), privacy_accettata_il:ora, conPercorso:true, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora });
   DB.partners.push({ id:"pe6", nome:"Pia Senzaperche", sponsor_id:"R", stato:"attivo", chiave:"c6".repeat(16), codice_invito:"PE6PE6", codice_amway:"7900003",
-    data_iscrizione:giorniFa(90), privacy_accettata_il:ora, conPercorso:true, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora });
+    data_iscrizione:giorniFa(90), privacy_accettata_il:ora, conPercorso:true, percentuale_iniziale:3, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora });
   DB.obiettivi = (DB.obiettivi || []).filter(o => o.partner_id !== "pe6").concat([{ partner_id:"pe6", cifra_mese:500, entro:(new Date().getFullYear() + 1) + "-03-01", perche:"" }]);
   // chi è già nell'app con l'obiettivo ma senza perché vede «Da dove parti?» una volta, con i suoi numeri già scritti
   ({ ctx, page } = await apri({}, "#chiave=" + "c6".repeat(16)));
@@ -3901,14 +3901,14 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   DB.partners.push({ id:"sp8n", nome:"Sara Nuova", sponsor_id:"R", invitato_da:"R", stato:"attivo", chiave:"e8".repeat(16), codice_invito:"SP8NNN", codice_amway:"7920001",
     data_iscrizione:giorniFa(3), privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora, conPercorso:true });
   DB.partners.push({ id:"sp8a", nome:"Aldo Avviato", sponsor_id:"R", invitato_da:"R", stato:"attivo", chiave:"f8".repeat(16), codice_invito:"SP8AAA", codice_amway:"7920002",
-    data_iscrizione:giorniFa(200), privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora, conPercorso:true });
+    data_iscrizione:giorniFa(200), privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora, conPercorso:true, percentuale_iniziale:3 });
   DB.partners.push({ id:"sp8g", nome:"Gino Mappa", sponsor_id:"R", stato:"gestito", gestore_id:"R", codice_invito:"SP8GGG", codice_amway:"7920003",
     data_iscrizione:giorniFa(6), creato_il:ora, conPercorso:true });
   // Aldo ha un gruppo (Carlo); Silvio è avviato senza gruppo, con un punto con l'upline salvato prima e non fatto
   DB.partners.push({ id:"sp8c", nome:"Carlo Sottoaldo", sponsor_id:"sp8a", stato:"gestito", gestore_id:"sp8a", codice_invito:"SP8CCC", codice_amway:"7920004",
     data_iscrizione:giorniFa(500), creato_il:ora });
   DB.partners.push({ id:"sp8s", nome:"Silvio Senzagruppo", sponsor_id:"R", invitato_da:"R", stato:"attivo", chiave:"g8".repeat(16), codice_invito:"SP8SSS", codice_amway:"7920005",
-    data_iscrizione:giorniFa(200), privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora, conPercorso:true, punto_upline:giorniFa(2) });
+    data_iscrizione:giorniFa(200), privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora, conPercorso:true, percentuale_iniziale:3, punto_upline:giorniFa(2) });
   mappa("sp8g", 0);   // 063: nella mappa del mese, ancora senza ordine
   DB.obiettivi = (DB.obiettivi || []).filter(o => !["sp8n", "sp8a", "sp8s"].includes(o.partner_id))
     .concat(["sp8n", "sp8a", "sp8s"].map(id => ({ partner_id:id, cifra_mese:300, entro:"2027-06-01", perche:"Segreto suo" })));
@@ -4277,7 +4277,6 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   check(await pg.locator(".prova-barra", { hasText:"Versione di prova · dati inventati" }).isVisible(), "prova: la barra «Versione di prova» in cima");
   check((await pg.locator(".chi-invita").innerText()).replace(/\s+/g, " ").includes("Ti ha invitato Giulia Martini"), "prova: Luca riceve l'invito di Giulia");
   check(!(await pg.locator(".prova-barra [data-prova=due-mesi]").count()), "prova: «Due mesi dopo» non c'è per Luca");
-  await pg.fill("input[name=data]", new Date(Date.now() - 4 * 86400000).toISOString().slice(0, 10));
   await pg.check("input[name=privacy]");
   await pg.click("form button.primary");
   await perche(pg);
@@ -4301,8 +4300,6 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
     "prova Giulia: nella barra «Due mesi dopo» (solo per Giulia), anche prima di entrare");
   check(await pg.locator("form[data-form=ingresso] .field", { hasText:"La tua qualifica attuale" }).count() === 1, "prova Giulia: «La tua qualifica attuale»");
   await pg.selectOption("select[name=qualifica]", { label:"21%" });
-  const dueAnni = new Date(); dueAnni.setFullYear(dueAnni.getFullYear() - 2); dueAnni.setDate(dueAnni.getDate() - 20);
-  await pg.fill("input[name=data]", dueAnni.toISOString().slice(0, 10));
   await pg.check("input[name=privacy]");
   await pg.click("form button.primary");
   await perche(pg);
@@ -5244,7 +5241,7 @@ for(const tema of ["light", "dark"]){
   DB.partners.push({ id:"ni81", nome:"Nina Incontro", sponsor_id:"R", invitato_da:"R", stato:"attivo", chiave:"b1".repeat(16), codice_invito:"NI81NI", codice_amway:"7981001",
     data_iscrizione:giorno(-2), privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora, conPercorso:true });
   DB.partners.push({ id:"pu81", nome:"Pio Upline", sponsor_id:"R", invitato_da:"R", stato:"attivo", chiave:"c1".repeat(16), codice_invito:"PU81PU", codice_amway:"7981002",
-    data_iscrizione:giorno(-300), privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora, conPercorso:true, punto_upline:giorno(-2) });
+    data_iscrizione:giorno(-300), privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora, conPercorso:true, percentuale_iniziale:3, punto_upline:giorno(-2) });
   const ni = DB.partners.find(p => p.id === "ni81");
   for(const [n, tema] of [[2, "light"], [0, "dark"], [-3, "light"]]){
     ni.incontro_sponsor = giorno(n);
@@ -5495,7 +5492,7 @@ for(const tema of ["light", "dark"]){
 }
 
 // 84. Versione semplificata per chi inizia (12 novembre 2026): UNA regola (versioneSemplice) usata da tutte le pagine.
-//     Attiva con il percorso di partenza attivo, nei primi 30 giorni dal primo ingresso e con «Mostra tutta l'app» spento;
+//     Attiva con il percorso di partenza attivo e nei primi 30 giorni dal primo ingresso (079: niente più «Mostra tutta l'app»);
 //     admin, avviati, partenza completata e chi è oltre i 30 giorni vedono tutto. Si nasconde e basta.
 //     Punto 1, Io: restano percorso, «La prossima cosa», la lista di oggi e la serie; niente Verifica, niente Storico in
 //     «Il mio mese», niente promemoria dell'import.
@@ -5503,8 +5500,8 @@ for(const tema of ["light", "dark"]){
 //     fino a Diamante e «Come arrivarci» dietro «Vedi tutto il percorso». Persone non cambia.
 //     Punto 3, Gruppo: restano «Invita» e «Qui vedrai le persone che inviterai.»; con almeno un partner sotto (nella mappa,
 //     in attesa o un suo nuovo in partenza) il Gruppo si vede intero.
-//     Punto 4, Profilo e uscita: l'interruttore «Mostra tutta l'app» (preferenza del telefono) solo per chi ha dichiarato
-//     almeno il 3% (anche Path to Bronze); dopo i 30 giorni, una volta sola, «Da oggi vedi tutta l'app.». La festa: sez. 61.
+//     Punto 4, Profilo e uscita: 079, chi dichiara almeno il 3% (anche Path to Bronze) non è nel percorso e ha tutta l'app;
+//     dopo i 30 giorni, una volta sola, «Da oggi vedi tutta l'app.». La festa: sez. 61.
 {
   const giorno = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), ora = new Date().toISOString();
   const quando = n => new Date(Date.now() + n * 864e5).toISOString();
@@ -5520,7 +5517,7 @@ for(const tema of ["light", "dark"]){
   mappa("ig84u", 100, 100, { visto_da:"ig84", dati_al:quando(-8) });
   p84("tr84", "Teo Trenta", "c4", { data_iscrizione:giorno(-40), privacy_accettata_il:quando(-35), creato_il:quando(-35) });   // percorso non finito, 35 giorni
   p84("co84", "Cora Completa", "d4", { data_iscrizione:giorno(-10), privacy_accettata_il:quando(-5), partenza_completata_il:quando(-1) });
-  p84("av84", "Alvise Avviato", "e4", { data_iscrizione:giorno(-200) });
+  p84("av84", "Alvise Avviato", "e4", { data_iscrizione:giorno(-200), percentuale_iniziale:9 });   // 079: avviato = ha dichiarato il 9%
   p84("ia84", "Iris Attesa", "f4");
   p84("pc84", "Pia Tre", "1a", { percentuale_iniziale:3 });                              // nuovo che ha dichiarato il 3%
   p84("pb84", "Bruno Path", "1b", { qualifica_iniziale:"path_to_bronze" });               // nuovo che ha dichiarato Path to Bronze                                                     // nuovo: chi ha invitato è entrato, in attesa della mappa
@@ -5618,45 +5615,23 @@ for(const tema of ["light", "dark"]){
   await entra84("f4", "Iris");
   await gruppoIntero("nuovo con un invitato in attesa della mappa", ".card.in-attesa");
   await ctx.close();
-  // il nuovo che ha dichiarato il 3%: l'interruttore c'è, spento; acceso → tutta l'app (anche ricaricando); spento → di nuovo semplice
+  // 079: il percorso lo decide la qualifica dichiarata. Chi ha dichiarato il 3% o il Path to Bronze (iscritto da 3 giorni secondo
+  // la mappa) non è nel percorso: tutta l'app subito, niente interruttore «Mostra tutta l'app»
   for(const tema of ["light", "dark"]){
     await entra84("1a", "Pia", { colorScheme:tema });
+    await ioIntera(`079: chi dichiara il 3% (${tema})`, false);
+    await page.click("button[data-act=vista-io]");
+    await senzaInterruttore(`079: chi dichiara il 3% (${tema})`);
     await profilo84();
-    const sw = page.locator(".card.tutta-app button[data-act=tutta-app]");
-    check(await sw.isVisible() && await sw.getAttribute("aria-checked") === "false" && (await sw.innerText()).includes("Mostra tutta l'app"),
-      `nuovo con il 3% (${tema}), Profilo: l'interruttore «Mostra tutta l'app», spento`);
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Profilo a 360 px (${tema}): niente scroll orizzontale`);
-    await foto84(`profilo-semplice-${tema}`);
+    await foto84(`profilo-in-attivita-${tema}`);
     await ctx.close();
   }
-  await entra84("1a", "Pia");
-  await ioSemplice("nuovo con il 3%, interruttore spento");
-  await profilo84();
-  await page.click("button[data-act=tutta-app]");
-  check(await page.locator("button[data-act=tutta-app]").getAttribute("aria-checked") === "true", "nuovo con il 3%: l'interruttore si accende");
-  await page.click("button[data-act=profilo-indietro]");
-  await ioIntera("nuovo con il 3%, interruttore acceso", true);
-  await obiettivoIntero("nuovo con il 3%, interruttore acceso");
-  await gruppoIntero("nuovo con il 3%, interruttore acceso");
-  await page.goto("about:blank"); await page.goto(BASE + "#chiave=" + "1a".repeat(16)); await page.getByText("Ciao Pia").waitFor();   // stesso telefono, si riapre
-  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
-  check(await page.locator("button[data-act=sez-io][data-sez=guida]").isVisible(), "nuovo con il 3%: ricaricando l'interruttore resta acceso (preferenza del telefono)");
-  // dalla Verifica al Profilo, si spegne, Indietro: si torna sulla Verifica, che si apre comunque (con le linguette per uscirne)
-  await page.click("button[data-act=sez-io][data-sez=guida]"); await page.getByText("Stabilità della tua rete").waitFor();
-  await profilo84();
-  await page.click("button[data-act=tutta-app]");
-  check(await page.locator("button[data-act=tutta-app]").getAttribute("aria-checked") === "false", "nuovo con il 3%: l'interruttore si spegne");
-  await page.click("button[data-act=profilo-indietro]");
-  check(await page.getByText("Stabilità della tua rete").isVisible() && await page.locator("button[data-act=sez-io][data-sez=giorno]").isVisible(),
-    "pagina nascosta raggiunta con Indietro: la Verifica si apre comunque, con «Il mio giorno» per uscirne");
-  await page.click("button[data-act=sez-io][data-sez=giorno]");
-  await ioSemplice("nuovo con il 3%, interruttore di nuovo spento");
-  await sync(page);
-  const pia = DB.partners.find(p => p.id === "pc84");
-  check(!Object.keys(pia).some(k => /tutta/i.test(k)) && !JSON.stringify(DB.seguimi || []).includes("pc84"), "interruttore: niente nel database");
-  await ctx.close();
-  await entra84("1b", "Bruno"); await profilo84();
-  check(await page.locator("button[data-act=tutta-app]").isVisible(), "nuovo con Path to Bronze: l'interruttore c'è");
+  await entra84("1b", "Bruno");
+  await ioIntera("079: chi dichiara il Path to Bronze", false);
+  await page.click("button[data-act=vista-io]");
+  await obiettivoIntero("079: chi dichiara il Path to Bronze"); await gruppoIntero("079: chi dichiara il Path to Bronze");
+  await senzaInterruttore("079: chi dichiara il Path to Bronze");
   await ctx.close();
   // dopo 30 giorni con il percorso non finito: l'app tutta, il percorso ancora in cima
   await entra84("c4", "Teo");
@@ -5705,7 +5680,7 @@ for(const tema of ["light", "dark"]){
     codice_amway:"7985001", data_iscrizione:giorno(-3), privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora,
     conPercorso:true, incontro_sponsor:giorno(1) });
   DB.partners.push({ id:"av85", nome:"Aldo Avviato", sponsor_id:"R", invitato_da:"R", stato:"attivo", chiave:"2b".repeat(16), codice_invito:"AV85XX",
-    codice_amway:"7985002", data_iscrizione:giorno(-200), privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora, conPercorso:true });
+    codice_amway:"7985002", data_iscrizione:giorno(-200), privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:ora, conPercorso:true, percentuale_iniziale:3 });
   const nomi85 = n => { DB.persone = (DB.persone || []).filter(x => x.proprietario !== "pn85")
     .concat(Array.from({ length:n }, (_, i) => ({ id:"pn85n" + i, proprietario:"pn85", nome:"Nome Pina " + (i + 1), fase:"lista", esito:null, creato_il:ora }))); };
   const entra85 = async (k, nome, opz) => {
@@ -6485,7 +6460,6 @@ for(const tema of ["light", "dark"]){
   check(await pg.locator("form[data-form=ingresso] .field", { hasText:"La tua qualifica attuale" }).count() === 1, "prova Luca: all'ingresso «La tua qualifica attuale»");
   check(!(await pg.locator(".prova-barra [data-prova=arriva]").count()), "prova Luca: prima di entrare niente «Arriva la mappa»");
   await pg.selectOption("select[name=qualifica]", { label:"Inizio (nessuna qualifica)" });
-  await pg.fill("input[name=data]", new Date(Date.now() - 4 * 86400000).toISOString().slice(0, 10));
   await pg.check("input[name=privacy]");
   await pg.click("form button.primary");
   await perche(pg);
@@ -6663,8 +6637,6 @@ for(const tema of ["light", "dark"]){
     /* Luca: l'ingresso con i 29 nomi */
     await pg.click("[data-prova=come][data-k=luca]");
     await pg.getByText("ti diamo il benvenuto in Growup").waitFor();
-    const fa4 = new Date(quando.getTime() - 4 * 864e5);
-    await pg.fill("input[name=data]", `${fa4.getFullYear()}-${String(fa4.getMonth() + 1).padStart(2, "0")}-${String(fa4.getDate()).padStart(2, "0")}`);
     await pg.check("input[name=privacy]");
     await pg.click("form button.primary");
     await perche(pg);
@@ -8317,7 +8289,8 @@ for(const tema of ["light", "dark"]){
   await ctx.close();
   // la versione semplificata (primi 30 giorni del percorso): niente riga
   DB.partners.find(p => p.id === id(10)).conPercorso = true;
-  Object.assign(DB.partners.find(p => p.id === id(10)), { data_iscrizione:quando(-5).slice(0, 10), privacy_accettata_il:quando(-2), partenza_completata_il:null });
+  Object.assign(DB.partners.find(p => p.id === id(10)), { data_iscrizione:quando(-5).slice(0, 10), privacy_accettata_il:quando(-2), partenza_completata_il:null,
+    qualifica_iniziale:null, percentuale_iniziale:null });
   DB.conPercorso = true;
   ({ ctx, page } = await apriCome(10));
   await page.waitForTimeout(300);
@@ -10293,6 +10266,7 @@ const controllaModello = async (pg, chi, vp) => {
   partner(12, "Bea Sotto", "2026-11-20", "2026-11-20");
   partner(13, "Cleo Scaduta", "2026-11-03", "2026-11-04");
   partner(14, "Vera Veterana", "2020-03-01", "2026-12-01");
+  DB.partners.find(p => p.id === id(14)).percentuale_iniziale = 3;   // 079: in attività perché lo dichiara (3%), non per la data
   const tr = () => page.locator(".festa.traguardo");
   const testoFesta = async () => (await tr().innerText()).replace(/\s+/g, " ").trim();
   const chiudi = async () => { await tr().locator("button[data-act=traguardo-chiudi]").click(); await tr().waitFor({ state:"detached" }); };
@@ -10352,14 +10326,14 @@ const controllaModello = async (pg, chi, vp) => {
   x = await stato();
   check(x.attuale === "primi_clienti" && !festa, "130: il primo ordine dopo i 30 giorni chiude la tappa, senza festa (" + festa + ")");
   await sync(page); await ctx.close();
-  // D. chi entra già iscritto da più di 30 giorni: la tappa non c'è
+  // D. chi entra dichiarando di essere già in attività (079: lo decide la qualifica dichiarata, non la data): la tappa non c'è
   await entra(14, "Vera");
   x = await stato();
-  check(!x.tappe.includes("primo_ordine") && x.attuale === "primi_clienti" && x.indice === 0, "130: iscritto da anni: niente tappa «Primo ordine» (" + JSON.stringify(x) + ")");
-  await tappaMese(page); check(/Tappa 1 di 9/.test(await page.locator("#app").innerText()), "130: iscritto da anni: in Io «Tappa 1 di 9»");
+  check(!x.tappe.includes("primo_ordine") && x.tappe[0] === "primi_clienti", "130: già in attività: niente tappa «Primo ordine» (" + JSON.stringify(x) + ")");
+  check(!(await page.evaluate(() => GROWUP_TEST.versioneSemplice())), "130: già in attività: l'app intera, niente percorso di partenza");
   await obiettivo();
   check(!(await page.locator("ol.percorso > li", { hasText:"Primo ordine" }).count()) && (await page.locator("ol.percorso > li").first().innerText()).includes("Primi clienti"),
-    "130: iscritto da anni: il percorso parte da «Primi clienti»");
+    "130: già in attività: il percorso parte da «Primi clienti»");
   await ctx.close();
   // E. nel Gruppo: «Nuovo · ordine ✓» con la promozione, «Nuovo · sotto i 50» sotto i 50
   ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio }, "#chiave=" + "a".repeat(32)));
@@ -10850,7 +10824,6 @@ const controllaModello = async (pg, chi, vp) => {
     await page.locator("form[data-form=ingresso]").waitFor();
     const benvenuto = (await page.locator(".ingresso-testa").innerText()).replace(/\s+/g, " ");
     await page.selectOption("select[name=qualifica]", qualifica);
-    if(qualifica === "") await page.fill("input[name=data]", new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10));
     await page.check("input[name=privacy]"); await page.click("form button.primary");
     await page.getByText("Dove vuoi arrivare?").waitFor();
     const bottone = await page.locator("form[data-form=obiettivo] button.primary").innerText();

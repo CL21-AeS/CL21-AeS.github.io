@@ -68,7 +68,14 @@ async function apri(ctxOpts, hash){
      accettata) ha un obiettivo di prova, salvo DB.senzaObiettivo o p.senzaObiettivo; chi entra con un invito lo scrive (perche()). */
   /* consegna 7, solo nei test: chi ha la data di iscrizione vicina all'ingresso seguirebbe il percorso di partenza; i test
      di prima guardano il cruscotto, quindi lo trovano già completato (salvo DB.conPercorso o p.conPercorso) */
-  if(!DB.conPercorso) for(const p of DB.partners) if(p.data_iscrizione && !p.conPercorso && !p.partenza_completata_il) p.partenza_completata_il = "2026-01-01T00:00:00Z";
+  /* 079, solo nei test: i dati di prova di prima distinguevano il nuovo dall'avviato con la data di iscrizione (più di 30 giorni
+     prima dell'ingresso nell'app). Ora lo decide la qualifica dichiarata: chi nei dati di prova era avviato per la data ha
+     dichiarato il 3% (salvo p.inizio: «Inizio» con una data vecchia, per i test della 079) */
+  for(const p of DB.partners) if(p.stato !== "gestito" && !p.is_admin && !p.inizio && !p.qualifica_iniziale && !Number(p.percentuale_iniziale) && p.data_iscrizione){
+    const ing = String(p.privacy_accettata_il || p.creato_il || "").slice(0, 10), isc = String(p.data_iscrizione).slice(0, 10);
+    if(ing && (Date.parse(ing) - Date.parse(isc)) / 864e5 > 30) p.percentuale_iniziale = 3;
+  }
+  if(!DB.conPercorso) for(const p of DB.partners) if(!p.is_admin && !p.conPercorso && !p.partenza_completata_il) p.partenza_completata_il = "2026-01-01T00:00:00Z";   // 079: anche senza data (il percorso lo decide la qualifica)
   if(!DB.senzaObiettivo) for(const p of DB.partners) if(p.chiave && p.privacy_accettata_il && !p.senzaObiettivo && !(DB.obiettivi || []).some(o => o.partner_id === p.id))
     DB.obiettivi = (DB.obiettivi || []).concat([{ partner_id:p.id, cifra_mese:300, entro:(new Date().getFullYear() + 1) + "-06-01", perche:"Per la famiglia" }]);
   /* riapri(): ricaricando la pagina si riparte dai dati di adesso (non da quelli dell'apertura) */

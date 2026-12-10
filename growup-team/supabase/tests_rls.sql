@@ -119,9 +119,13 @@ begin
   perform growup_test.deve_fallire($q$select public.entra_con_invito('RRRR22')$q$, '041: il vecchio link generico non fa entrare');
   perform growup_test.deve_fallire($q$select public.entra_con_invito('00000000000000000000000000000000')$q$, 'invito inesistente');
   k_e := growup_test.invito(r, 'Anna Test', '2000001');
-  perform growup_test.deve_fallire(format('select public.entra_con_invito(%L, current_date + 5)', k_e), 'data di iscrizione nel futuro');
-  k_a := public.entra_con_invito(k_e, date '2026-07-01')->>'chiave';
+  perform growup_test.deve_fallire(format('select public.entra_con_invito(%L, current_date - 5)', k_e),
+                                   '079: all''ingresso la data di iscrizione non si scrive più');
+  k_a := public.entra_con_invito(k_e)->>'chiave';
   a := (public.collega_profilo()->>'id')::uuid;
+  perform growup_test.ok(public.collega_profilo()->>'data_iscrizione' is null, '079: chi entra fuori dalla mappa non ha la data di iscrizione');
+  perform growup_test.deve_fallire(format('update public.partners set data_iscrizione = date %L where id = %L', '2026-07-01', a),
+                                   '079: la propria data di iscrizione non si cambia a mano');
   perform growup_test.ok((public.collega_profilo()->>'sponsor_id')::uuid = r, 'A agganciata a R');
   perform growup_test.ok(public.collega_profilo()->>'nome' = 'Anna Test' and public.collega_profilo()->>'codice_amway' = '2000001',
                          '041: nome e codice Amway sono quelli scritti da chi invita');
@@ -130,11 +134,11 @@ begin
   execute 'reset role';
 
   perform growup_test.come(u3);
-  b := (public.entra_con_invito(growup_test.invito(a, 'Bruno Test', '2000002'), null, 'path_to_bronze')->'profilo'->>'id')::uuid;
+  b := (public.entra_con_invito(growup_test.invito(a, 'Bruno Test', '2000002'), 'path_to_bronze')->'profilo'->>'id')::uuid;
   perform growup_test.come(u4);
-  perform growup_test.deve_fallire(format('select public.entra_con_invito(%L, null, null, null, 0, 7)', growup_test.invito(r, 'C', '2000003')),
+  perform growup_test.deve_fallire(format('select public.entra_con_invito(%L, null, null, 0, 7)', growup_test.invito(r, 'C', '2000003')),
                                    'pin inesistente');
-  c := (public.entra_con_invito(growup_test.invito(r, 'Carla Test', '2000003'), null, null, null, 0, 9)->'profilo'->>'id')::uuid;
+  c := (public.entra_con_invito(growup_test.invito(r, 'Carla Test', '2000003'), null, null, 0, 9)->'profilo'->>'id')::uuid;
   perform growup_test.ok((public.collega_profilo()->>'percentuale_iniziale')::int = 9, 'pin 9% registrato senza qualifica Bronze');
   execute 'reset role';
   perform growup_test.ok((select sponsor_id from public.partners where id = b) = a, 'B agganciato ad A');
@@ -280,9 +284,11 @@ begin
 
   -- ---- Le funzioni degli inserimenti a mano sono chiuse ----
   perform growup_test.come(u1);  -- R admin
-  perform growup_test.deve_fallire(format($q$select public.aggiungi_partner('X', %L)$q$, a), 'niente più inserimenti a mano');
-  perform growup_test.deve_fallire(format($q$select public.aggiungi_con_codice('X', %L, '5555555')$q$, a), 'niente più inserimenti a mano con codice');
-  perform growup_test.deve_fallire(format('select public.inserisci_in_mezzo(%L, array[%L]::uuid[])', 'X', b), 'niente più "manca qualcuno sopra"');
+  perform growup_test.ok(to_regprocedure('public.aggiungi_partner(text,uuid,date,text,int,date,int)') is null
+                         and to_regprocedure('public.aggiungi_con_codice(text,uuid,text,date,text,int,date,int)') is null
+                         and to_regprocedure('public.inserisci_in_mezzo(text,uuid[],date,text,int,date,int)') is null
+                         and to_regprocedure('public.inserisci_in_mezzo_con_codice(text,uuid[],text,date,text,int,date,int)') is null,
+                         '079: le vecchie funzioni degli inserimenti a mano (con la data scritta a mano) non ci sono più');
   perform growup_test.deve_fallire(format('select public.cambia_sponsor(%L, %L)', d, c), 'niente più "cambia sponsor", neanche per l''admin');
   perform growup_test.ok(to_regprocedure('public.link_per_gestito(uuid)') is null
                          and to_regprocedure('public.iscrivi_con_codice(text,text,date,text,date,integer,integer)') is null
@@ -1585,7 +1591,7 @@ begin
 
     -- entra: in attesa sotto chi ha invitato, vede solo sé stesso; chi ha invitato riceve l'avviso
     perform growup_test.come(n1);
-    id1 := (public.entra_con_invito(k1, date '2026-10-01')->'profilo'->>'id')::uuid;
+    id1 := (public.entra_con_invito(k1)->'profilo'->>'id')::uuid;
     perform growup_test.ok((select count(*) from public.partners) = 1 and public.collega_profilo()->>'nome' = 'Paola Prova',
                            '041: chi entra vede solo sé stesso');
     perform growup_test.deve_fallire($q$select public.crea_invito('X', '9100005')$q$, '041: chi è in attesa non invita');
@@ -1628,9 +1634,13 @@ begin
     inv := public.crea_invito('Mappa Prova', '9100009');
     perform growup_test.come(ur);
     inv2 := public.crea_invito('Mappa Prova bis', '9100009');  -- anche R, che sta sopra
+    execute 'reset role';
+    update public.partners set data_iscrizione = date '2026-11-20' where id = mappa;   -- la data di una mappa di prima
     perform growup_test.come(n3);
     perform growup_test.ok((public.entra_con_invito(inv->>'codice')->'profilo'->>'id')::uuid = mappa, '041: prende il profilo già nella mappa');
     execute 'reset role';
+    perform growup_test.ok((select data_iscrizione from public.partners where id = mappa) = date '2026-11-20',
+                           '079: chi entra già nella mappa tiene la data di iscrizione della mappa');
     perform growup_test.ok((select stato = 'attivo' and confermato_il is not null and sponsor_id = a from public.partners where id = mappa),
                            '041: subito confermato, al suo posto');
     perform growup_test.ok((select annullato_il is not null from public.inviti where id = (inv2->>'id')::uuid),
@@ -1680,7 +1690,7 @@ begin
     -- i permessi: senza accesso solo invito_aperto
     perform growup_test.ok(has_function_privilege('anon', 'public.invito_aperto(text)', 'execute')
                            and not has_function_privilege('anon', 'public.crea_invito(text,text)', 'execute')
-                           and not has_function_privilege('anon', 'public.entra_con_invito(text,date,text,date,integer,integer)', 'execute')
+                           and not has_function_privilege('anon', 'public.entra_con_invito(text,text,date,integer,integer)', 'execute')
                            and not has_function_privilege('authenticated', 'public.avvisa(uuid,text,text)', 'execute'),
                            '041: permessi delle funzioni degli inviti');
   end;
@@ -2236,8 +2246,9 @@ begin
     -- A invita un nuovo, iscritto da 3 giorni; la mappa lo mette sotto B (sponsor reale, usa l'app)
     kn := growup_test.invito(a, 'Nuovo Fasi', '8000065');
     perform growup_test.come(un);
-    nf := (public.entra_con_invito(kn, current_date - 3)->'profilo'->>'id')::uuid;
+    nf := (public.entra_con_invito(kn)->'profilo'->>'id')::uuid;
     execute 'reset role';
+    update public.partners set data_iscrizione = current_date - 3 where id = nf;   -- la data arriva dalla mappa
     update public.partners set sponsor_id = b where id = nf;
     fase2 := 'fase2-' || nf; fase3 := 'fase3-' || nf; fase4 := 'fase4-' || nf;
     perform growup_test.ok((select url from public.notifiche_eventi where partner_id = a and chiave = 'entrato-' || nf) = './?partner=' || nf,
@@ -2308,7 +2319,7 @@ begin
     -- fase 2 chiusa dall'incontro fissato dopo i 30 nomi (trigger sui partner); poi la partenza completata: niente più
     kn := growup_test.invito(a, 'Nuovo Fasi Due', '8000066');
     perform growup_test.come(un2);
-    nf2 := (public.entra_con_invito(kn, current_date - 2)->'profilo'->>'id')::uuid;
+    nf2 := (public.entra_con_invito(kn)->'profilo'->>'id')::uuid;
     insert into public.persone (nome) select 'Nome due ' || i from generate_series(1, 30) i;
     execute 'reset role';
     perform growup_test.ok(not exists (select 1 from public.notifiche_eventi where chiave = 'fase2-' || nf2), '065: 30 nomi senza incontro: la fase 2 non è chiusa');
@@ -2322,12 +2333,10 @@ begin
     insert into public.activities (partner_id, tipo) values (nf2, 'piano'), (nf2, 'cliente');
     execute 'reset role';
     perform growup_test.ok(not exists (select 1 from public.notifiche_eventi where chiave = 'fase4-' || nf2), '065: chi ha finito la partenza non manda avvisi');
-    -- chi non è un nuovo (A, iscritta da tempo): nessun avviso
-    perform growup_test.come(u5);
-    insert into public.activities (partner_id, tipo) values (a, 'piano'), (a, 'cliente');
-    insert into public.persone (nome) select 'Nome A ' || i from generate_series(1, 30) i;
-    execute 'reset role';
-    perform growup_test.ok(not exists (select 1 from public.notifiche_eventi where chiave ~ ('^fase[234]-' || a)), '065: chi non è un nuovo non manda avvisi');
+    -- chi non è un nuovo (079: B, che all'ingresso ha dichiarato il Path to Bronze): nessun avviso
+    insert into public.activities (partner_id, tipo) values (b, 'piano'), (b, 'cliente');
+    insert into public.persone (proprietario, nome) select b, 'Nome B ' || i from generate_series(1, 30) i;
+    perform growup_test.ok(not exists (select 1 from public.notifiche_eventi where chiave ~ ('^fase[234]-' || b)), '065: chi non è un nuovo non manda avvisi');
     -- le funzioni non si chiamano dal telefono
     perform growup_test.come(u5);
     perform growup_test.deve_fallire(format('select public.avvisa_fasi_partenza(%L)', nf), '065: un telefono non chiama avvisa_fasi_partenza');
@@ -3060,8 +3069,9 @@ begin
     insert into auth.users (id, aud, role) values (un73, 'authenticated', 'authenticated');
     kn := growup_test.invito(a, 'Nuovo Sotto', '8000073');
     perform growup_test.come(un73);
-    nn := (public.entra_con_invito(kn, current_date - 3)->'profilo'->>'id')::uuid;
+    nn := (public.entra_con_invito(kn)->'profilo'->>'id')::uuid;
     execute 'reset role';
+    update public.partners set data_iscrizione = current_date - 3 where id = nn;   -- la data arriva dalla mappa
     insert into public.numeri_mese (partner_id, mese, vpp, vpg, dati_al) values (nn, date_trunc('month', current_date)::date, 15, 15, now());
     update public.numeri_mese set vpp = 60 where partner_id = nn;
     perform public.avvisa_primi_ordini();
@@ -3112,6 +3122,29 @@ begin
     perform growup_test.ok(not exists (select 1 from public.primi_ordini where partner_id = xl), '074: chi non è sopra di lei nella mappa non vede il primo ordine');
     perform growup_test.come(null);
     perform growup_test.deve_fallire(format('select public.vedo_primo_ordine(%L)', xl), '074: anon non chiede');
+  end;
+
+  -- ---- 079: la data di iscrizione solo dalla mappa; il percorso lo decide la qualifica dichiarata ----
+  declare
+    si uuid[]; no uuid[];
+  begin
+    execute 'reset role';
+    perform growup_test.ok(not has_column_privilege('authenticated', 'public.partners', 'data_iscrizione', 'update'),
+                           '079: nessuno ha il permesso di cambiare la data di iscrizione');
+    perform growup_test.ok((select not public.inizia_nuovo(p) and not public.in_percorso(p) from public.partners p where id = b),
+                           '079: chi dichiara una qualifica (Path to Bronze) non ha il percorso di partenza');
+    perform growup_test.ok((select not public.inizia_nuovo(p) and not public.in_percorso(p) from public.partners p where id = c),
+                           '079: chi dichiara una percentuale (9%) non ha il percorso di partenza');
+    update public.partners set data_iscrizione = date '2012-03-04' where id = a;   -- iscritta da anni secondo la mappa
+    perform growup_test.ok((select public.inizia_nuovo(p) and public.in_percorso(p) = (p.partenza_completata_il is null)
+                              from public.partners p where id = a),
+                           '079: chi sceglie «Inizio» ha il percorso, qualunque sia la data della mappa');
+    perform growup_test.come(u2);   -- A: chi ha invitato
+    select array_agg(id) filter (where inizia_nuovo), array_agg(id) filter (where not inizia_nuovo) into si, no from public.partenze();
+    execute 'reset role';
+    perform growup_test.ok(b = any(no) and not exists (select 1 from public.partners p where p.id = any(coalesce(si, '{}') || coalesce(no, '{}'))
+                                                         and public.inizia_nuovo(p) <> (p.id = any(coalesce(si, '{}')))),
+                           '079: partenze() dà allo sponsor la stessa regola (inizia_nuovo)');
   end;
 
   -- ---- Nessuna tabella senza RLS ----

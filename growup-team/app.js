@@ -345,7 +345,6 @@ const MESSAGGI_ERRORE = {
   chiave_non_valida: "Questo link personale non è valido o è stato sostituito con uno nuovo.",
   codice_non_valido: "Il link d'invito non è valido. Chiedi al tuo sponsor di rimandartelo.",
   profilo_esistente: "Questo telefono è già collegato a un profilo: ricarica la pagina.",
-  data_futura: "La data di iscrizione non può essere nel futuro.",
   qualifica_non_valida: "Qualifica non riconosciuta.",
   ordine_vuoto: "La bozza è vuota: aggiungi almeno un prodotto.",
   data_non_valida: "La data dell'ordine non può essere nel futuro.",
@@ -556,10 +555,12 @@ function giornoPrimoOrdine(mese, datiAl){
   const fine = piuGiorni(spostaMese(meseDi(mese), 1) + "-01", -1), g = datiAl ? fmtGiorno.format(new Date(datiAl)) : fine;
   return g < fine ? g : fine;
 }
+/* LA data di iscrizione di una persona, per tutta l'app (conto del primo ordine, «Nuovo» nel Gruppo, linee nuove del Path to
+   Bronze): solo partners.data_iscrizione, che arriva solo dalla «Data di ingresso» delle mappe importate (044b, 079) */
 function dataIscrizioneDi(pid){
   if(st.profilo && pid === st.profilo.id) return st.profilo.data_iscrizione || null;
-  const x = (st.partenze || []).find(y => y.id === pid);
-  return (st.ingressi && st.ingressi.get(pid)) || (x && x.data_iscrizione) || null;
+  const p = (st.struttura || []).find(y => y.id === pid), x = (st.partenze || []).find(y => y.id === pid);
+  return (st.ingressi && st.ingressi.get(pid)) || (p && p.data_iscrizione) || (x && x.data_iscrizione) || null;
 }
 /* { stato, ordine:{ mese, vp, dati_al, giorno }|null, min, giorni, iscrizione, fine, giorno (di oggi), restano, finestra } */
 function esitoPrimoOrdine(pid, giorno){
@@ -579,13 +580,9 @@ if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { esitoPrimoOrdine, gio
      30 giorni, la chiude e il percorso va avanti;
    - ✓ verde e festa «Tappa raggiunta» solo con la promozione (almeno 50 VP entro i 30 giorni); sotto i 50 o dopo i 30
      giorni la tappa si chiude senza ✓ e senza festa;
-   - chi entra nell'app già iscritto da più di 30 giorni non ha questa tappa: non compare (tappePercorso). */
-function senzaTappaOrdine(){
-  const p = st.profilo;
-  if(!p || !p.data_iscrizione) return false;
-  const ingresso = String(p.privacy_accettata_il || p.creato_il || oggi()).slice(0, 10);
-  return giorniTra(String(p.data_iscrizione).slice(0, 10), ingresso) > GIORNI_NUOVO;
-}
+   - chi all'ingresso ha dichiarato una percentuale o una qualifica (è già in attività, inAttivita) non ha questa tappa: non
+     compare (tappePercorso; 079, scelta di Stefano del 10 dicembre 2026: lo decide la qualifica, non la data). */
+function senzaTappaOrdine(){ return inAttivita(st.profilo); }
 /* le tappe del mio percorso: tutte, senza «Primo ordine» per chi è entrato già iscritto da più di 30 giorni */
 function tappePercorso(){ return senzaTappaOrdine() ? st.stages.filter(s => s.chiave !== "primo_ordine") : st.stages; }
 function totTappe(){ const S = tappePercorso(); return (S.findIndex(s => s.chiave === "platino") + 1) || S.length; }
@@ -1366,7 +1363,7 @@ function vChiaveErrata(){
 /* "La tua qualifica attuale" (13 novembre 2026; il significato resta «oggi», come deciso il 22 ottobre): Inizio, i pin
    (3%…21%) e le qualifiche Bronze/Argento. Sotto, quale percentuale e quale qualifica dichiarare.
    Primo ordine e primi clienti sono tappe del percorso, non qualifiche: non si dichiarano. */
-function campiQualifica(obbligoData, scelta){
+function campiQualifica(scelta){
   scelta = scelta || {};
   const sel = v => v === (scelta.valore || "") ? " selected" : "";
   const qual = st.stages.filter(s => !TAPPE_DI_PERCORSO.includes(s.chiave))
@@ -1391,9 +1388,7 @@ function campiQualifica(obbligoData, scelta){
         <label class="field"><span>Pagamenti già ricevuti (su 12)</span>
           <input type="number" name="pagamenti" min="0" max="12" inputmode="numeric" value="" placeholder="${Number(scelta.pagamenti) || 0}" data-vuoto></label>
       </div>
-      ${scelta.senzaData ? "" : `<label class="field"><span>Data di iscrizione ad Amway <i data-obbl>${obbligoData ? "(obbligatoria per chi inizia)" : "(facoltativa)"}</i></span>
-        <input type="date" name="data" max="${oggi()}"></label>`}
-      ${obbligoData ? `<p class="nota" style="margin-top:6px">Serve al conto alla rovescia dei 30 giorni per il primo ordine.</p>` : ""}`;
+`;
 }
 /* Argento e Oro: serve il mese della prima qualifica Argento, da cui si importano i report per contare i mesi */
 function conMeseArgento(chiave){ return chiave === "argento" || chiave === "oro"; }
@@ -1429,7 +1424,7 @@ function leggiQualifica(f){
   const t = st.stages.find(s => s.chiave === qualifica);
   const conPagamenti = !!(t && t.pagamenti_max), conMese = conPagamenti || conMeseArgento(qualifica);
   const prossima = daPlatino(qualifica) && f.prossima && f.prossima.value && ordineDi(f.prossima.value) > ordineDi(qualifica) ? f.prossima.value : null;
-  return { qualifica, percentuale, tappa:t, prossima, data: f.data ? f.data.value || null : null,
+  return { qualifica, percentuale, tappa:t, prossima,
     mese: conMese && f.mese.value ? f.mese.value + "-01" : null,
     pagamenti: conPagamenti ? Math.max(0, Math.min(12, Number(f.pagamenti.value) || 0)) : 0,
     mancaMese: conMese && !f.mese.value };
@@ -1461,7 +1456,7 @@ function vIngresso(){
     <form data-form="ingresso" class="card" novalidate>
       <p class="small" style="margin-top:0">Il tuo nome e il tuo codice Amway Partner li ha già scritti chi ti ha invitato: l'app li usa
         per metterti al posto giusto nel gruppo.</p>
-      ${campiQualifica(true)}
+      ${campiQualifica()}
       <p class="nota">Dichiara il punto giusto: è una tua responsabilità e lo potrai correggere tu dalla scheda Oggi.</p>
 
       <label class="check"><input type="checkbox" name="privacy" required>
@@ -1617,7 +1612,6 @@ function vProfilo(){
     <div class="riga-profilo"><span>Punto di partenza <b>${esc(testoPartenza(p))}</b></span>
       <button class="btn small ghost" data-act="partenza">Modifica</button></div>
   </div>
-  ${vTuttaAppProfilo()}
   ${vSeguimiProfilo()}
   <div class="card voci-profilo">
     ${vNotificheProfilo()}
@@ -2399,7 +2393,7 @@ function datiTappa(){
   if(attuale.chiave === "primo_ordine"){
     const e = esitoPrimoOrdine(st.profilo.id);
     if(e.stato === "attesa" && e.restano >= 0) scadenza = `<p class="pill g" style="margin:8px 0 0">${e.restano === 0 ? "Ultimo giorno" : `Mancano ${plur(e.restano, "giorno", "giorni")}`} per non pagare i 40 € di iscrizione</p>`;
-    else if(!st.profilo.data_iscrizione) scadenza = `<p class="small">Aggiungi la data di iscrizione per vedere il conto alla rovescia dei 30 giorni.</p>`;
+    else if(!st.profilo.data_iscrizione) scadenza = `<p class="small">${SENZA_DATA_MAPPA}</p>`;
   }
   const nelMese = Number(attuale.vp_personali) > 0 && attuale.chiave !== "primo_ordine";
   const n = numeriMese(meseDi(oggi()));
@@ -2450,8 +2444,7 @@ const GIRO_ANELLO = 2 * Math.PI * 46;
    Il punto con l'upline non c'è più (scelta di Stefano, 12 novembre 2026): le colonne punto_upline e punto_upline_fatto
    restano nel database con i dati già salvati, l'app non le mostra più. ---- */
 const GIORNI_NUOVO = 30;
-function avviato(){ const p = st.profilo, d = p && p.data_iscrizione;
-  return !!p && !percorsoAttivo() && !p.partenza_completata_il && (!d || giorniTra(String(d).slice(0, 10), oggi()) > GIORNI_NUOVO); }
+function avviato(){ const p = st.profilo; return !!p && !percorsoAttivo() && !p.partenza_completata_il; }
 /* il giorno di un incontro: nel futuro è «fissato per …», da oggi in poi è fatto («fatto 10 novembre») */
 function giornoFatto(d){ return !!d && String(d).slice(0, 10) <= oggi(); }
 /* «Per iniziare» (scheda Oggi semplice, punto 1, 5 dicembre 2026): UN solo elenco per tutti fuori dal percorso di partenza,
@@ -2541,54 +2534,35 @@ function vInFondo(){
   if(linkDaSalvare()) return vPerIniziare();
   return domandaDelGiorno() || vPerIniziare();
 }
-/* ---- Il percorso di partenza (consegna 7): chi entra nell'app da nuovo (iscritto da 30 giorni o meno) lo segue finché
-   non lo finisce, anche oltre i 30 giorni. Le fasi si spuntano dai dati; solo il perché è un blocco vero (consegna 6),
+/* ---- Il percorso di partenza (consegna 7): chi entra nell'app da nuovo lo segue finché non lo finisce, anche oltre i 30
+   giorni. Nuovo = all'ingresso ha scelto «Inizio» (nessuna qualifica né percentuale: !inAttivita); chi dichiara una
+   percentuale o una qualifica ha subito l'app per chi è già in attività (079, scelta di Stefano del 10 dicembre 2026: la
+   data di iscrizione arriva solo dalla mappa e non decide il percorso; nel database in_percorso). L'admin (la radice) non è
+   mai nel percorso. Le fasi si spuntano dai dati; solo il perché è un blocco vero (consegna 6),
    le fasi dopo quella in corso si vedono con il lucchetto ma il resto dell'app resta usabile. Finita la fase 4, una volta
    sola, la festa; da lì Io è il cruscotto di tutti. ---- */
 const NOMI_PARTENZA = 30, ORE_NOMI = 48;
-function percorsoAttivo(){
-  const p = st.profilo;
-  if(!p || p.partenza_completata_il || !p.data_iscrizione) return false;
-  const ingresso = String(p.privacy_accettata_il || p.creato_il || oggi()).slice(0, 10);
-  return giorniTra(String(p.data_iscrizione).slice(0, 10), ingresso) <= GIORNI_NUOVO;
-}
+function percorsoAttivo(){ const p = st.profilo; return !!p && !p.is_admin && !p.partenza_completata_il && !inAttivita(p); }
 /* ---- Versione semplificata per chi inizia (12 novembre 2026). UNA sola regola, usata da tutte le pagine: è attiva quando
-   il percorso di partenza è attivo, non sono passati 30 giorni dal primo ingresso (privacy_accettata_il, altrimenti
-   creato_il) e l'interruttore «Mostra tutta l'app» del Profilo è spento. Gli admin vedono sempre tutto; gli avviati non
-   sono mai in percorso. Si nasconde e basta: niente lucchetti, nessun dato cambiato, niente nel database (l'interruttore
-   è una preferenza di questo telefono). Dopo i 30 giorni l'app si apre tutta anche col percorso non finito. ---- */
+   il percorso di partenza è attivo e non sono passati 30 giorni dal primo ingresso (privacy_accettata_il, altrimenti
+   creato_il). Gli admin vedono sempre tutto; gli avviati non sono mai in percorso. Si nasconde e basta: niente lucchetti,
+   nessun dato cambiato, niente nel database. Dopo i 30 giorni l'app si apre tutta anche col percorso non finito.
+   L'interruttore «Mostra tutta l'app» (per chi era nel percorso dichiarando almeno il 3%) non c'è più dalla 079: chi
+   dichiara una percentuale o una qualifica ha già tutta l'app. ---- */
 const GIORNI_SEMPLICE = 30;
-const chiaveTuttaApp = () => "growup-team.tutta-app." + st.profilo.id;
 function giorniDaIngresso(){ const p = st.profilo;
   return giorniTra(String(p.privacy_accettata_il || p.creato_il || oggi()).slice(0, 10), oggi()); }
-/* nei primi 30 giorni del percorso (senza guardare l'interruttore) */
+/* nei primi 30 giorni del percorso */
 function inPartenzaSemplice(){ const p = st.profilo; return !!p && !p.is_admin && percorsoAttivo() && giorniDaIngresso() < GIORNI_SEMPLICE; }
-/* l'interruttore c'è solo per chi all'ingresso ha dichiarato almeno il 3% (una percentuale o una qualifica): chi ha scelto
-   «Inizio» non lo vede, e per lui una preferenza rimasta sul telefono non conta */
-function puoMostrareTutto(){ const p = st.profilo;
-  return inPartenzaSemplice() && ((!!p.qualifica_iniziale && !TAPPE_DI_PERCORSO.includes(p.qualifica_iniziale)) || Number(p.percentuale_iniziale) >= 3); }
-function tuttaAppAccesa(){ return puoMostrareTutto() && leggiLocale(chiaveTuttaApp()) === "1"; }
-function versioneSemplice(){ return inPartenzaSemplice() && !tuttaAppAccesa(); }
-/* punto 4: nel Profilo l'interruttore «Mostra tutta l'app», solo per chi può averlo */
-function vTuttaAppProfilo(){
-  if(!puoMostrareTutto()) return "";
-  const on = tuttaAppAccesa();
-  return `<div class="card tutta-app">
-    <span class="eyebrow">Per chi inizia</span>
-    <button class="interruttore" data-act="tutta-app" role="switch" aria-checked="${on}">
-      <span class="grow" style="text-align:left">Mostra tutta l'app<br><span class="small">Nei primi 30 giorni vedi solo quello che serve per partire.
-        Vale su questo telefono.</span></span><span class="toggle${on ? " on" : ""}"></span></button>
-  </div>`;
-}
-/* finiti i 30 giorni con il percorso non finito, una volta sola (su questo telefono): «Da oggi vedi tutta l'app.».
-   Non a chi aveva già acceso «Mostra tutta l'app» (vedeva già tutto). */
+function versioneSemplice(){ return inPartenzaSemplice(); }
+/* finiti i 30 giorni con il percorso non finito, una volta sola (su questo telefono): «Da oggi vedi tutta l'app.». */
 const chiaveAvvisoTuttaApp = () => "growup-team.tutta-app-avviso." + st.profilo.id;
 function avvisoTuttaApp(){
   const p = st.profilo;
   if(st.fase !== "home" || !p || p.is_admin || !percorsoAttivo() || giorniDaIngresso() < GIORNI_SEMPLICE) return;
   if(leggiLocale(chiaveAvvisoTuttaApp()) === "1") return;
   salvaLocale(chiaveAvvisoTuttaApp(), "1");
-  if(leggiLocale(chiaveTuttaApp()) !== "1") toast("Da oggi vedi tutta l'app.", null, 6000);
+  toast("Da oggi vedi tutta l'app.", null, 6000);
 }
 /* le attività di sempre (fino a un anno), senza doppioni */
 function attivitaTutte(tipo){ const v = new Map(); (st.attSerie || []).concat(st.att || []).forEach(a => { if(a.tipo === tipo) v.set(a.id || JSON.stringify(a), a); });
@@ -2602,10 +2576,13 @@ function primoOrdinePercorso(){
      Una bozza confermata che la mappa non mostra ancora: «in attesa della mappa», non spuntato. */
   const dichiarato = t && p.qualifica_iniziale && tappaFatta(t);
   const attesa = !o && !dichiarato && (st.mieiOrdini || []).some(x => x.stato === "confermato" && !x.persona_id && String(x.data || "") >= dal);
+  /* 079: senza la data della mappa niente conto dei giorni (senzaData): «I 30 giorni partono dalla data di iscrizione della mappa» */
   return { min:e.min, vp:o ? o.vp : 0, fatto:!!o || !!dichiarato, esito:e.stato, sotto:e.stato === "sotto", tardi:!!o && e.stato === "non_fatto",
-           scaduto:!o && e.stato === "non_fatto", attesa, quando:null, mappa:o ? { dati_al:o.dati_al } : null, fine:e.fine || piuGiorni(dal, e.giorni),
-           restano:e.restano != null ? e.restano : giorniTra(oggi(), piuGiorni(dal, e.giorni)) };
+           scaduto:!o && e.stato === "non_fatto", attesa, quando:null, mappa:o ? { dati_al:o.dati_al } : null, fine:e.fine || null,
+           restano:e.restano != null ? e.restano : null, senzaData:!e.iscrizione };
 }
+/* 079: chi non è ancora in una mappa non ha la data di iscrizione (arriva solo dalla mappa): niente conto alla rovescia */
+const SENZA_DATA_MAPPA = "I 30 giorni partono dalla data di iscrizione della tua mappa Amway: compare quando sei in una mappa importata.";
 /* «sotto i 50 VP della promozione» / «dopo i 30 giorni»: la nota del primo ordine fatto (vuota con la promozione) */
 function notaPrimoOrdine(o){ return o.sotto ? `sotto i ${num(o.min)} VP della promozione` : o.tardi ? "dopo i 30 giorni" : ""; }
 function fasiPercorso(){
@@ -2653,7 +2630,7 @@ function vPercorso(){
       <p class="small" style="margin:0">Il percorso aspetta il tuo primo ordine. I VP sono quelli della mappa Amway.</p>`;
   else if(f.k === "ordine"){ const o = x.ord, pct = pctOk(Math.round(o.vp / o.min * 100));
     corpo = `<div class="percorso-ordine"><b class="num">${num(o.vp)}<small> / ${num(o.min)} VP</small></b>
-      <span class="small">${o.restano >= 0 ? `restano ${o.restano === 1 ? "1 giorno" : `${o.restano} giorni`} (entro il ${dataIt(o.fine)})` : "oltre i 30 giorni: il percorso aspetta il tuo primo ordine"}</span></div>
+      <span class="small">${o.senzaData ? "i 30 giorni partono dalla data della mappa" : o.restano >= 0 ? `restano ${o.restano === 1 ? "1 giorno" : `${o.restano} giorni`} (entro il ${dataIt(o.fine)})` : "oltre i 30 giorni: il percorso aspetta il tuo primo ordine"}</span></div>
       <div class="bar" role="progressbar" aria-label="VP del primo ordine" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
       <p class="small" style="margin:0">Scegli con il tuo sponsor i prodotti che ti servono in casa: almeno ${num(o.min)} VP entro 30 giorni dall'iscrizione.
         I VP sono quelli della mappa Amway.</p>`; }
@@ -2693,7 +2670,7 @@ function prossimaPercorso(){
   if(f.k === "ordine" && f.attesa) return { titolo:SOLO_MAPPA, motivo:"Ordine confermato · in attesa della mappa" };
   if(f.k === "ordine" && !x.ord.attesa) return { titolo:"Il tuo primo ordine",
     motivo:x.ord.scaduto ? "Non fatto nei 30 giorni · il percorso lo aspetta"
-      : `${num(x.ord.vp)} di ${num(x.ord.min)} VP · ${x.ord.restano >= 0 ? `restano ${x.ord.restano === 1 ? "1 giorno" : `${x.ord.restano} giorni`}` : "oltre i 30 giorni"}`,
+      : `${num(x.ord.vp)} di ${num(x.ord.min)} VP · ${x.ord.senzaData ? "i 30 giorni partono dalla data della mappa" : x.ord.restano >= 0 ? `restano ${x.ord.restano === 1 ? "1 giorno" : `${x.ord.restano} giorni`}` : "oltre i 30 giorni"}`,
     act:"ordini", btn:"Ordini ›" };
   if(f.k === "binari"){ const piano = !x.piani.length, cliente = !x.clienti.length;
     if(piano) return { titolo:"Il tuo primo piano", motivo:`I due binari · ${cliente ? "mancano il primo piano e il primo cliente" : "manca solo il primo piano"}`,
@@ -2705,7 +2682,8 @@ function prossimaPercorso(){
 /* finita la fase 4 la festa, una volta sola */
 function festaDaFare(){ if(!percorsoAttivo()) return false; const x = fasiPercorso(); return x.fasi.slice(0, 4).every(f => f.fatto); }
 function vFesta(){
-  const x = fasiPercorso(), p = st.profilo, giorni = giorniTra(String(p.data_iscrizione).slice(0, 10), oggi());
+  const x = fasiPercorso(), p = st.profilo, dal = String(p.data_iscrizione || p.privacy_accettata_il || p.creato_il || oggi()).slice(0, 10);
+  const giorni = giorniTra(dal, oggi());
   const primo = l => l[0] ? dataIt(String(l[0].data).slice(0, 10)) : "";
   const voci = [["Il primo ordine", `${num(x.ord.vp)} VP${x.ord.sotto ? ` (sotto i ${num(x.ord.min)})` : x.ord.tardi ? " (dopo i 30 giorni)" : ""}${x.ord.mappa ? `, mappa ${delGiorno(x.ord.mappa.dati_al)}` : ""}`],
     ["Il primo cliente", x.clienti[0] ? `il ${primo(x.clienti)}` : ""], ["Il primo piano mostrato", x.piani[0] ? `il ${primo(x.piani)}` : ""]];
@@ -3288,30 +3266,29 @@ function percorsoHtml(p){
 /* ---- Consegna 8: lo sponsor e i suoi nuovi. «I tuoi nuovi in partenza» (solo chi ho invitato io e usa l'app, finché
    non ha finito): i nuovi con la fase del percorso, gli avviati con «Per iniziare». La × li toglie solo da qui; tornano
    se vanno avanti di fase. Nella struttura «Nuovo · N gg» (i giorni per il primo ordine) o «ordine ✓». Solo numeri. ---- */
-/* un nuovo nella struttura (iscritto da meno di 30 giorni): i giorni che restano e se il primo ordine è fatto */
+/* un nuovo nella struttura: dentro i 30 giorni del primo ordine, con la regola unica (esitoPrimoOrdine, 073) e la data di
+   iscrizione della mappa (079): i giorni che restano (0 = l'ultimo giorno) e se il primo ordine è fatto */
 function nuovoDa(id){
-  const d = st.ingressi && st.ingressi.get(id);
-  if(!d) return null;
-  const g = giorniTra(String(d).slice(0, 10), oggi());
-  if(g < 0 || g >= GIORNI_NUOVO) return null;
-  const x = (st.partenze || []).find(y => y.id === id), r = rigaDi(st.riep, id) || {}, e = esitoPrimoOrdine(id);
+  const e = esitoPrimoOrdine(id);
+  if(!e.stato || !e.finestra) return null;
+  const x = (st.partenze || []).find(y => y.id === id), r = rigaDi(st.riep, id) || {};
   /* il primo ordine salvato (regola unica), anche del mese prima; «sotto i 50» senza la ✓ (scelta di Stefano) */
   const vp = e.ordine ? e.ordine.vp : x ? Number(x.vp_dal_ingresso) || 0 : Number(r.vp_personali) || 0;
-  return { restano:GIORNI_NUOVO - g, ordine:vp > 0, sotto:vp > 0 && (e.ordine ? e.stato !== "promozione" : vp < e.min), vp };
+  return { restano:e.restano, ordine:vp > 0, sotto:vp > 0 && (e.ordine ? e.stato !== "promozione" : vp < e.min), vp };
 }
 const PRIMO_ORDINE_VP = 50;
 function etichettaNuovo(id){
   const n = nuovoDa(id);
-  return n ? `<span class="pill nuovo">${n.sotto ? `Nuovo · sotto i ${num(regolaPrimoOrdine().min)}` : n.ordine ? "Nuovo · ordine ✓" : `Nuovo · ${n.restano} gg`}</span>` : "";
+  return n ? `<span class="pill nuovo">${n.sotto ? `Nuovo · sotto i ${num(regolaPrimoOrdine().min)}` : n.ordine ? "Nuovo · ordine ✓" : n.restano === 0 ? "Nuovo · ultimo giorno" : `Nuovo · ${n.restano} gg`}</span>` : "";
 }
 /* le fasi di una partenza vista dallo sponsor: dai soli numeri */
 function partenzaDi(x){
-  const ingresso = String(x.ingresso || "").slice(0, 10), isc = String(x.data_iscrizione || "").slice(0, 10);
-  const nuovo = isc && ingresso && giorniTra(isc, ingresso) <= GIORNI_NUOVO;
+  /* 079: nuovo = ha scelto «Inizio» all'ingresso (inizia_nuovo, come percorsoAttivo); la data solo dalla mappa */
+  const nuovo = !!x.inizia_nuovo;
   if(nuovo){
     if(x.partenza_completata_il) return null;
     const nomi = Number(x.nomi_lista) || 0, e = esitoPrimoOrdine(x.id), vp = e.ordine ? e.ordine.vp : Number(x.vp_dal_ingresso) || 0;
-    const restano = e.restano != null ? e.restano : GIORNI_NUOVO - giorniTra(isc, oggi());
+    const restano = e.restano;   // null senza la data della mappa
     const attesa = !(vp > 0) && st.ordiniAttesa.has(x.id);   // 064: confermato, la mappa non lo mostra ancora
     /* il primo ordine con la regola unica (punto 6): lo sponsor vede lo stesso stato del nuovo */
     const ord = { sotto:e.stato === "sotto", tardi:vp > 0 && e.stato === "non_fatto", min:e.min };
@@ -3322,7 +3299,8 @@ function partenzaDi(x){
           : `Incontro fissato per ${riassuntoAgenda(String(x.incontro_sponsor).slice(0, 10))}`} · Lista ${num(Math.min(nomi, NOMI_PARTENZA))} / ${NOMI_PARTENZA}` },
       { nome:"Il primo ordine", fatto:vp > 0, attesa,
         sotto:vp > 0 ? `fatto · ${num(vp)} VP${notaPrimoOrdine(ord) ? `, ${notaPrimoOrdine(ord)}` : ""}`
-          : attesa ? "Ordine confermato · in attesa della mappa" : restano >= 0 ? `0 / ${num(e.min)} VP · restano ${restano} giorni` : "non fatto nei 30 giorni" },
+          : attesa ? "Ordine confermato · in attesa della mappa" : restano == null ? `0 / ${num(e.min)} VP · i 30 giorni partono dalla data della mappa`
+          : restano >= 0 ? `0 / ${num(e.min)} VP · restano ${restano} giorni` : "non fatto nei 30 giorni" },
       { nome:"I due binari", fatto:Number(x.piani) > 0 && Number(x.clienti) > 0,
         sotto:`${Number(x.piani) > 0 ? "primo piano fatto" : "primo piano"} · ${Number(x.clienti) > 0 ? "primo cliente fatto" : "primo cliente"}` },
       { nome:"Partenza completata", fatto:false, sotto:"poi il Seguimi" }];
@@ -3543,8 +3521,8 @@ function daSeguireOggi(giorno){
 
   /* 1. il nuovo in partenza che si è fermato */
   for(const x of partenze){
-    const isc = String(x.data_iscrizione || "").slice(0, 10), ing = String(x.ingresso || "").slice(0, 10);
-    if(!isc || !ing || x.partenza_completata_il || giorniTra(isc, ing) > GIORNI_NUOVO) continue;
+    const ing = String(x.ingresso || "").slice(0, 10);
+    if(!x.inizia_nuovo || !ing || x.partenza_completata_il) continue;   // 079: il nuovo lo decide la qualifica dichiarata
     const g = giorniTra(ing, giorno);
     if(!x.ha_perche && g >= DA_SEGUIRE.giorniFermo) motivo(x.id, 1, "obiettivo", `Obiettivo non ancora scritto · ${nellApp(g)}`);
     if(!x.incontro_sponsor && g >= DA_SEGUIRE.giorniFermo) motivo(x.id, 1, "incontro", `Incontro con lo sponsor non ancora fissato · ${nellApp(g)}`);
@@ -4844,8 +4822,8 @@ function vSheet(){
     <p class="small">Hai dichiarato: <b>${esc(testoPartenza(p))}</b>. Se non è giusto, correggilo: è una tua responsabilità
       e nessuno lo conferma al posto tuo. I VP del mese arrivano dalla mappa Amway.</p>
     <form data-form="partenza" novalidate>
-      ${campiQualifica(false, { valore:valoreQualifica(p), mese:p.qualifica_iniziale_mese ? meseDi(p.qualifica_iniziale_mese) : "",
-                               pagamenti:p.pagamenti_iniziali, senzaData:true, prossima:p.prossima_qualifica })}
+      ${campiQualifica({ valore:valoreQualifica(p), mese:p.qualifica_iniziale_mese ? meseDi(p.qualifica_iniziale_mese) : "",
+                         pagamenti:p.pagamenti_iniziali, prossima:p.prossima_qualifica })}
       <div class="row" style="margin-top:16px"><button type="button" class="btn ghost grow" data-act="chiudi">Annulla</button>
         <button class="btn primary grow">Salva</button></div>
     </form>`;
@@ -4988,7 +4966,6 @@ const AZIONI = {
   "scheda-chiudi"(){ chiudiScheda(); },
   "vista-obiettivo"(){ st.vista = "obiettivo"; st.sotto = null; st.target = null; render(); window.scrollTo(0, 0); },
   /* dal cruscotto di Io: la stessa pagina, ma come sotto-pagina (Indietro torna a Io) */
-  "tutta-app"(){ salvaLocale(chiaveTuttaApp(), tuttaAppAccesa() ? null : "1"); render(); },
   "percorso-tutto"(){ st.percorsoTutto = !st.percorsoTutto; render(); },
   "obiettivo-da-io"(){ st.sotto = livelloDi(st); st.vista = "obiettivo"; st.target = null; render(); window.scrollTo(0, 0); },
   "scheda-tab"(el){ st.schedaTab = el.dataset.tab; render(); },
@@ -5332,18 +5309,16 @@ const MODULI = {
   },
   async ingresso(f){
     const q = leggiQualifica(f);
-    const data = q.data, qual = q.qualifica, t = q.tappa;
+    const qual = q.qualifica;
     let err = "";
-    if(!qual && !q.percentuale && !data) err = "Se stai iniziando serve la data di iscrizione: fa partire il conto alla rovescia del primo ordine.";
-    else if(data && data > oggi()) err = "La data di iscrizione non può essere nel futuro.";
-    else if(q.mancaMese) err = `Indica il ${etichettaMese(q.qualifica).toLowerCase()}.`;
+    if(q.mancaMese) err = `Indica il ${etichettaMese(q.qualifica).toLowerCase()}.`;
     else if(!f.privacy.checked) err = "Per iniziare serve accettare l'informativa privacy.";
     if(err){ mostraErroreForm(f, err); return; }
     st.occupato = true; f.querySelector("button.primary").disabled = true;
     try{
       await sessione();
       const r = await api.join({
-        p_codice: st.invito, p_data_iscrizione: data, p_qualifica: qual,
+        p_codice: st.invito, p_qualifica: qual,
         p_qualifica_mese: q.mese, p_pagamenti: q.pagamenti, p_percentuale: q.percentuale
       });
       ricordaChiave(r.chiave);
@@ -9941,8 +9916,8 @@ document.addEventListener("submit", e => {
   });
 });
 
-/* Qualifica scelta: mostra mese e pagamenti per Foundation e Builder; la data di iscrizione
-   è obbligatoria solo per chi inizia (nel modulo d'ingresso). */
+/* Qualifica scelta: mostra mese e pagamenti per Foundation e Builder. La data di iscrizione non si chiede mai: arriva
+   solo dalla mappa (079). */
 document.addEventListener("change", e => {
   if(e.target.id === "file-report" || e.target.classList.contains("file-amway")){ smistaFileAmway(e.target.files ? [...e.target.files] : []); return; }
   if(e.target.name !== "qualifica") return;
@@ -9954,8 +9929,6 @@ document.addEventListener("change", e => {
   const pr = f.querySelector("[data-mostra=prossima]");
   if(pr){ const prima = f.prossima.value; pr.hidden = !daPlatino(f.qualifica.value);
     f.prossima.innerHTML = opzioniProssima(f.qualifica.value, prima); }
-  const obbl = f.querySelector("[data-obbl]");
-  if(obbl && f.dataset.form === "ingresso") obbl.textContent = f.qualifica.value ? "(facoltativa)" : "(obbligatoria per chi inizia)";
 });
 
 /* Appena si corregge un campo, l'errore del modulo sparisce. */
@@ -10166,11 +10139,7 @@ function mappaRecente(pid){
   for(const m of [meseDi(oggi()), mesePrecedente()]){ const n = numeriPersona(pid, m); if(n) return Object.assign({ mese:m }, n); }
   return null;
 }
-function dataIngressoDi(id){
-  const p = st.struttura.find(x => x.id === id);
-  const d = (st.ingressi && st.ingressi.get(id)) || (p && p.data_iscrizione) || (id === st.profilo.id ? st.profilo.data_iscrizione : null);
-  return d ? String(d).slice(0, 10) : null;
-}
+function dataIngressoDi(id){ const d = dataIscrizioneDi(id); return d ? String(d).slice(0, 10) : null; }
 /* «Linee nuove» del Path to Bronze: iscritte dalla data della tabella delle tappe (linee_nuove_dal: dal 1° giugno 2026 con
    la 068, scelta di Stefano del 20 novembre 2026); se è vuota contano tutte le linee frontali. Senza la data di ingresso
    non si sa: non è nuova. */

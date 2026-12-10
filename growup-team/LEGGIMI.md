@@ -177,6 +177,10 @@ Nel progetto: **SQL Editor → New query**. Incolla e lancia, **in quest'ordine*
 41z. `supabase/078_schema_linee_nascoste.sql` — le linee nascoste dallo schema «La tua struttura reale» (scheda Obiettivo):
      solo del partner (RLS), solo sue linee frontali; si cancellano da sole se la linea esce dalla mappa o cambia sponsor.
      Per toglierla: `supabase/078_schema_linee_nascoste_togli.sql`
+41ż. `supabase/079_data_solo_mappa.sql` — la data di iscrizione arriva solo dalla mappa: l'ingresso con l'invito non la chiede
+     più (chi è già nella mappa tiene la sua), nessuno la cambia a mano, il percorso di partenza lo decide la qualifica
+     dichiarata («Inizio» = percorso), via le vecchie funzioni degli inserimenti a mano, tolte le date scritte a mano di chi
+     non è mai stato in una mappa. Per toglierla: `supabase/079_data_solo_mappa_togli.sql`
 41n. `supabase/055b_contatti_cron.sql` — l'attività pianificata della cancellazione, ogni notte (solo su Supabase, come la 050b)
 42. `supabase/010_etichette.sql` — le soglie delle etichette del gruppo (Non aggiorna, Contatti / Piani / VP sotto soglia)
 20. `supabase/006b_chiusura_pianificata.sql` — non serve più: dal 4 dicembre 2026 non c'è un termine del giorno 5 (075b la ferma)
