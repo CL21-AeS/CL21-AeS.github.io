@@ -34,7 +34,7 @@
   /* Stile H · Smeraldo e rame (scelto il 16 ottobre 2026; tavola in design/tavola-grafica.html) */
   --bg:#f6f3ec; --card:#ffffff; --ink:#10231c; --ink2:#4f5f58; --ink3:#5f6c66; --ink-vuoto:#6b7771;
   --line:#e7e0d2; --accent:#0a3a2c; --accent-ink:#f7f0e3; --accent-wash:#e6efe9;
-  --verde:#127256; --giallo:#8a5f00; --rosso:#b42318; --stella:#a8742a;
+  --verde:#127256; --giallo:#8a5f00; --rosso:#b42318; --stella:#a8742a; --ombra-ferma:rgba(20,30,25,.14);
   --rame:#c26a3d; --rame2:#d98b4f; --eb:#a8552b; --traccia:#efe8da;
   --stab-ok:#dcefe4; --stab-ok-ink:#0d5c44; --stab-att:#fde4d3; --stab-att-ink:#8a3a10; --stab-sopra:#f1f6f3; --serie:#b5531c;
   --head:linear-gradient(145deg,#0a3a2c 0%,#13604a 100%); --head-ink:#f7f0e3; --head-ink2:#d9c3a0; --oro:#e2a46f;
@@ -59,7 +59,7 @@
   :root:not([data-theme="light"]){
     --bg:#07130e; --card:#0f1f18; --ink:#eef5f0; --ink2:#a7b8ae; --ink3:#869890; --ink-vuoto:#7a8c84;
     --line:#1f3329; --accent:#f08a4b; --accent-ink:#07130e; --accent-wash:#16291f;
-    --verde:#34c08f; --giallo:#e2b45a; --rosso:#ff7b6b; --stella:#e2b45a;
+    --verde:#34c08f; --giallo:#e2b45a; --rosso:#ff7b6b; --stella:#e2b45a; --ombra-ferma:rgba(0,0,0,.75);
     --rame:#e08a5a; --rame2:#f0a76f; --eb:#e2a46f; --traccia:#1c2e25;
     --stab-ok:#173f30; --stab-ok-ink:#8fe0bd; --stab-att:#43271a; --stab-att-ink:#f7b98f; --stab-sopra:#13261d; --serie:#ffb37a;
     --head:linear-gradient(145deg,#04100b 0%,#0b2c21 100%); --visione:linear-gradient(135deg,#123528,#0c2219);
@@ -75,7 +75,7 @@
 :root[data-theme="dark"]{
   --bg:#07130e; --card:#0f1f18; --ink:#eef5f0; --ink2:#a7b8ae; --ink3:#869890; --ink-vuoto:#7a8c84;
   --line:#1f3329; --accent:#f08a4b; --accent-ink:#07130e; --accent-wash:#16291f;
-  --verde:#34c08f; --giallo:#e2b45a; --rosso:#ff7b6b; --stella:#e2b45a;
+  --verde:#34c08f; --giallo:#e2b45a; --rosso:#ff7b6b; --stella:#e2b45a; --ombra-ferma:rgba(0,0,0,.75);
   --rame:#e08a5a; --rame2:#f0a76f; --eb:#e2a46f; --traccia:#1c2e25;
     --stab-ok:#173f30; --stab-ok-ink:#8fe0bd; --stab-att:#43271a; --stab-att-ink:#f7b98f; --stab-sopra:#13261d; --serie:#ffb37a;
   --head:linear-gradient(145deg,#04100b 0%,#0b2c21 100%); --visione:linear-gradient(135deg,#123528,#0c2219);
@@ -743,7 +743,21 @@ input.mini.prezzo{width:68px;text-align:right}
 .tab-consigli th:first-child,.tab-consigli td:first-child{text-align:left;padding-left:0;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis}
 .tab-consigli td{padding:6px 0 6px 8px;border-top:1px solid var(--line)}
 .tab-consigli td.num{text-align:right;white-space:nowrap}
-.tab-consigli td.sotto{color:var(--rosso);font-weight:600}
+.tab-consigli td.sotto{color:var(--giallo);font-weight:600}
+/* «Come arrivarci» (10 dicembre 2026): colonne numeriche con intestazione e numeri centrati sulla stessa colonna, cifre a
+   larghezza fissa, intestazioni su una riga; «Linea» ferma mentre si scorre (ombra leggera sul bordo quando la tabella è
+   scorsa); a destra una sfumatura finché la tabella continua. «manca» in ambra (--giallo), il colore fisso di «attenzione». */
+.tab-consigli.arrivarci th:not(:first-child),.tab-consigli.arrivarci td.num{text-align:center;padding-left:7px;padding-right:7px;font-variant-numeric:tabular-nums}
+.tab-consigli.arrivarci th:first-child,.tab-consigli.arrivarci td:first-child{position:sticky;left:0;z-index:1;background:var(--card);padding-right:10px;
+  overflow:visible;max-width:none}
+.tab-consigli.arrivarci .arrivarci-nome{display:block;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* l'ombra della colonna ferma (le celle di una tabella con i bordi uniti non disegnano box-shadow) */
+.tab-consigli.arrivarci th:first-child::after,.tab-consigli.arrivarci td:first-child::after{content:"";position:absolute;top:0;bottom:-1px;right:-8px;width:8px;
+  pointer-events:none;opacity:0;transition:opacity .15s;background:linear-gradient(to right,var(--ombra-ferma),transparent);border-left:1px solid var(--line)}
+.tab-consigli.arrivarci.scorsa th:first-child::after,.tab-consigli.arrivarci.scorsa td:first-child::after{opacity:1}
+@media (prefers-reduced-motion:reduce){.tab-consigli.arrivarci th:first-child::after,.tab-consigli.arrivarci td:first-child::after{transition:none}}
+.tab-consigli.arrivarci.scorre:not(.in-fondo){-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),rgba(0,0,0,.25) 100%);
+  mask-image:linear-gradient(to right,#000 calc(100% - 36px),rgba(0,0,0,.25) 100%)}
 /* Persone: la lista */
 .persone{list-style:none;margin:8px 0 0;padding:0}
 .persone li{border-top:1px solid var(--line)}

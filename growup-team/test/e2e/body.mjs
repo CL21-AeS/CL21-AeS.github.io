@@ -11868,6 +11868,76 @@ const controllaModello = async (pg, chi, vp) => {
   await c.close();
 }
 
+// 152. La tabella di «Come arrivarci» (10 dicembre 2026, scelta di Stefano), che resta scorrevole di lato: ogni colonna
+//      numerica con intestazione e numeri centrati sulla stessa colonna, cifre a larghezza fissa, intestazioni su una riga;
+//      «Linea» ferma mentre si scorre, con un'ombra leggera sul bordo; a destra una sfumatura finché la tabella continua;
+//      «manca» in ambra (--giallo), non più in rosso. Con la prova (i Valenti, la scheda di Ornella) a 360 px, chiaro e scuro.
+{
+  const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
+  const pg = await c.newPage(); const err = [];
+  pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
+  await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });
+  await pg.goto(BASE + "prova/"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=valenti]");
+  await pg.locator(".testata h1").waitFor(); await pg.waitForTimeout(500);
+  await pg.click("button[data-act=vista-gruppo]"); await pg.locator(".testata h1", { hasText:"Il mio gruppo" }).waitFor();
+  await pg.locator("#app [data-act=apri-scheda]", { hasText:"Ornella" }).first().click(); await pg.locator(".testata h1", { hasText:"Scheda partner" }).waitFor();
+  const det = pg.locator("#app details.consigli").first();
+  if(!(await det.evaluate(d => d.open))) await det.locator("summary").click();
+  const tab = pg.locator("#app details.consigli .tab-consigli").first();
+  await tab.evaluate(e => e.scrollIntoView({ block:"center" })); await pg.waitForTimeout(150);
+  const misura = () => tab.evaluate(t => {
+    const rgb = s => (s.match(/[\d.]+/g) || []).slice(0, 4).map(Number);
+    const lum = c => { const v = c.slice(0, 3).map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+    const contr = (a, b) => { const x = lum(rgb(a)), y = lum(rgb(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const th = [...t.querySelectorAll("thead th")], righe = [...t.querySelectorAll("tbody tr")];
+    const centro = el => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
+    let scarto = 0;
+    th.forEach((h, i) => { if(!i) return; for(const tr of righe){ const td = tr.children[i]; if(td) scarto = Math.max(scarto, Math.abs(centro(td) - centro(h))); } });
+    const unaRiga = th.every(h => { const r = document.createRange(); r.selectNodeContents(h); const tops = new Set([...r.getClientRects()].map(x => Math.round(x.top))); return tops.size <= 1; });
+    const num = t.querySelector("td.num"), cs = getComputedStyle(num);
+    const cv = document.createElement("canvas").getContext("2d"); cv.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const prova = document.createElement("span"); prova.style.cssText = `position:absolute;visibility:hidden;font:${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily};font-variant-numeric:${cs.fontVariantNumeric}`;
+    document.body.appendChild(prova); const w = s => { prova.textContent = s; return prova.getBoundingClientRect().width; };
+    const cifreFisse = Math.abs(w("1111") - w("8888")) < 0.5 && Math.abs(w("1111") - w("0000")) < 0.5; prova.remove();
+    const tdNumAllineati = [...t.querySelectorAll("td.num")].every(x => getComputedStyle(x).textAlign === "center") && th.slice(1).every(x => getComputedStyle(x).textAlign === "center");
+    const primo = t.querySelector("tbody td"), r0 = t.getBoundingClientRect(), r1 = primo.getBoundingClientRect();
+    const dopo = getComputedStyle(primo, "::after");
+    const sotto = [...t.querySelectorAll("td.sotto")], probe = document.createElement("i");
+    probe.style.color = "var(--giallo)"; t.appendChild(probe); const giallo = getComputedStyle(probe).color; probe.style.color = "var(--rosso)"; const rosso = getComputedStyle(probe).color; probe.remove();
+    const fondo = getComputedStyle(t.closest(".card")).backgroundColor;
+    return { scarto, unaRiga, cifreFisse, tabular:cs.fontVariantNumeric.includes("tabular-nums"), tdNumAllineati, scorre:t.scrollWidth > t.clientWidth + 1,
+      primoFermo:Math.abs(r1.left - r0.left) <= 1, ombra:Number(dopo.opacity), sfuma:getComputedStyle(t).maskImage || getComputedStyle(t).webkitMaskImage,
+      inFondo:t.classList.contains("in-fondo"), quantiSotto:sotto.length, sottoAmbra:sotto.every(x => getComputedStyle(x).color === giallo), sottoRosso:sotto.some(x => getComputedStyle(x).color === rosso),
+      contrasto:sotto.length ? Math.min(...sotto.map(x => contr(getComputedStyle(x).color, fondo))) : 0, primaColonna:th[0].textContent, ultima:th[th.length - 1].textContent };
+  });
+  for(const tema of ["light", "dark"]){
+    await pg.emulateMedia({ colorScheme:tema }); await tab.evaluate(e => { e.scrollLeft = 0; }); await pg.waitForTimeout(150);
+    const a = await misura();
+    check(a.scorre && a.primaColonna === "Linea" && a.ultima === "manca", `152 ${tema}: la tabella scorre di lato a 360 px, da «Linea» a «manca»`);
+    check(a.tdNumAllineati && a.scarto <= 1.5, `152 ${tema}: intestazioni e numeri centrati sulla stessa colonna (scarto massimo ${a.scarto.toFixed(2)} px)`);
+    check(a.tabular && a.cifreFisse, `152 ${tema}: cifre a larghezza fissa (tabular-nums)`);
+    check(a.unaRiga, `152 ${tema}: ogni intestazione su una sola riga`);
+    check(a.ombra === 0 && a.sfuma && a.sfuma !== "none" && !a.inFondo, `152 ${tema}: all'inizio niente ombra e il bordo destro sfuma (la tabella continua)`);
+    check(a.quantiSotto >= 1 && a.sottoAmbra && !a.sottoRosso, `152 ${tema}: «manca» in ambra, non più in rosso (${a.quantiSotto})`);
+    check(a.contrasto >= 4.5, `152 ${tema}: «manca» in ambra leggibile, contrasto almeno AA (${a.contrasto.toFixed(2)}:1)`);
+    await pg.screenshot({ path:S + `/e2e/152-tabella-inizio-${tema}.png` });
+    await tab.evaluate(e => { e.scrollLeft = 140; }); await pg.waitForTimeout(300);
+    const b = await misura();
+    check(b.primoFermo && b.ombra === 1 && !b.inFondo, `152 ${tema}: scorrendo «Linea» resta ferma, con l'ombra sul bordo`);
+    check(b.scarto <= 1.5, `152 ${tema}: scorrendo, intestazioni e numeri restano allineati`);
+    await pg.screenshot({ path:S + `/e2e/152-tabella-scorsa-${tema}.png` });
+    await tab.evaluate(e => { e.scrollLeft = e.scrollWidth; }); await pg.waitForTimeout(150);
+    const f = await misura();
+    check(f.primoFermo && f.inFondo && (!f.sfuma || f.sfuma === "none"), `152 ${tema}: in fondo a destra «Linea» ferma e niente più sfumatura`);
+    await pg.screenshot({ path:S + `/e2e/152-tabella-fondo-${tema}.png` });
+  }
+  await pg.emulateMedia({ colorScheme:"light" });
+  check(await pg.evaluate(() => document.documentElement.scrollWidth <= 360), "152: a 360 px niente esce di lato");
+  check(!err.length, "152: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await c.close();
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }
