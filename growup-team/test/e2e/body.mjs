@@ -8440,6 +8440,7 @@ async function tavola(path, ritagli, scuro){
   preparaChiusi();
   ({ ctx, page } = await apriChiusi());
   const riga = nome => page.locator(".persone li", { has:page.locator("button[data-act=apri-persona]", { hasText:nome }) });
+  await page.click("button[data-act=filtro-lista][data-filtro=partner]");   // dal 10 dicembre 2026 i Partner solo con il filtro
   for(const nome of ["Anna Partner", "Bruno Completo"]){
     const r = riga(nome), v = r.locator(".esito-si");
     check(!(await r.locator(".punti").count()) && await v.count() === 1 && (await v.innerText()).trim() === "✓"
@@ -8448,6 +8449,7 @@ async function tavola(path, ritagli, scuro){
       const verde = getComputedStyle(x).color; x.remove(); return getComputedStyle(e).color === verde; }), `Lista, ${nome}: il ✓ è verde`);
     check((await r.locator(".persona .grow .small").last().innerText()).trim() === "Partner", `Lista, ${nome}: sotto il nome «Partner», come prima`);
   }
+  await page.click("button[data-act=filtro-lista][data-filtro=tutti]");
   for(const nome of ["Carla No", "Dino Nonora", "Fabio Silenzio"]){
     const r = riga(nome);
     check(!(await r.locator(".punti").count()) && !(await r.locator(".esito-si").count()), `Lista, ${nome}: niente pallini e niente ✓`);
