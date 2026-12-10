@@ -5756,10 +5756,29 @@ function dalGiorno(d){ const t = dataIt(d), n = parseInt(t, 10); return n === 1 
 /* Scheda di una persona chiusa (27 novembre 2026, scelta di Stefano): al posto della barra delle fasi una sola riga, con la
    data del passo di chiusura più recente. Solo visualizzazione: fase ed esito restano quelli calcolati dal database.
    Partner e Cliente in verde; No, Chiuso senza risposta e Non ora neutri (Non ora con il giorno in cui risentirlo). */
+/* Partner nella scheda della Lista (punto 4 di Stefano, 10 dicembre 2026): la data è solo quella di iscrizione della mappa,
+   tramite l'invito del contatto (lista_partner, 080: solo la propria downline). Collegato e nella mappa: «✓ Partner dal …» e
+   sotto lo stato del primo ordine con la regola unica (esitoPrimoOrdine), finché c'è la card «Il primo ordine»; altrimenti solo
+   «✓ Partner». Il giorno della chiusura resta solo nell'elenco dei passi. */
+function rigaOrdineLista(pid){
+  const e = esitoPrimoOrdine(pid);
+  if(!e.stato || !e.finestra || e.stato === "non_fatto") return "";
+  if(e.stato === "promozione" || e.stato === "sotto"){
+    const o = e.ordine, promo = e.stato === "promozione";
+    return `<span class="ordine-lista${promo ? " ok" : ""}">${promo ? "✓ Primo ordine fatto" : "Primo ordine"} · ${num(o.vp)} VP</span>
+      <span class="ordine-lista-nota">mappa ${esc(delGiorno(o.dati_al))}</span>${promo ? "" : `<span class="ordine-lista-nota">sotto i ${num(e.min)} VP della promozione</span>`}`;
+  }
+  const r = e.restano, giorni = r === 0 ? "oggi è l'ultimo giorno" : r === 1 ? "resta 1 giorno" : `restano ${r} giorni`;
+  return `<span class="ordine-lista attesa${r <= 7 ? " g" : ""}"><span aria-hidden="true">! </span>Primo ordine · ${giorni}</span>`;
+}
 function rigaChiusura(p){
   const c = passiDi(p.id).find(s => s.tipo === "chiusura"), quando = c ? c.data : null;
   let t;
-  if(p.esito === "partner" || p.esito === "cliente") t = `✓ ${ESITI[p.esito]}${quando ? " " + dalGiorno(quando) : ""}`;
+  if(p.esito === "partner"){
+    const l = (st.listaPartner || {})[p.id], d = l && l.data_iscrizione;
+    return `<div class="chiusura-persona ok"><span class="chiusura-t">${esc(d ? "✓ Partner " + dalGiorno(d) : "✓ Partner")}</span>${d ? rigaOrdineLista(l.partner_id) : ""}</div>`;
+  }
+  if(p.esito === "cliente") t = `✓ ${ESITI[p.esito]}${quando ? " " + dalGiorno(quando) : ""}`;
   else if(p.esito === "non_ora"){
     const m = /^da risentire il (.+)$/.exec(p.prossima_nota || "");
     t = `Non ora${m ? " · da risentire il " + m[1] : p.prossima_data ? " · da risentire il " + dataIt(p.prossima_data) : quando ? " · " + dataIt(quando) : ""}`;
@@ -5767,7 +5786,7 @@ function rigaChiusura(p){
   else t = `${p.esito === "no" ? "Percorso chiuso · No" : ESITI[p.esito]}${quando ? " · " + dataIt(quando) : ""}`;
   return `<p class="chiusura-persona${p.esito === "partner" || p.esito === "cliente" ? " ok" : ""}">${esc(t)}</p>`;
 }
-if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { rigaChiusura, rigaPersona, mancanoPerPartner, mancanoPrima, rigaAgenda, quandoAgenda, dettagliAgenda, testoAgendaScheda });
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { rigaChiusura, rigaOrdineLista, rigaPersona, mancanoPerPartner, mancanoPrima, rigaAgenda, quandoAgenda, dettagliAgenda, testoAgendaScheda });
 function vPersona(){
   const p = st.persone.find(x => x.id === st.personaId);
   if(!p) return `<button class="btn link" data-act="torna-lista" style="padding:0">‹ La mia lista</button><p class="muted">Nome non trovato.</p>`;

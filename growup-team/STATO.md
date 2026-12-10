@@ -4,6 +4,21 @@ Ultimo aggiornamento: 10 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## La scheda della Lista di un Partner (10 dicembre 2026, decisione di Stefano, PR del punto 4, app v182, nessuna migrazione)
+
+Nella scheda della Lista di un contatto chiuso come Partner la riga di chiusura (`rigaChiusura`) non usa più il giorno del passo
+di chiusura:
+- **collegato tramite l'invito (punto 3) e nella mappa**: «✓ Partner dal [data di iscrizione della mappa]» e sotto lo stato del
+  primo ordine con la regola unica (`rigaOrdineLista`, da `esitoPrimoOrdine`), solo finché c'è la card «Il primo ordine»:
+  «! Primo ordine · restano N giorni» («resta 1 giorno», «oggi è l'ultimo giorno»), in ambra a 7 giorni o meno, altrimenti
+  neutro; «✓ Primo ordine fatto · N VP» in verde con «mappa del …» sotto; «Primo ordine · N VP» neutro con «mappa del …» e
+  «sotto i 50 VP della promozione». Ogni pezzo su una riga sua: a 360 px niente va a capo.
+- **non collegato, fuori dalla propria struttura o senza data nella mappa**: solo «✓ Partner».
+- Il giorno della chiusura resta solo nell'elenco dei passi. «✓ Cliente dal …» come prima.
+- Ogni stato si capisce senza colori (✓, !, parole). Il pesca resta solo per «Invitalo in Growup».
+- **Test**: sezione 155 (anteprime `155-lista-partner-light/dark.png`), sezioni 110 e 113 aggiornate.
+- **Per tornare indietro**: Revert della PR.
+
 ## La Lista collegata alla mappa tramite l'invito (10 dicembre 2026, decisione di Stefano, PR del punto 3, app v181, migrazione 080 da applicare)
 
 **Cosa fa**: «Invitalo in Growup» dalla scheda di un contatto della Lista (chiuso come Partner) crea un invito che ricorda da quale

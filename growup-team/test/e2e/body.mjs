@@ -8377,13 +8377,14 @@ async function tavola(path, ritagli, scuro){
 }
 
 // 110. Scheda di una persona chiusa (27 novembre 2026, richiesta di Stefano): con l'esito, al posto della barra delle fasi
-//      una sola riga con la data del passo di chiusura più recente. Partner e Cliente in verde («✓ Partner dal …»), No e
+//      una sola riga con la data del passo di chiusura più recente. Partner e Cliente in verde («✓ Cliente dal …»; per Partner
+//      dal punto 4 del 10 dicembre 2026 solo «✓ Partner» se il contatto non è collegato alla mappa: sezione 155), No e
 //      Chiuso senza risposta neutri, Non ora con il giorno in cui risentirlo. Solo visualizzazione: fase ed esito non
 //      cambiano. «Riapri il percorso» riporta la barra. Senza esito la barra è quella di prima. Su una riga a 360 px.
 {
   preparaChiusi();
   ({ ctx, page } = await apriChiusi());
-  const attese = { "Anna Partner":`✓ Partner ${dalIt(dataPiu(0))}`, "Bruno Completo":`✓ Partner ${dalIt(dataPiu(0))}`,
+  const attese = { "Anna Partner":"✓ Partner", "Bruno Completo":"✓ Partner",
     "Carla No":`Percorso chiuso · No · ${giornoMappaIt(dataPiu(0) + "T12:00:00")}`, "Dino Nonora":`Non ora · ${risentiChiusi}`,
     "Fabio Silenzio":`Chiuso senza risposta · ${giornoMappaIt(dataPiu(0) + "T12:00:00")}` };
   const ritagli = { light:[], dark:[] };
@@ -8567,7 +8568,7 @@ async function tavola(path, ritagli, scuro){
     "nella scheda, in sequenza: «Piano / Invito / Contatto · segnato in automatico» (" + (await passiScheda()).join(" | ") + ")");
   check(!(await aCapoIn(page.locator(".card", { hasText:"I passi" }), "li .grow > b, li .grow > .segnato-auto")).length,
     "i passi automatici non vanno a capo a 360 px (" + (await aCapoIn(page.locator(".card", { hasText:"I passi" }), "li .grow > b, li .grow > .segnato-auto")).join(" | ") + ")");
-  check((await page.locator(".chiusura-persona").innerText()).trim() === `✓ Partner ${dalIt(dataPiu(0))}`, "Hugo: la riga «✓ Partner dal …»");
+  check((await page.locator(".chiusura-persona").innerText()).trim() === "✓ Partner", "Hugo: la riga «✓ Partner» (senza invito collegato niente data)");
   await foto("Hugo: Partner senza passi");
   for(const tema of ["light", "dark"]) ritagli[tema].unshift(ritagli[tema].pop());
 
@@ -12055,6 +12056,109 @@ const controllaModello = async (pg, chi, vp) => {
   DB.partners = DB.partners.filter(p => ![idChiusi(30), idChiusi(31)].includes(p.id));
   DB.invitiP = DB.invitiP.filter(i => i.creato_da !== pid);
   togliChiusi();
+}
+
+// 155. La scheda della Lista di un contatto chiuso come Partner (10 dicembre 2026, punto 4 di Stefano). Collegato tramite l'invito
+//      (punto 3) a una persona della propria downline nella mappa: «✓ Partner dal [data di iscrizione della mappa]» e sotto lo
+//      stato del primo ordine con la regola unica, finché c'è la card «Il primo ordine»: «! Primo ordine · restano N giorni»
+//      (ambra a 7 giorni o meno), «✓ Primo ordine fatto · N VP» in verde con la promozione, «Primo ordine · N VP» neutro sotto i 50.
+//      Non collegato, fuori dalla propria struttura o oltre i 30 giorni: solo «✓ Partner» (o «✓ Partner dal …» senza riga del
+//      primo ordine). Il giorno della chiusura resta solo nei passi. Anteprime a 360 px, tema chiaro e scuro. Nomi inventati.
+//      Il telefono è al 4 dicembre 2026.
+{
+  const id = n => "a1550000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const ora = "2026-12-04T08:00:00.000Z", chiave = "d5".repeat(16), pid = id(1);
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1550000"));
+  DB.partners.push({ id:pid, nome:"Pia Lista", sponsor_id:"R", stato:"attivo", codice_invito:"PL155X", codice_amway:"7955001", chiave,
+    privacy_accettata_il:"2025-01-01T10:00:00.000Z", confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-01T10:00:00.000Z",
+    ultimo_aggiornamento:ora, data_iscrizione:"2024-01-10", percentuale_iniziale:9 });
+  const gestito = (n, nome, isc, sponsor) => DB.partners.push({ id:id(n), nome, sponsor_id:sponsor || pid, stato:"gestito", gestore_id:sponsor || pid,
+    codice_amway:"79550" + String(n).padStart(2, "0"), mappa_mese:"2026-12-01", partenza_confermata_il:ora, creato_il:"2026-10-01T10:00:00.000Z", data_iscrizione:isc });
+  gestito(11, "Ada Lontana", "2026-11-27"); gestito(12, "Bea Vicina", "2026-11-10"); gestito(13, "Cesi Fatto", "2026-11-19");
+  gestito(14, "Dora Sotto", "2026-11-19"); gestito(15, "Ella Vecchia", "2026-10-01"); gestito(17, "Gio Altrove", "2026-11-25", "R");
+  const riga = (n, mese, vpp, dati_al) => ({ visto_da:"R", partner_id:id(n), mese, vpp, vpg:vpp, percentuale:null, linee:[], nascoste:false, dati_al });
+  DB.numeri = (DB.numeri || []).filter(x => !String(x.partner_id).startsWith("a1550000")).concat([
+    riga(13, "2026-12", 62, "2026-12-04T07:22:06.000Z"), riga(14, "2026-12", 15, "2026-12-04T07:22:06.000Z")]);
+  DB.persone = (DB.persone || []).filter(p => p.proprietario !== pid); DB.passi = (DB.passi || []).filter(p => p.proprietario !== pid);
+  DB.invitiP = (DB.invitiP || []).filter(i => i.creato_da !== pid);
+  const contatto = (n, nome, codice) => {
+    DB.persone.push({ id:id(30 + n), proprietario:pid, nome, fase:"lista", esito:"partner", prossima_data:null, prossima_nota:null, creato_il:"2026-10-01T10:00:00.000Z" });
+    DB.passi.push({ id:id(30 + n) + "-c", persona_id:id(30 + n), proprietario:pid, tipo:"chiusura", data:"2026-12-02", esito:"partner", importato:false,
+      attivita_id:null, creato_il:"2026-12-02T10:00:00.000Z" });
+    if(codice) DB.invitiP.push({ id:id(60 + n), codice:"inv155" + n, creato_da:pid, nome, codice_amway:codice, creato_il:"2026-12-02T11:00:00.000Z",
+      scade_il:"2026-12-09T11:00:00.000Z", annullato_il:null, usato_il:null, usato_da:null, persona_id:id(30 + n) }); };
+  contatto(1, "Ada Lontana", "7955011"); contatto(2, "Bea Vicina", "7955012"); contatto(3, "Cesi Fatto", "7955013");
+  contatto(4, "Dora Sotto", "7955014"); contatto(5, "Ella Vecchia", "7955015"); contatto(6, "Fede Senzainvito", null);
+  contatto(7, "Gio Altrove", "7955017");
+  const err = [];
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio:new Date("2026-12-04T10:00:00+01:00") }, "#chiave=" + chiave));
+  page.on("pageerror", e => err.push(String(e)));
+  await page.locator(".testata h1").waitFor(); await page.waitForTimeout(300);
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  await page.click("button[data-act=vista-persone]");
+  const apriContatto = async nome => { if(await page.locator("button[data-act=torna-lista]").count()) await page.click("button[data-act=torna-lista]");
+    await page.locator("button[data-act=apri-persona]", { hasText:nome }).click(); await page.locator("button[data-act=passo]").waitFor(); await page.waitForTimeout(80); };
+  const card = () => page.locator("#app .card").first(), cp = () => card().locator(".chiusura-persona");
+  const righe = async () => (await cp().locator(":scope > span").allInnerTexts()).map(t => t.replace(/\s+/g, " ").trim());
+  const restano = n => page.evaluate(x => GROWUP_TEST.esitoPrimoOrdine(x).restano, id(n));
+  const ritagli = { light:[], dark:[] };
+  const foto = async titolo => { const b = await card().boundingBox(), clip = { x:0, y:Math.max(0, b.y - 8), width:360, height:Math.min(780, b.height + 16) };
+    for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(80);
+      ritagli[tema].push({ titolo, png:await page.screenshot({ clip }) }); } await page.emulateMedia({ colorScheme:"light" }); };
+  const colore = (sel, v) => cp().locator(sel).evaluate((e, v) => { const x = document.createElement("i"); x.style.color = `var(${v})`; document.body.append(x);
+    const c = getComputedStyle(x).color; x.remove(); return getComputedStyle(e).color === c; }, v);
+  const niente = async () => { const d = await cp().evaluate(e => [...e.querySelectorAll(":scope > span")].every(s => s.scrollWidth <= s.clientWidth
+    && s.getBoundingClientRect().height < 24)); return d && await page.evaluate(() => document.documentElement.scrollWidth <= 360); };
+  const giorni = r => r === 0 ? "oggi è l'ultimo giorno" : r === 1 ? "resta 1 giorno" : `restano ${r} giorni`;
+  // A. collegato, in attesa, più di 7 giorni: neutro
+  await apriContatto("Ada Lontana");
+  let r = await restano(11), x = await righe();
+  check(r > 7 && JSON.stringify(x) === JSON.stringify([`✓ Partner ${dalIt("2026-11-27")}`, `! Primo ordine · ${giorni(r)}`]),
+    "155: collegato: «✓ Partner dal 27 novembre» (la data della mappa) e «! Primo ordine · restano N giorni» (" + x.join(" | ") + ")");
+  check(!(await cp().locator(".ordine-lista.g").count()) && await colore(".ordine-lista", "--ink2"), "155: più di 7 giorni: la riga del primo ordine è neutra");
+  check(!/2 dicembre|dal 2 dic/.test(await cp().innerText()), "155: il giorno della chiusura non è nella riga «✓ Partner»");
+  check(await niente(), "155: a 360 px niente va a capo né esce di lato");
+  // B. collegato, 7 giorni o meno: «!» e ambra
+  await apriContatto("Bea Vicina");
+  r = await restano(12); x = await righe();
+  check(r <= 7 && x[1] === `! Primo ordine · ${giorni(r)}` && await cp().locator(".ordine-lista.g").count() === 1 && await colore(".ordine-lista", "--giallo"),
+    "155: 7 giorni o meno: «! Primo ordine · …» in ambra (" + x.join(" | ") + ")");
+  check(await niente(), "155: ambra: a 360 px niente va a capo");
+  await foto("Collegato · restano pochi giorni (ambra)");
+  // C. promozione: ✓ verde
+  await apriContatto("Cesi Fatto");
+  x = await righe();
+  check(JSON.stringify(x) === JSON.stringify([`✓ Partner ${dalIt("2026-11-19")}`, "✓ Primo ordine fatto · 62 VP", "mappa del 4 dicembre"])
+    && await colore(".ordine-lista", "--verde"), "155: promozione: «✓ Primo ordine fatto · 62 VP» in verde e «mappa del 4 dicembre» (" + x.join(" | ") + ")");
+  check(await niente(), "155: promozione: a 360 px niente va a capo");
+  await foto("Collegato · primo ordine fatto");
+  // D. sotto i 50: neutro, senza ✓
+  await apriContatto("Dora Sotto");
+  x = await righe();
+  check(JSON.stringify(x) === JSON.stringify([`✓ Partner ${dalIt("2026-11-19")}`, "Primo ordine · 15 VP", "mappa del 4 dicembre", "sotto i 50 VP della promozione"])
+    && await colore(".ordine-lista", "--ink2"), "155: sotto i 50: «Primo ordine · 15 VP» neutro, «sotto i 50 VP della promozione» (" + x.join(" | ") + ")");
+  check(await niente(), "155: sotto i 50: a 360 px niente va a capo");
+  // E. oltre i 30 giorni: la card non c'è più e nemmeno la riga del primo ordine
+  await apriContatto("Ella Vecchia");
+  x = await righe();
+  check(JSON.stringify(x) === JSON.stringify([`✓ Partner ${dalIt("2026-10-01")}`]), "155: oltre i 30 giorni: solo «✓ Partner dal 1° ottobre» (" + x.join(" | ") + ")");
+  // F. senza invito collegato e G. codice di un'altra linea: solo «✓ Partner»
+  await apriContatto("Fede Senzainvito");
+  x = await righe();
+  check(JSON.stringify(x) === JSON.stringify(["✓ Partner"]), "155: non collegato: solo «✓ Partner» (" + x.join(" | ") + ")");
+  check(await niente(), "155: non collegato: a 360 px niente va a capo");
+  await foto("Non collegato");
+  await apriContatto("Gio Altrove");
+  x = await righe();
+  check(JSON.stringify(x) === JSON.stringify(["✓ Partner"]), "155: codice di un'altra linea: solo «✓ Partner», niente data (" + x.join(" | ") + ")");
+  // il giorno della chiusura resta nei passi
+  check(/Chiusura/.test(await page.locator(".card", { hasText:"I passi" }).innerText()), "155: il giorno della chiusura resta nell'elenco dei passi");
+  await tavola(S + "/e2e/155-lista-partner-light.png", ritagli.light); await tavola(S + "/e2e/155-lista-partner-dark.png", ritagli.dark, true);
+  check(!err.length, "155: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await ctx.close();
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1550000"));
+  DB.persone = DB.persone.filter(p => p.proprietario !== pid); DB.passi = DB.passi.filter(p => p.proprietario !== pid);
+  DB.invitiP = DB.invitiP.filter(i => i.creato_da !== pid);
 }
 
 await browser.close();
