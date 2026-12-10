@@ -2039,11 +2039,22 @@ function lineeStrutturaReale(){
   const m = meseDi(oggi()), n = numeriMese(m);
   if(!n.mappa || n.personali == null) return null;
   const tutte = n.linee.map(l => { const p = l.id ? st.struttura.find(x => x.id === l.id) : null;
-    return { id:l.id, nome:l.nome, vp:Math.round((p && p.codice_amway ? vpLineaVeri(p.codice_amway, l.vp, m) : l.vp) * 100) / 100, apri:!!p }; })
+    return { id:l.id, nome:l.nome, vp:Math.round((p && p.codice_amway ? vpLineaVeri(p.codice_amway, l.vp, m) : l.vp) * 100) / 100, apri:!!p,
+      pct:pctLinea(l.vp), qualificata:lineaQualificata(l.vp) }; })
     .sort((a, b) => b.vp - a.vp || a.nome.localeCompare(b.nome, "it"));
   const nasc = st.lineeNascoste || new Set(), nascosta = l => !!(l.id && nasc.has(l.id));
   return { n, tutte, linee:tutte.filter(l => !nascosta(l)), nascoste:tutte.filter(nascosta) };
 }
+/* La percentuale di una linea nello schema (10 dicembre 2026, scelta di Stefano): con la tabella delle percentuali che l'app usa
+   già (st.livelli, percentualeDa), sui VP di gruppo della linea nella mappa: senza le persone al 21% più in basso, come fa
+   Amway (il numero nel pallino invece le comprende, vpLineaVeri). Sotto la prima soglia, o a 0 VP: 0%. Qualificata: dalla
+   soglia più alta della tabella in su (oggi 10.000 VP, 21%). Nessuna soglia scritta qui. */
+function pctLinea(vp){ return Number(percentualeDa(Number(vp) || 0)) || 0; }
+function lineaQualificata(vp){
+  const soglie = (st.livelli || []).map(l => Number(l.vp_gruppo)).filter(x => x > 0);
+  return soglie.length > 0 && (Number(vp) || 0) >= Math.max(...soglie);
+}
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { pctLinea, lineaQualificata });
 /* il nome su due righe: il taglio tra le parole che rende le due righe più pari (con due parole: nome sopra, cognome sotto) */
 function nomeDueRighe(nome){
   const p = String(nome || "").trim().split(/\s+/).filter(Boolean);
@@ -2061,14 +2072,21 @@ function vStrutturaReale(){
   try{ x = lineeStrutturaReale(); }catch(e){ return ""; }
   if(!x || !x.tutte.length) return "";
   const pallino = l => { const vp = num2(l.vp), [r1, r2] = nomeDueRighe(l.nome), zero = !(l.vp > 0);
-    const dentro = `<span class="pallino-vp num${classeVp(vp)}" aria-hidden="true">${vp}</span><span class="pallino-nome" aria-hidden="true"><span>${esc(r1)}</span>${r2 ? `<span>${esc(r2)}</span>` : ""}</span>`;
-    const etichetta = `${esc(l.nome)}, ${vp} VP di gruppo`;
+    /* dentro il pallino i VP di gruppo con i decimali e, sotto, la percentuale raggiunta dalla linea («21% ✓» in verde se qualificata) */
+    const pct = `${num(l.pct)}%${l.qualificata ? " ✓" : ""}`;
+    const dentro = `<span class="pallino-vp num${classeVp(vp)}${l.qualificata ? " qualificata" : ""}" aria-hidden="true"><span class="pallino-numero">${vp}</span><span class="pallino-pct">${pct}</span></span><span class="pallino-nome" aria-hidden="true"><span>${esc(r1)}</span>${r2 ? `<span>${esc(r2)}</span>` : ""}</span>`;
+    const etichetta = `${esc(l.nome)}, ${vp} VP di gruppo, ${num(l.pct)}%${l.qualificata ? ", linea qualificata" : ""}`;
     return `<li class="pallino-linea${zero ? " zero" : ""}">${l.apri ? `<button class="pallino-apri" data-act="apri-scheda" data-id="${esc(l.id)}" aria-label="${etichetta}">${dentro}</button>`
       : `<span class="pallino-apri" role="img" aria-label="${etichetta}">${dentro}</span>`}</li>`; };
   const quante = x.linee.length;
+  /* in alto a destra: i VP di gruppo totali (personali + tutte le linee) e la percentuale, gli stessi numeri della striscia in cima
+     a Oggi (numeriMese: VP di gruppo e percentuale della mappa), con i decimali come tutti i VP di questa card */
+  const totale = `${num2(x.n.gruppo)} VP · ${num(Number(x.n.percentuale) || 0)}%`;
   return `<div class="card struttura-reale">
-    <span class="eyebrow">La tua struttura reale</span>
-    <p class="small struttura-mappa">${esc(testoMappa(x.n.mese, x.n.mappa))}</p>
+    <div class="struttura-testa">
+      <span class="eyebrow">La tua struttura reale</span>
+      <p class="struttura-totale"><b class="num"><span class="visually-hidden">VP di gruppo: </span>${totale}</b><span class="small struttura-mappa">${esc(testoMappa(x.n.mese, x.n.mappa))}</span></p>
+    </div>
     <div class="struttura-schema">
       <div class="struttura-tu${quante ? " con-linee" : ""}" role="img" aria-label="Tu, ${num2(x.n.personali)} VP personali"><b>Tu</b><span class="num${classeVp(num2(x.n.personali))}">${num2(x.n.personali)} VP</span></div>
       ${quante ? `<div class="struttura-riga" data-no-swipe>
