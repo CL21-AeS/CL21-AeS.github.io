@@ -34,7 +34,7 @@ non decide di non seguirlo più; entrano quelli sponsorizzati da sé, ma si poss
   da 30 nomi, il primo piano e il primo cliente; l'incontro «Partenza con te» con «Fissa» / «Cambia» (un giorno, si può togliere);
   il primo ordine solo dalla mappa. Se segue la stessa persona anche la sua upline, ognuno ha i suoi segni.
 - **In Oggi**: il giorno dell'incontro «Partenza con te» (anche di chi usa l'app) è un motivo della lista di Oggi e una cosa dei
-  «Prossimi 7 giorni»; per chi non usa l'app anche «Incontro «Partenza con te» non ancora fissato» dopo 3 giorni tra i nuovi. Il
+  «Prossimi 7 giorni»; per chi non usa l'app anche «Incontro «Partenza con te» non ancora fissato» dopo 3 giorni tra i nuovi (se c'è anche un motivo del primo ordine, che ha una scadenza, viene prima quello). Il
   primo ordine (ultimo giorno, non fatto, complimento) vale anche per i nuovi più in profondità. La riga apre la scheda sulla card
   del percorso (`CARD_PERCHE.percorso`).
 - **Database (082)**: `nuovi_seguiti` (chi segue, chi, dal, tolto_il, le date dei passi). Righe solo di chi segue (RLS); solo la

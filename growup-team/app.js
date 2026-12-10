@@ -3438,7 +3438,7 @@ function vPercorsoManuale(p){
     <p class="small" style="margin:4px 0 0">Non usa Growup: i passi li segni tu. Il primo ordine arriva dalla mappa.</p>
     <ul class="passi-nuovo">
       ${riga("perche", "Il suo perché", !!r.perche, r.perche ? `fatto il ${dataIt(r.perche)}` : "")}
-      <li class="${z.incFatto ? "fatto" : ""}"><span class="grow"><b>${z.incFatto ? `<span class="segno" aria-hidden="true">✓ </span>` : ""}Incontro «Partenza con te»</b><br><span class="small">${esc(!z.inc ? "data da fissare" : z.incFatto ? `fatto ${dataIt(z.inc)}` : `fissato per ${riassuntoAgenda(z.inc)}`)}</span></span>
+      <li class="${z.incFatto ? "fatto" : ""}"><span class="grow"><b>${z.incFatto ? `<span class="segno" aria-hidden="true">✓ </span>` : ""}Incontro «Partenza con te»</b><br><span class="small">${esc(!z.inc ? "data da fissare" : z.incFatto ? `fatto il ${dataIt(z.inc)}` : `fissato per ${riassuntoAgenda(z.inc)}`)}</span></span>
         <button class="btn small" data-act="incontro-nuovo" data-id="${esc(p.id)}">${z.inc ? "Cambia" : "Fissa"}</button></li>
       ${riga("lista", `La sua Lista da ${NOMI_PARTENZA} nomi`, !!r.lista, r.lista ? `fatta il ${dataIt(r.lista)}` : "")}
       ${riga("", "Il primo ordine", f[2].fatto, f[2].sotto)}
@@ -3652,7 +3652,8 @@ function daSeguireOggi(giorno){
     if(!x.incontro_sponsor && g >= DA_SEGUIRE.giorniFermo) motivo(x.id, 1, "incontro", `Incontro con lo sponsor non ancora fissato · ${nellApp(g)}`);
   }
   /* 1. 082: l'incontro «Partenza con te» di un mio nuovo: il giorno dell'incontro; per chi non usa l'app (i passi li segno io)
-     anche l'incontro non ancora fissato dopo 3 giorni */
+     anche l'incontro non ancora fissato dopo 3 giorni (dopo il primo ordine, che ha una scadenza) */
+  const nonFissato = [];
   for(const r of miei){
     const p = st.struttura.find(y => y.id === r.partner_id), x = partenze.find(y => y.id === r.partner_id) || st.partenzaScheda[r.partner_id];
     if(!p) continue;
@@ -3660,7 +3661,7 @@ function daSeguireOggi(giorno){
       if(r.incontro === giorno) motivo(p.id, 1, "pn-incontro-oggi", "Incontro «Partenza con te» oggi");
       else if(!r.incontro && !partenzaManuale(p.id, r).completata){
         const g = giorniTra(String(r.dal).slice(0, 10), giorno);
-        if(g >= DA_SEGUIRE.giorniFermo) motivo(p.id, 1, "pn-incontro", `Incontro «Partenza con te» non ancora fissato · tra i tuoi nuovi da ${plur(g, "giorno", "giorni")}`);
+        if(g >= DA_SEGUIRE.giorniFermo) nonFissato.push(() => motivo(p.id, 1, "pn-incontro", `Incontro «Partenza con te» non ancora fissato · tra i tuoi nuovi da ${plur(g, "giorno", "giorni")}`));
       }
     }
     else if(x && x.incontro_sponsor && String(x.incontro_sponsor).slice(0, 10) === giorno) motivo(p.id, 1, "incontro-oggi", "Incontro «Partenza con te» oggi");
@@ -3689,6 +3690,7 @@ function daSeguireOggi(giorno){
     }
     else if(e.stato === "promozione") ordini.set(x.id, e);
   }
+  for(const f of nonFissato) f();
   /* 2. «Non aggiorna»: chi usa l'app, fermo da più dei giorni dell'etichetta rossa */
   const soglia = soglieEtichette().giorni_da_chiamare;
   for(const p of st.struttura) if(persone.has(p.id) && p.stato !== "gestito"){

@@ -10108,7 +10108,10 @@ const controllaModello = async (pg, chi, vp) => {
   check(!di(l, "Vito Vecchio"), "128: il primo ordine di giugno (promozione): nessun complimento a dicembre, anche se è la prima volta che lo vedo");
   // per 7 giorni: il complimento e «sotto i 50» ci sono il 10 dicembre e non più l'11
   const d10 = await calcola("2026-12-10"), d11 = await calcola("2026-12-11");
-  check(di(d10, "Ema Promo") && di(d10, "Anna Sotto") && !di(d11, "Ema Promo") && !di(d11, "Anna Sotto"), "128: complimento e «sotto i 50» per 7 giorni");
+  // 082: Ema e Anna sono anche tra «I miei nuovi» (seguite in automatico): l'11 restano, ma senza il motivo del primo ordine
+  const ordine = r => !!r && /Primo ordine/.test(r.motivo + " " + r.anche);
+  check(ordine(di(d10, "Ema Promo")) && ordine(di(d10, "Anna Sotto")) && !ordine(di(d11, "Ema Promo")) && !ordine(di(d11, "Anna Sotto")),
+    "128: complimento e «sotto i 50» per 7 giorni (" + JSON.stringify([di(d11, "Ema Promo"), di(d11, "Anna Sotto")]) + ")");
   // mappa successiva sopra i 50: Anna resta «sotto», nessun complimento
   await mappaIn(page, id(12), 60, 60, { mese:"2026-12", dati_al:"2026-12-04T09:30:00.000Z" });
   l = await calcola();
@@ -12212,7 +12215,8 @@ const controllaModello = async (pg, chi, vp) => {
     if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]"); };
   await apriN();
   const gruppo = async () => { await page.click("button[data-act=vista-gruppo]"); await page.locator(".albero.struttura").first().waitFor(); await page.waitForTimeout(200); };
-  const card = page.locator(".card.nuovi-partenza"), riga = n => card.locator(".partenze-l li", { hasText:n });
+  let card = page.locator(".card.nuovi-partenza");
+  const riga = n => card.locator(".partenze-l li", { hasText:n });
   await gruppo();
   check(await card.locator(".eyebrow").innerText() === "I MIEI NUOVI" || (await card.locator(".eyebrow").innerText()).toLowerCase() === "i miei nuovi",
     "158: in cima al Gruppo «I miei nuovi»");
@@ -12235,7 +12239,7 @@ const controllaModello = async (pg, chi, vp) => {
   // i passi segnati a mano, nella scheda
   await riga("Massimiliano").locator("button[data-act=apri-scheda]").click();
   const pc = page.locator(".card.percorso-nuovo"); await pc.waitFor();
-  check((await pc.innerText()).includes("fase 1 di 5") && await pc.locator(".passi-nuovo li").count() === 6, "158: nella scheda «Il suo percorso», 6 righe, fase 1 di 5");
+  check((await pc.innerText()).toLowerCase().includes("fase 1 di 5") && await pc.locator(".passi-nuovo li").count() === 6, "158: nella scheda «Il suo percorso», 6 righe, fase 1 di 5");
   await pc.locator("button[data-act=passo-nuovo][data-k=perche]").click();
   await pc.locator("li.fatto", { hasText:"Il suo perché" }).waitFor();
   await pc.locator("button[data-act=incontro-nuovo]").click();
@@ -12243,7 +12247,7 @@ const controllaModello = async (pg, chi, vp) => {
   await page.fill(".sheet input[name=data]", "2026-12-04");
   await page.click(".sheet button.primary"); await page.waitForTimeout(300);
   await pc.locator("button[data-act=passo-nuovo][data-k=lista]").click(); await page.waitForTimeout(200);
-  check((await pc.innerText()).includes("fase 3 di 5") && await pc.locator("li.fatto").count() === 3, "158: perché, incontro di oggi e Lista: fase 3 di 5 (" + (await pc.locator(".eyebrow").innerText()) + ")");
+  check((await pc.innerText()).toLowerCase().includes("fase 3 di 5") && await pc.locator("li.fatto").count() === 3, "158: perché, incontro di oggi e Lista: fase 3 di 5 (" + (await pc.locator(".eyebrow").innerText()) + ")");
   await pc.locator("button[data-act=passo-nuovo][data-k=lista]").click(); await page.waitForTimeout(200);
   check(!(await pc.locator("li.fatto", { hasText:"Lista" }).count()), "158: «Annulla» toglie il segno");
   await pc.locator("button[data-act=passo-nuovo][data-k=lista]").click(); await page.waitForTimeout(200);
@@ -12251,8 +12255,9 @@ const controllaModello = async (pg, chi, vp) => {
     "158: a 360 px niente esce di lato, i pulsanti su una riga");
   const ritagli = { light:[], dark:[] };
   const foto = async (titolo, loc) => { for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(100);
-    const b = await loc.boundingBox();
-    ritagli[tema].push({ titolo, png:await page.screenshot({ clip:{ x:0, y:Math.max(0, b.y - 8), width:360, height:Math.min(780, b.height + 16) }, fullPage:true }) }); }
+    await loc.evaluate(e => { e.style.scrollMarginTop = "110px"; e.scrollIntoView({ block:"start" }); }); await page.waitForTimeout(100);
+    const b = await loc.boundingBox(), y = Math.max(0, b.y - 8);
+    ritagli[tema].push({ titolo, png:await page.screenshot({ clip:{ x:0, y, width:360, height:Math.min(780 - y, b.height + 16) } }) }); }
     await page.emulateMedia({ colorScheme:"light" }); };
   await foto("Scheda · il suo percorso (senza app)", pc);
   // Pia: l'incontro tra due giorni
@@ -12276,7 +12281,7 @@ const controllaModello = async (pg, chi, vp) => {
   await page.getByText("non è più tra i tuoi nuovi").waitFor();
   check(!(await riga("Massimiliano").count()), "158: × lo toglie");
   await sync(page); await ctx.close();
-  await apriN(); await gruppo();
+  await apriN(); card = page.locator(".card.nuovi-partenza"); await gruppo();
   check(!(await riga("Massimiliano").count()) && await riga("Pia Profonda").count() === 1, "158: tolto, non rientra da solo riaprendo l'app");
   await scheda("Massimiliano Bartolomeo Castellani");
   check(!(await page.locator(".card.percorso-nuovo").count()), "158: tolto: nella scheda niente percorso da segnare");
