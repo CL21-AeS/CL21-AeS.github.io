@@ -253,6 +253,7 @@ const st = {
   personaId: null, filtroLista: "tutti",  cercaLista: "", passoTipo: null,
   numeriLista: {},
   schedaPila: [],          // le schede aperte scendendo lungo le linee, per "Indietro"
+  schedaDa: null,          // da dove si è aperta la scheda partner (statoPagina): ci si torna chiudendola
   consigliAperti: new Set(),
   prossime: new Map(),     // la prossima qualifica di chi vedo (da Platino in su)
   mesiReport: [],          // i miei numeri dei report degli ultimi 13 mesi (percentuale per i mesi da Argento)
@@ -1542,12 +1543,37 @@ function vBarraFissa(){
   const sez = st.vista === "io" ? (versioneSemplice() && st.sezIo !== "guida" ? "" : vSezioniIo()) : st.vista === "persone" && (st.sezPersone === "target" ? !st.invitoId : !st.personaId) ? vSezioniPersone() : "";
   return `<div class="barra-fissa">${vSelettore()}${sez}</div>`;
 }
+/* La scheda partner si apre sopra la sezione da cui si parte (10 dicembre 2026, scelta di Stefano): in alto resta accesa quella
+   sezione (Oggi, Obiettivo, Persone o Gruppo) e «‹ Oggi» / «‹ Obiettivo» / «‹ Il mio gruppo» in cima alla scheda, Indietro del
+   telefono e lo scorrimento verso destra riportano lì, allo stesso punto della pagina. La partenza (st.schedaDa: lo stato
+   della pagina con lo scorrimento) si ricorda quando si apre la prima scheda; da una scheda all'altra resta quella. Aperta da
+   altre pagine (Profilo, Analisi) la partenza è il Gruppo, come prima. Solo in memoria. */
+const SEZIONI_BASE = ["obiettivo", "io", "persone", "gruppo"];
+const NOMI_SEZIONE = { obiettivo:"Obiettivo", io:"Oggi", persone:"Persone", gruppo:"Il mio gruppo" };
+function sezioneAccesa(){ return st.vista === "scheda" ? (st.schedaDa ? st.schedaDa.vista : "gruppo") : st.vista; }
+function ricordaPartenzaScheda(){
+  if(st.vista === "scheda") return;
+  st.schedaDa = SEZIONI_BASE.includes(st.vista) ? statoPagina() : null;
+}
+function nomePartenza(){ return NOMI_SEZIONE[st.schedaDa ? st.schedaDa.vista : "gruppo"]; }
+/* chiude la scheda (e quelle aperte scendendo lungo le linee): si torna alla sezione di partenza, allo stesso punto */
+function chiudiScheda(){
+  const f = st.schedaDa;
+  st.schedaDa = null; st.schedaPila = []; st.versoNav = -1;
+  /* la strada per tornare non porta più alla scheda */
+  st.ritorni = (st.ritorni || []).filter(r => r.vista !== "scheda" && r.dopo.vista !== "scheda");
+  nonRicordare = true;
+  if(!f){ AZIONI["vista-gruppo"](); return; }
+  for(const k of CAMPI_PAGINA) st[k] = f[k];
+  st.schedaId = null; st.fotoSchedaCod = null;
+  render(); window.scrollTo(0, f.y);
+}
 function vSelettore(){
   return `<div class="schede" role="tablist" aria-label="Pagina">
-    <button role="tab" aria-selected="${st.vista === "obiettivo"}" class="${st.vista === "obiettivo" ? "on" : ""}" data-act="vista-obiettivo">Obiettivo</button>
-    <button role="tab" aria-selected="${st.vista === "io"}" class="${st.vista === "io" ? "on" : ""}" data-act="vista-io">Oggi</button>
-    <button role="tab" aria-selected="${st.vista === "persone"}" class="${st.vista === "persone" ? "on" : ""}" data-act="vista-persone">Persone</button>
-    <button role="tab" aria-selected="${st.vista === "gruppo" || st.vista === "scheda"}" class="${st.vista === "gruppo" || st.vista === "scheda" ? "on" : ""}" data-act="vista-gruppo">Gruppo</button>
+    <button role="tab" aria-selected="${sezioneAccesa() === "obiettivo"}" class="${sezioneAccesa() === "obiettivo" ? "on" : ""}" data-act="vista-obiettivo">Obiettivo</button>
+    <button role="tab" aria-selected="${sezioneAccesa() === "io"}" class="${sezioneAccesa() === "io" ? "on" : ""}" data-act="vista-io">Oggi</button>
+    <button role="tab" aria-selected="${sezioneAccesa() === "persone"}" class="${sezioneAccesa() === "persone" ? "on" : ""}" data-act="vista-persone">Persone</button>
+    <button role="tab" aria-selected="${sezioneAccesa() === "gruppo"}" class="${sezioneAccesa() === "gruppo" ? "on" : ""}" data-act="vista-gruppo">Gruppo</button>
   </div>`;
 }
 
@@ -3824,8 +3850,8 @@ function vStrutturaFoto(){
 function vSchedaFoto(){
   const righe = st.foto.righe || [], perCod = new Map(righe.map(x => [x.codice, x])), r = perCod.get(st.fotoSchedaCod);
   const nav = st.schedaPila.length ? `<div class="spread"><button class="btn link" data-act="scheda-indietro" style="padding:0">‹ Indietro</button>
-    <button class="btn link" data-act="vista-gruppo" style="padding:0">Il mio gruppo</button></div>`
-    : `<button class="btn link" data-act="vista-gruppo" style="padding:0">‹ Il mio gruppo</button>`;
+    <button class="btn link" data-act="scheda-chiudi" style="padding:0">${nomePartenza()}</button></div>`
+    : `<button class="btn link" data-act="scheda-chiudi" style="padding:0">‹ ${nomePartenza()}</button>`;
   if(!r) return `${nav}${vFasciaFoto()}<p class="muted">Non è in questa fotografia.</p>`;
   const catena = [];
   for(let x = r, n = 0; x && x.livello > 1 && n < 200; x = perCod.get(x.sponsor), n++) catena.unshift({ id:x.codice, nome:x.nome });
@@ -3997,10 +4023,10 @@ function vScheda(){
   const m = meseDi(oggi());
   const recenti = st.attScheda.slice().sort((a, b) => a.inserito_il < b.inserito_il ? 1 : -1).slice(0, 12);
   const azioni = st.schedaTab === "azioni";   // ottimizzazione 3: la scheda si apre su «Numeri»
-  /* scendendo lungo le linee: "‹ Indietro" torna alla scheda di prima, "Il mio gruppo" all'elenco */
+  /* scendendo lungo le linee: "‹ Indietro" torna alla scheda di prima, «‹ Oggi» (la sezione di partenza) chiude la scheda */
   return `${st.schedaPila.length ? `<div class="spread"><button class="btn link" data-act="scheda-indietro" style="padding:0">‹ Indietro</button>
-    <button class="btn link" data-act="vista-gruppo" style="padding:0">Il mio gruppo</button></div>`
-    : `<button class="btn link" data-act="vista-gruppo" style="padding:0">‹ Il mio gruppo</button>`}
+    <button class="btn link" data-act="scheda-chiudi" style="padding:0">${nomePartenza()}</button></div>`
+    : `<button class="btn link" data-act="scheda-chiudi" style="padding:0">‹ ${nomePartenza()}</button>`}
   ${vPerche(p.id)}
   <div class="card">
     <div class="spread"><h2>${esc(p.nome)}</h2><span class="row" style="gap:8px">
@@ -4919,11 +4945,12 @@ const AZIONI = {
   },
   "scheda-indietro"(){
     const id = st.schedaPila.pop();
-    if(!id){ AZIONI["vista-gruppo"](); return; }
+    if(!id){ chiudiScheda(); return; }
     st.versoNav = -1;
     if(fotoAttiva() && st.fotoSchedaCod){ AZIONI["apri-scheda-foto"]({ dataset:{ id, indietro:"1" } }); return; }
     AZIONI["apri-scheda"]({ dataset:{ id, indietro:"1" } });
   },
+  "scheda-chiudi"(){ chiudiScheda(); },
   "vista-obiettivo"(){ st.vista = "obiettivo"; st.sotto = null; st.target = null; render(); window.scrollTo(0, 0); },
   /* dal cruscotto di Io: la stessa pagina, ma come sotto-pagina (Indietro torna a Io) */
   "tutta-app"(){ salvaLocale(chiaveTuttaApp(), tuttaAppAccesa() ? null : "1"); render(); },
@@ -4974,6 +5001,7 @@ const AZIONI = {
     const p = st.struttura.find(x => x.id === el.dataset.id);
     if(!p) return;
     if(!el.dataset.perche) st.perche = null;   // aperta dal Gruppo, da un'altra scheda o da un avviso: niente riga «perché»
+    ricordaPartenzaScheda();
     if(fotoAttiva()){ esciFoto(); st.schedaPila = []; }   // una scheda di oggi (per esempio da un avviso): si torna a questo mese
     /* da una scheda a un'altra (le linee frontali): si ricorda la strada per tornare indietro */
     if(el.dataset.indietro){}
@@ -6175,6 +6203,7 @@ Object.assign(AZIONI, {
   "apri-scheda-foto"(el){
     const cod = el.dataset.id;
     if(!fotoAttiva() || !(st.foto.righe || []).some(x => x.codice === cod)) return;
+    ricordaPartenzaScheda();
     if(el.dataset.indietro){}
     else if(st.vista === "scheda" && st.fotoSchedaCod && st.fotoSchedaCod !== cod) st.schedaPila.push(st.fotoSchedaCod);
     else st.schedaPila = [];
@@ -9647,7 +9676,7 @@ document.addEventListener("click", e => {
   if(!el) return;
   const act = el.dataset.act;
   if(act === "chiudi-fuori"){ if(e.target === el){ chiudiSheet(); render(); } return; }
-  if(AZIONI[act]){ e.preventDefault(); const prima = statoPagina(); AZIONI[act](el); ricordaRitorno(act, prima); }
+  if(AZIONI[act]){ e.preventDefault(); nonRicordare = false; const prima = statoPagina(); AZIONI[act](el); ricordaRitorno(act, prima); }
 });
 /* Tornare indietro con il dito: chi arriva in una schermata da un collegamento (la Lista dalla Verifica, una persona da
    «Oggi per te», una scheda partner) trascinando verso destra torna da dove era partito, allo stesso punto della pagina.
@@ -9655,8 +9684,11 @@ document.addEventListener("click", e => {
 const AZIONI_MENU = new Set(["vista-obiettivo", "vista-io", "vista-persone", "vista-gruppo", "sez-io", "sez-persone"]);
 const CAMPI_PAGINA = ["vista", "sezIo", "sezPersone", "personaId", "invitoId", "schedaId", "fotoSchedaCod", "target", "sotto"];
 function statoPagina(){ const f = { y:window.scrollY, schedaPila:(st.schedaPila || []).slice() }; for(const k of CAMPI_PAGINA) f[k] = st[k]; return f; }
+/* chiudendo una scheda si torna alla partenza: quel passo non è una strada da ripercorrere (chiudiScheda) */
+let nonRicordare = false;
 function ricordaRitorno(act, prima){
   st.ritorni = st.ritorni || [];
+  if(nonRicordare){ nonRicordare = false; return; }
   if(AZIONI_MENU.has(act)){ st.ritorni = []; return; }
   if(CAMPI_PAGINA.some(k => st[k] !== prima[k])){ prima.dopo = statoPagina(); st.ritorni.push(prima); if(st.ritorni.length > 20) st.ritorni.shift(); }
 }
@@ -9830,7 +9862,7 @@ document.addEventListener("touchstart", e => {
   /* dai bordi dello schermo è il gesto Indietro del telefono: non lo tocchiamo */
   if(t.clientX < TIRA_BORDO || t.clientX > innerWidth - TIRA_BORDO) return;
   if(!maniglia){
-    if(box.scrollTop > 0 || e.target.closest("input, textarea, select, [contenteditable], [data-no-swipe], .filtri")) return;
+    if(box.scrollTop > 0 || e.target.closest("input, textarea, select, [contenteditable], [data-no-swipe], .filtri") || scorreDiLato(e.target, box)) return;
     /* dentro un riquadro che scorre per conto suo e non è in cima: si scorre quello */
     for(let n = e.target; n && n !== box; n = n.parentElement) if(n.scrollTop > 0) return;
   }
@@ -9912,11 +9944,20 @@ document.addEventListener("keydown", e => {
 /* Trascinando il dito: verso sinistra da Io a Gruppo, verso destra da Gruppo (o da una scheda) a Io / al gruppo.
    Non scatta nei campi da scrivere, nei fogli aperti, nelle tabelle che scorrono di lato e nei movimenti in verticale. */
 let tocco = null;
+/* Dentro un elemento che scorre di lato (le tabelle di «Come arrivarci», dell'analisi e dei mesi, lo schema dei frontali, le
+   righe di filtri…) il dito fa scorrere quello e basta, anche quando arriva al bordo: niente cambio di sezione, niente
+   foglio che si chiude, niente Indietro (10 dicembre 2026). Vale per ogni elemento che scorre davvero, senza elencarli. */
+function scorreDiLato(el, fino){
+  for(let n = el; n && n.nodeType === 1 && n !== fino && n !== document.body && n !== document.documentElement; n = n.parentElement){
+    if(n.scrollWidth > n.clientWidth + 1){ const o = getComputedStyle(n).overflowX; if(o === "auto" || o === "scroll") return true; }
+  }
+  return false;
+}
 document.addEventListener("touchstart", e => {
   tocco = null;
   if(st.fase !== "home" || st.sheet || e.touches.length !== 1) return;
   /* anche le righe di filtri che scorrono di lato (Persone, Clienti, …): scorrerle non cambia pagina */
-  if(e.target.closest("input, select, textarea, .sheet, [data-no-swipe], .filtri")) return;
+  if(e.target.closest("input, select, textarea, .sheet, [data-no-swipe], .filtri") || scorreDiLato(e.target)) return;
   const t = e.touches[0];
   /* dal bordo sinistro è il gesto Indietro del telefono (Safari, Android): lo gestisce la cronologia, non lo scorrimento */
   if(t.clientX < 20 && livelloApp() > 0) return;

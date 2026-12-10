@@ -371,7 +371,7 @@ await page.click("button[data-act=vista-gruppo]");
 await page.locator(".albero.struttura li", { hasText:"Bea Verdi" }).locator("button[data-act=apri-scheda]").click();
 check(await page.getByText("Punto di partenza dichiarato: 12%").isVisible() && !(await page.locator("button[data-act=conferma]").count()),
   "scheda: punto di partenza solo come informazione");
-await page.click("button.link[data-act=vista-gruppo]");
+await page.click("button.link[data-act=scheda-chiudi]");
 // ognuno corregge il proprio, dal fondo della pagina
 await page.click("button[data-act=vista-profilo]");
 await page.click("button[data-act=partenza]");
@@ -498,7 +498,7 @@ check(await page.locator(".sheet li", { hasText:"Zeno Zero" }).isVisible() && aw
 await page.locator(".sheet li", { hasText:"Paolo Neri" }).locator("button[data-act=apri-nascosta]").click();
 await azioniScheda(page);
 check(await page.getByText("Mostra di nuovo nella mia struttura").isVisible(), "dalla scheda di una nascosta: Mostra di nuovo");
-await page.click("button.link[data-act=vista-gruppo]");
+await page.click("button.link[data-act=scheda-chiudi]");
 // admin: nuovo link personale per chi usa l'app
 await page.locator(".albero.struttura li", { hasText:"Anna Bianchi" }).locator("button[data-act=apri-scheda]").click();
 await azioniScheda(page);
@@ -541,7 +541,7 @@ check(await page.getByText("Le sue linee frontali").isVisible(), "scheda partner
 await page.locator(".linee button[data-act=apri-scheda]", { hasText:"Sotto Uno" }).click();
 await page.locator(".card h2", { hasText:"Sotto Uno" }).waitFor();
 check(true, "toccando il nome di una linea si apre la sua scheda");
-check(await page.locator("button[data-act=scheda-indietro]", { hasText:"Indietro" }).isVisible() && await page.locator("button[data-act=vista-gruppo]", { hasText:"Il mio gruppo" }).isVisible(),
+check(await page.locator("button[data-act=scheda-indietro]", { hasText:"Indietro" }).isVisible() && await page.locator("button[data-act=scheda-chiudi]", { hasText:"Il mio gruppo" }).isVisible(),
   "scendendo lungo una linea: Indietro e Il mio gruppo");
 await page.click("button[data-act=scheda-indietro]");
 await page.locator(".card h2", { hasText:"Linea Uno" }).waitFor();
@@ -614,7 +614,7 @@ for(const nome of ["Ivo Invito", "Gino Senza App"]){
   await page.locator("button[data-act=preferito]").click();
   await page.getByText(`${nome} nei preferiti`).waitFor();
   check((await page.locator("button[data-act=preferito]").innerText()).trim() === "★", `${nome}: ★ nella scheda`);
-  await page.click("button.link[data-act=vista-gruppo]");
+  await page.click("button.link[data-act=scheda-chiudi]");
 }
 await sync(page);
 check(DB.preferiti.length === 2 && DB.preferiti.every(x => x.partner_id === "R"), "preferiti salvati nel database");
@@ -632,7 +632,7 @@ await page.screenshot({ path: S + "/e2e/14-preferiti.png", fullPage:true });
 await prefGino.locator("button[data-act=apri-scheda]").click();
 await page.locator("button[data-act=preferito]").click();
 await page.getByText("Gino Senza App tolto dai preferiti").waitFor();
-await page.click("button.link[data-act=vista-gruppo]");
+await page.click("button.link[data-act=scheda-chiudi]");
 check(await pref.locator("li.preferito").count() === 1, "Gino tolto dai preferiti");
 check(!/allenate|lavorate|costruisci|da chiamare|collo di bottiglia/i.test(await page.locator("#app").innerText()), "nessun consiglio nella pagina Gruppo");
 await ctx.close();
@@ -1004,7 +1004,7 @@ await page.getByText("Scheda partner").waitFor();
 }
 const testoScheda = await page.locator("#app").innerText();
 check(testoScheda.includes("Codice Amway 3000001") && !(await page.locator(".card button[data-act=codice]").count()), "scheda: codice Amway, senza modifica per chi è importato");
-await page.click("button.link[data-act=vista-gruppo]");
+await page.click("button.link[data-act=scheda-chiudi]");
 await page.locator(".albero.struttura li", { hasText:"Ivo Attivo" }).locator("button[data-act=apri-scheda]").click();
 await page.click(".card button[data-act=codice]");
 await page.fill(".sheet input[name=codice_amway]", "1234567");
@@ -1069,7 +1069,7 @@ await page.click("button[data-act=vista-gruppo]");
 await page.locator(".albero.struttura li", { hasText:"<img" }).locator("button[data-act=apri-scheda]").click();
 await page.getByText("Scheda partner").waitFor();
 await page.locator("button[data-act=preferito]").click();
-await page.click("button.link[data-act=vista-gruppo]");
+await page.click("button.link[data-act=scheda-chiudi]");
 await page.fill("#cerca-struttura", "img");
 check(await page.evaluate(() => window.__xss === undefined) && await page.locator(".albero.struttura li", { hasText:"<img src=x" }).isVisible(),
   "un nome con codice HTML si vede come testo e non viene eseguito");
@@ -3294,7 +3294,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await sync(page);
   await page.click(".sheet button[data-act=chiudi]");
   // fuori dal gruppo di un Platino senza app: nessuna sezione (niente inserimenti in mezzo altrove)
-  await page.click("button.link[data-act=vista-gruppo]");
+  await page.click("button.link[data-act=scheda-chiudi]");
   await page.locator(".albero.struttura li", { hasText:"Aldo Primo" }).locator("button[data-act=apri-scheda]").click();
   await azioniScheda(page);
   check(!(await page.locator(".platino-scheda").count()), "052: fuori dal gruppo di un Platino senza app l'admin non inserisce nessuno in mezzo");
@@ -9810,7 +9810,7 @@ const controllaModello = async (pg, chi, vp) => {
     && await page.locator("#app ul.linee li", { hasText:"Giada Prova" }).count() === 1, "124: dalla strada la scheda di Marco, con le sue linee di allora");
   await page.click("button[data-act=scheda-indietro]"); await page.locator("#app h2", { hasText:"Giada Prova" }).waitFor();
   check(true, "124: «‹ Indietro» torna alla scheda di Giada della fotografia");
-  await page.click("button[data-act=vista-gruppo]"); await page.locator(".fascia-foto").waitFor();
+  await page.click("button[data-act=scheda-chiudi]"); await page.locator(".fascia-foto").waitFor();
   check(await page.locator(".struttura-foto").count() === 1, "124: «Il mio gruppo» torna alla struttura della fotografia");
 
   // «Torna a questo mese»: la vista di sempre, con il gruppo chiuso di prima
@@ -11724,6 +11724,147 @@ const controllaModello = async (pg, chi, vp) => {
   check(await pg.locator(".sette-cosa", { hasText:"Maria Antonietta" }).count() === 1, "150: il giorno con qualcosa si apre come prima");
   check(await pg.evaluate(() => document.documentElement.scrollWidth <= 360), "150: a 360 px niente esce di lato");
   check(!err.length, "150: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await c.close();
+}
+
+// 151. La scheda partner si apre sopra la sezione di partenza (10 dicembre 2026, segnalazione di Stefano): aprirla non cambia
+//      la sezione accesa in alto; «‹ Oggi» (o «‹ Obiettivo», «‹ Il mio gruppo»), Indietro del telefono e lo scorrimento verso
+//      destra riportano lì, allo stesso punto della pagina. Scorrere di lato una tabella (o un altro elemento che scorre),
+//      anche fino al bordo, non fa mai scattare i gesti dell'app (cambio sezione, chiusura del foglio, indietro).
+//      Con la prova (i Valenti) a 360 px, chiaro e scuro.
+{
+  const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce", hasTouch:true });
+  const pg = await c.newPage(); const err = [];
+  pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
+  await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });
+  await pg.goto(BASE + "prova/"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=valenti]");
+  await pg.locator(".testata h1").waitFor(); await pg.waitForTimeout(500);
+  const accesa = () => pg.locator(".schede button[aria-selected=true]").innerText();
+  const titolo = () => pg.locator(".testata h1").innerText();
+  /* uno scorrimento del dito da x1 a x2 su un elemento (la tabella scorre davvero: scrollLeft), come sul telefono */
+  const dito = (sel, x1, x2, sl, i = 0) => pg.evaluate(([sel, x1, x2, sl, i]) => {
+    const el = document.querySelectorAll(sel)[i], r = el.getBoundingClientRect(), y = r.top + Math.min(r.height / 2, 40);
+    const k = x => new Touch({ identifier:1, target:el, clientX:x, clientY:y });
+    el.dispatchEvent(new TouchEvent("touchstart", { bubbles:true, cancelable:true, touches:[k(x1)], changedTouches:[k(x1)] }));
+    el.dispatchEvent(new TouchEvent("touchmove", { bubbles:true, cancelable:true, touches:[k(x2)], changedTouches:[k(x2)] }));
+    if(sl === "fine") el.scrollLeft = el.scrollWidth; else if(sl === "inizio") el.scrollLeft = 0;
+    el.dispatchEvent(new TouchEvent("touchend", { bubbles:true, cancelable:true, touches:[], changedTouches:[k(x2)] }));
+  }, [sel, x1, x2, sl, i]);
+  /* la tabella che scorre: fino in fondo a destra e ritorno (anche oltre il bordo), poi di nuovo all'inizio */
+  const avantiIndietro = async (sel, i = 0) => { await dito(sel, 320, 60, "fine", i); await pg.waitForTimeout(80); await dito(sel, 320, 60, "fine", i); await pg.waitForTimeout(80);
+    await dito(sel, 60, 320, "inizio", i); await pg.waitForTimeout(80); await dito(sel, 60, 320, "inizio", i); await pg.waitForTimeout(80); };
+
+  // da Oggi: una persona «La aiuti» della lista
+  await pg.click("button[data-act=vista-io]"); await pg.locator(".lista-oggi").waitFor();
+  const aiuti = pg.locator(".lista-oggi .oggi-riga", { has:pg.locator(".pill", { hasText:"La aiuti" }) }).first();
+  check(await aiuti.count() === 1, "151: nella lista di Oggi dei Valenti c'è una persona «La aiuti»");
+  await aiuti.evaluate(e => e.scrollIntoView({ block:"center" })); await pg.waitForTimeout(100);
+  const yOggi = await pg.evaluate(() => Math.round(scrollY));
+  check(yOggi > 0, "151: la scheda Oggi è scorsa più giù dell'inizio (" + yOggi + " px)");
+  const nome = (await aiuti.locator(".oggi-nome b").innerText()).trim();
+  await aiuti.locator("button.oggi-apri").click(); await pg.locator(".testata h1", { hasText:"Scheda partner" }).waitFor();
+  check(await accesa() === "Oggi", "151: aperta da Oggi, in alto resta accesa «Oggi» (" + await accesa() + ")");
+  check(await pg.locator("button[data-act=scheda-chiudi]").innerText() === "‹ Oggi" && !(await pg.locator("#app button[data-act=vista-gruppo]:not([role=tab])").count()),
+    "151: in cima alla scheda «‹ Oggi» al posto di «‹ Il mio gruppo»");
+  // «Come arrivarci»: la tabella scorre di lato, fino in fondo a destra e ritorno, la scheda resta
+  const consigli = pg.locator("#app details.consigli").first();
+  if(await consigli.count()){ if(!(await consigli.evaluate(d => d.open))) await consigli.locator("summary").click(); }
+  check(await pg.locator("#app details.consigli .tab-consigli").count() >= 1, "151: nella scheda c'è la tabella di «Come arrivarci»");
+  const scorreTab = await pg.locator("#app details.consigli .tab-consigli").first().evaluate(e => e.scrollWidth > e.clientWidth + 1);
+  check(scorreTab, "151: a 360 px la tabella di «Come arrivarci» scorre di lato");
+  const ySch = await pg.evaluate(() => Math.round(scrollY));
+  await avantiIndietro("#app details.consigli .tab-consigli");
+  check(await titolo() === "Scheda partner" && await accesa() === "Oggi", "151: scorrendo la tabella fino in fondo a destra e ritorno la scheda resta aperta, in alto «Oggi»");
+  check(Math.abs(await pg.evaluate(() => Math.round(scrollY)) - ySch) <= 2, "151: e la scheda resta allo stesso punto");
+  /* anteprime: la cima della scheda («‹ Oggi», in alto «Oggi») e la tabella scorsa fino in fondo a destra */
+  for(const tema of ["light", "dark"]){
+    await pg.emulateMedia({ colorScheme:tema }); await pg.evaluate(() => window.scrollTo(0, 0)); await pg.waitForTimeout(120);
+    await pg.screenshot({ path:S + `/e2e/151-scheda-da-oggi-${tema}.png` });
+    await pg.locator("#app details.consigli .tab-consigli").first().evaluate(e => { e.scrollIntoView({ block:"center" }); e.scrollLeft = e.scrollWidth; }); await pg.waitForTimeout(120);
+    await pg.screenshot({ path:S + `/e2e/151-tabella-in-fondo-${tema}.png` });
+    await pg.locator("#app details.consigli .tab-consigli").first().evaluate(e => { e.scrollLeft = 0; });
+  }
+  await pg.emulateMedia({ colorScheme:"light" });
+  // chiusa con «‹ Oggi»: su Oggi, allo stesso punto
+  await pg.click("button[data-act=scheda-chiudi]"); await pg.locator(".lista-oggi").waitFor(); await pg.waitForTimeout(100);
+  check(await accesa() === "Oggi" && await titolo() !== "Scheda partner", "151: «‹ Oggi» chiude la scheda e torna su Oggi");
+  const y1 = await pg.evaluate(() => Math.round(scrollY));
+  check(Math.abs(y1 - yOggi) <= 2, `151: tornati su Oggi allo stesso punto (${y1} px, prima ${yOggi})`);
+  // con il tasto Indietro del telefono
+  await aiuti.locator("button.oggi-apri").click(); await pg.locator(".testata h1", { hasText:"Scheda partner" }).waitFor();
+  await pg.waitForTimeout(150);
+  await pg.goBack().catch(() => {}); await pg.locator(".lista-oggi").waitFor(); await pg.waitForTimeout(150);
+  const y2 = await pg.evaluate(() => Math.round(scrollY));
+  check(await accesa() === "Oggi" && Math.abs(y2 - yOggi) <= 2, `151: con Indietro del telefono si torna su Oggi allo stesso punto (${y2} px)`);
+  // con il gesto (verso destra, fuori dalle tabelle), dopo aver scorso la tabella
+  await aiuti.locator("button.oggi-apri").click(); await pg.locator(".testata h1", { hasText:"Scheda partner" }).waitFor();
+  if(!(await consigli.evaluate(d => d.open))) await consigli.locator("summary").click();
+  await avantiIndietro("#app details.consigli .tab-consigli");
+  check(await titolo() === "Scheda partner", "151: di nuovo, la tabella scorsa non chiude la scheda");
+  await dito(".testata", 60, 320); await pg.locator(".lista-oggi").waitFor(); await pg.waitForTimeout(150);
+  const y3 = await pg.evaluate(() => Math.round(scrollY));
+  check(await accesa() === "Oggi" && Math.abs(y3 - yOggi) <= 2, `151: il gesto di chiusura (verso destra) riporta su Oggi allo stesso punto (${y3} px)`);
+  // la stessa persona dal Gruppo: «‹ Il mio gruppo» e in alto «Gruppo» (come prima), si torna al Gruppo allo stesso punto
+  await pg.click("button[data-act=vista-gruppo]"); await pg.locator(".testata h1", { hasText:"Il mio gruppo" }).waitFor();
+  const inGruppo = pg.locator("#app [data-act=apri-scheda]", { hasText:nome }).first();
+  await inGruppo.evaluate(e => e.scrollIntoView({ block:"center" })); await pg.waitForTimeout(100);
+  const yG = await pg.evaluate(() => Math.round(scrollY));
+  await inGruppo.click(); await pg.locator(".testata h1", { hasText:"Scheda partner" }).waitFor();
+  check(await accesa() === "Gruppo" && await pg.locator("button[data-act=scheda-chiudi]").innerText() === "‹ Il mio gruppo", "151: dal Gruppo «‹ Il mio gruppo» e in alto «Gruppo»");
+  await pg.click("button[data-act=scheda-chiudi]"); await pg.locator(".testata h1", { hasText:"Il mio gruppo" }).waitFor(); await pg.waitForTimeout(100);
+  check(Math.abs(await pg.evaluate(() => Math.round(scrollY)) - yG) <= 2, "151: «‹ Il mio gruppo» torna al Gruppo allo stesso punto");
+  // da Obiettivo: un pallino di «La tua struttura reale»; poi scendendo a un'altra scheda «‹ Indietro» e «Obiettivo»
+  await pg.click("button[data-act=vista-obiettivo]"); await pg.locator("#app .struttura-reale").waitFor();
+  const pal = pg.locator("#app .struttura-reale button.pallino-apri").first();
+  await pal.evaluate(e => e.scrollIntoView({ block:"center" })); await pg.waitForTimeout(100);
+  const yO = await pg.evaluate(() => Math.round(scrollY));
+  await pal.click(); await pg.locator(".testata h1", { hasText:"Scheda partner" }).waitFor();
+  check(await accesa() === "Obiettivo" && await pg.locator("button[data-act=scheda-chiudi]").innerText() === "‹ Obiettivo", "151: aperta da Obiettivo, in alto resta «Obiettivo» e in cima «‹ Obiettivo»");
+  const giu = pg.locator("#app .card button[data-act=apri-scheda]").first();
+  if(await giu.count()){ await giu.click(); await pg.waitForTimeout(150);
+    check(await accesa() === "Obiettivo" && await pg.locator("button[data-act=scheda-indietro]").count() === 1 && await pg.locator("button[data-act=scheda-chiudi]").innerText() === "Obiettivo",
+      "151: scendendo lungo la linea «‹ Indietro» e «Obiettivo», in alto sempre «Obiettivo»");
+    await pg.click("button[data-act=scheda-indietro]"); await pg.waitForTimeout(150);
+    check(await titolo() === "Scheda partner" && await accesa() === "Obiettivo", "151: «‹ Indietro» torna alla scheda di prima"); }
+  await pg.goBack().catch(() => {}); await pg.locator("#app .struttura-reale").waitFor(); await pg.waitForTimeout(150);
+  check(await accesa() === "Obiettivo" && Math.abs(await pg.evaluate(() => Math.round(scrollY)) - yO) <= 2, "151: Indietro riporta su Obiettivo allo stesso punto");
+  // tutte le tabelle e gli elementi che scorrono di lato: il dito, anche al bordo, non cambia sezione
+  const tutteScorrono = async (dove, attesa) => {
+    const sel = "#app .tab-consigli, #app .struttura-riga, #app .filtri";
+    const n = await pg.locator(sel).count(); let provati = 0;
+    for(let i = 0; i < n; i++){
+      const el = pg.locator(sel).nth(i);
+      if(!(await el.isVisible()) || !(await el.evaluate(e => e.scrollWidth > e.clientWidth + 1))) continue;
+      await avantiIndietro(sel, i); provati++;
+      check(await accesa() === attesa && !(await pg.locator(".sheet").count()), `151: ${dove}: lo scorrimento di lato dell'elemento ${i + 1} non cambia sezione (${await accesa()})`);
+    }
+    return provati;
+  };
+  for(const d of await pg.locator("#app details.consigli:not([open])").all()) await d.locator("summary").click().catch(() => {});
+  const nObiettivo = await tutteScorrono("Obiettivo", "Obiettivo");
+  check(nObiettivo >= 1, "151: in Obiettivo provati gli elementi che scorrono di lato (" + nObiettivo + ")");
+  await pg.click("button[data-act=vista-gruppo]"); await pg.waitForTimeout(150);
+  await tutteScorrono("Gruppo", "Gruppo");
+  await pg.click("button[data-act=vista-persone]"); await pg.waitForTimeout(150);
+  const nPersone = await tutteScorrono("Persone", "Persone");
+  check(nPersone >= 1, "151: in Persone provate le righe di filtri (" + nPersone + ")");
+  // in un foglio aperto: il dito su un elemento che scorre di lato (anche in diagonale verso il basso) non chiude il foglio
+  await pg.click("button[data-act=vista-obiettivo]"); await pg.locator("#app .struttura-reale").waitFor();
+  await pg.click("button[data-act=scegli-linee]"); await pg.locator("#sheet .sheet-box").waitFor();
+  await pg.evaluate(() => { const b = document.querySelector("#sheet .sheet-box"); b.scrollTop = 0;
+    const d = document.createElement("div"); d.className = "prova-scorre"; d.style.cssText = "overflow-x:auto;white-space:nowrap";
+    d.innerHTML = "<span style='display:inline-block;width:900px;height:60px'>una riga larga</span>"; b.prepend(d); });
+  await pg.evaluate(() => { const el = document.querySelector("#sheet .prova-scorre"), r = el.getBoundingClientRect();
+    const k = (x, y) => new Touch({ identifier:1, target:el, clientX:x, clientY:y });
+    el.dispatchEvent(new TouchEvent("touchstart", { bubbles:true, cancelable:true, touches:[k(300, r.top + 20)], changedTouches:[k(300, r.top + 20)] }));
+    for(const [x, y] of [[296, r.top + 40], [280, r.top + 140], [200, r.top + 400]]) el.dispatchEvent(new TouchEvent("touchmove", { bubbles:true, cancelable:true, touches:[k(x, y)], changedTouches:[k(x, y)] }));
+    el.dispatchEvent(new TouchEvent("touchend", { bubbles:true, cancelable:true, touches:[], changedTouches:[k(200, r.top + 400)] })); });
+  await pg.waitForTimeout(200);
+  check(await pg.locator("#sheet .sheet-box").count() === 1, "151: in un foglio, il dito su un elemento che scorre di lato non chiude il foglio");
+  await pg.click("#sheet .sheet-maniglia"); await pg.waitForTimeout(150);
+  check(!(await pg.locator("#sheet .sheet-box").count()), "151: la barretta chiude il foglio come prima");
+  check(!err.length, "151: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
   await c.close();
 }
 
