@@ -700,6 +700,19 @@
     togliPartenza: async (nuovo_id, fase) => { const io = mio();
       db.partenzaTolti = (db.partenzaTolti || []).filter(x => !(x.partner_id === io.id && x.nuovo_id === nuovo_id)).concat([{ partner_id:io.id, nuovo_id, fase }]); salva(); },
     rimettiPartenza: async nuovo_id => { const io = mio(); db.partenzaTolti = (db.partenzaTolti || []).filter(x => !(x.partner_id === io.id && x.nuovo_id === nuovo_id)); salva(); },
+    /* 082: «I miei nuovi»: righe solo di chi segue; si segue solo la propria downline (o chi si è invitato), mai sé stessi */
+    nuoviSeguiti: async () => { const io = mio(); if(!io) throw new Error("non_autenticato");
+      return (db.nuoviSeguiti || []).filter(x => x.seguito_da === io.id).map(x => { const c = Object.assign({}, x); delete c.seguito_da; return c; }); },
+    seguiNuovo: async partner_id => { const io = mio(); if(!io) throw new Error("non_autenticato");
+      const p = db.partners.find(x => x.id === partner_id);
+      if(!p || p.id === io.id || !(vedo(io, p) || p.invitato_da === io.id)) throw new Error("non_autorizzato");
+      if((db.nuoviSeguiti || []).some(x => x.seguito_da === io.id && x.partner_id === partner_id)) throw new Error("duplicate key");
+      db.nuoviSeguiti = (db.nuoviSeguiti || []).concat([{ seguito_da:io.id, partner_id, dal:new Date().toISOString(), tolto_il:null,
+        perche:null, incontro:null, lista:null, piano:null, cliente:null }]); salva(); },
+    aggiornaNuovo: async (partner_id, campi) => { const io = mio(); if(!io) throw new Error("non_autenticato");
+      const r = (db.nuoviSeguiti || []).find(x => x.seguito_da === io.id && x.partner_id === partner_id);
+      if(r) Object.keys(campi).filter(k => ["tolto_il", "perche", "incontro", "lista", "piano", "cliente"].includes(k)).forEach(k => { r[k] = campi[k]; });
+      salva(); },
     numeriPersone: async pid => { const io = mio(), t = db.partners.find(p => p.id === pid);
       if(!t || !vedo(io, t)) throw new Error("non_autorizzato");
       const l = (db.persone || []).filter(x => x.proprietario === pid), m = new Date().toISOString().slice(0, 7);

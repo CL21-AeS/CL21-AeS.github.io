@@ -3176,6 +3176,45 @@ begin
     execute 'reset role';
   end;
 
+  -- ---- 082: «I miei nuovi» (chi seguo come nuovo e i passi segnati a mano) ----
+  declare
+    g82 uuid; l82 uuid;
+  begin
+    execute 'reset role';
+    insert into public.partners (nome, sponsor_id, stato, gestore_id, creato_da, codice_amway, mappa_mese, data_iscrizione, confermato_il)
+      values ('Nuovo Mappa', a, 'gestito', a, a, '8800821', date_trunc('month', current_date)::date, current_date - 3, now()) returning id into g82;
+    insert into public.partners (nome, sponsor_id, stato, gestore_id, creato_da, codice_amway, mappa_mese, data_iscrizione, confermato_il)
+      values ('Altra Linea Nuovo', c, 'gestito', c, c, '8800829', date_trunc('month', current_date)::date, current_date - 3, now()) returning id into l82;
+    perform growup_test.come(u2);   -- A
+    insert into public.nuovi_seguiti (partner_id) values (g82);
+    insert into public.nuovi_seguiti (partner_id) values (b);
+    perform growup_test.ok((select count(*) from public.nuovi_seguiti) = 2 and (select seguito_da from public.nuovi_seguiti where partner_id = g82) = a,
+                           '082: A segue una persona della mappa e una della sua downline (le righe sono sue)');
+    update public.nuovi_seguiti set perche = current_date, incontro = current_date + 2, lista = current_date where partner_id = g82;
+    perform growup_test.ok((select perche = current_date and incontro = current_date + 2 from public.nuovi_seguiti where partner_id = g82),
+                           '082: A segna i passi a mano e fissa l''incontro');
+    perform growup_test.deve_fallire(format('insert into public.nuovi_seguiti (partner_id) values (%L)', r), '082: l''upline non si segue');
+    perform growup_test.deve_fallire(format('insert into public.nuovi_seguiti (partner_id) values (%L)', a), '082: sé stessi non si segue');
+    perform growup_test.deve_fallire(format('insert into public.nuovi_seguiti (partner_id) values (%L)', l82), '082: un''altra linea non si segue');
+    perform growup_test.deve_fallire(format('insert into public.nuovi_seguiti (seguito_da, partner_id) values (%L, %L)', b, g82),
+                                     '082: non si scrive una riga a nome di un altro');
+    perform growup_test.deve_fallire(format('update public.nuovi_seguiti set seguito_da = %L', b), '082: chi segue non si cambia');
+    update public.nuovi_seguiti set tolto_il = now() where partner_id = b;
+    perform growup_test.ok((select tolto_il is not null from public.nuovi_seguiti where partner_id = b), '082: × «Non lo seguo più»: la riga resta, tolta');
+    perform growup_test.come(u3);   -- B: non vede le righe di A, neanche la sua
+    perform growup_test.ok(not exists (select 1 from public.nuovi_seguiti), '082: la persona seguita non vede chi la segue né i passi');
+    perform growup_test.ok(growup_test.righe(format('update public.nuovi_seguiti set perche = null where partner_id = %L', g82)) = 0,
+                           '082: B non cambia i passi di A');
+    perform growup_test.come(u1);   -- R, upline di A
+    perform growup_test.ok(not exists (select 1 from public.nuovi_seguiti where seguito_da = a), '082: l''upline non vede chi segue A');
+    insert into public.nuovi_seguiti (partner_id) values (g82);
+    perform growup_test.ok((select count(*) from public.nuovi_seguiti) = 1 and (select perche from public.nuovi_seguiti) is null,
+                           '082: R segue la stessa persona con i suoi passi, separati da quelli di A');
+    perform growup_test.come(null);
+    perform growup_test.deve_fallire('select * from public.nuovi_seguiti', '082: anon non legge');
+    execute 'reset role';
+  end;
+
   -- ---- Nessuna tabella senza RLS ----
   execute 'reset role';
   perform growup_test.ok(not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity),

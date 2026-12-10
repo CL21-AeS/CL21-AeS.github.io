@@ -197,6 +197,10 @@ function creaApi(){
     partenzaTolti: () => q(sb.from("partenza_tolti").select("nuovo_id,fase")),
     togliPartenza: (nuovo_id, fase) => q(sb.from("partenza_tolti").upsert({ nuovo_id, fase }, { onConflict:"partner_id,nuovo_id" })),
     rimettiPartenza: nuovo_id => q(sb.from("partenza_tolti").delete().eq("nuovo_id", nuovo_id)),
+    /* 082: «I miei nuovi» (righe solo mie: chi seguo come nuovo e i passi che segno a mano per chi non ha l'app) */
+    nuoviSeguiti: () => q(sb.from("nuovi_seguiti").select("partner_id,dal,tolto_il,perche,incontro,lista,piano,cliente")),
+    seguiNuovo: partner_id => q(sb.from("nuovi_seguiti").insert({ partner_id })),
+    aggiornaNuovo: (partner_id, campi) => q(sb.from("nuovi_seguiti").update(campi).eq("partner_id", partner_id)),
     contattiInScadenza: () => q(sb.rpc("contatti_in_scadenza")),
     mostraTanti:  (io, ids) => q(sb.from("nascosti").delete().eq("partner_id", io).in("nascosto_id", ids)),
     stages:       () => q(sb.from("stage_requirements").select("*").order("ordine")),
@@ -242,6 +246,7 @@ const st = {
   lineeNascoste: new Set(), // 078: le mie linee frontali nascoste dallo schema «La tua struttura reale» (solo mie)
   filtroGruppo: "tutti",  // il filtro scelto nel Gruppo
   partenze: [], partenzaTolti: new Map(), partenzaScheda: {},   // consegna 8: i nuovi in partenza
+  seguiti: new Map(), seguitiOk: false,   // 082: «I miei nuovi» (partner_id → riga); false se la 082 non c'è ancora
   ordiniAttesa: new Set(),   // 064: i nuovi con il primo ordine confermato in attesa della mappa
   primiOrdini: new Map(),    // 073: il primo ordine salvato di ognuno (la prima mappa con VP), per id
   linkGestito: null,      // { nome, chiave }: nuovo link personale creato dall'admin per chi l'ha perso
@@ -1080,6 +1085,7 @@ async function caricaStruttura(){
   try{ st.inAttesa = await api.inAttesa() || []; }catch(e){ st.inAttesa = []; }
   try{ st.partenze = await api.partenze() || []; st.partenzaTolti = new Map((await api.partenzaTolti() || []).map(r => [r.nuovo_id, Number(r.fase)])); }
   catch(e){ st.partenze = st.partenze || []; st.partenzaTolti = st.partenzaTolti || new Map(); }
+  await caricaSeguiti();
   try{ st.ordiniAttesa = new Set((await api.ordiniInAttesa() || []).map(r => r.id)); }catch(e){ st.ordiniAttesa = st.ordiniAttesa || new Set(); }
   try{ st.invitiMiei = await api.inviti() || []; }catch(e){ st.invitiMiei = []; }
   try{ st.fotoMesi = await api.fotografieMie() || []; }catch(e){ st.fotoMesi = []; }
@@ -3329,19 +3335,127 @@ function partenzaDi(x){
   return { tipo:"avviato", fase:fatti, tot:fasi.length, fasi, qui:fasi.findIndex(f => !f.fatto),
     manca:`Manca: ${fasi.filter(f => !f.fatto).map(f => f.nome.toLowerCase()).join(" · ")}` };
 }
+/* ---- «I miei nuovi» (10 dicembre 2026, scelta di Stefano, 082) ----
+   Chi inizia l'attività si segue nel Gruppo, non nella Lista. Entrano da soli chi ho sponsorizzato (la mappa lo mostra nella
+   mia prima linea, iscritto da al massimo NUOVO_GIORNI giorni) e chi ho invitato con «Inizio»; più in profondità si aggiunge
+   dalla scheda (Azioni → «Seguilo come nuovo»). Restano finché non tocco × («Non lo seguo più»): niente scadenze. I passi
+   sono quelli di sempre (partenzaDi); per chi non usa ancora l'app li segno io (partenzaManuale), il primo ordine arriva
+   solo dalla mappa. Le righe sono solo mie (RLS). Senza la 082 la card resta quella di prima («I tuoi nuovi in partenza»). */
+const NUOVO_GIORNI = 30;
+async function caricaSeguiti(){
+  try{ st.seguiti = new Map((await api.nuoviSeguiti() || []).map(r => [r.partner_id, r])); st.seguitiOk = true; }
+  catch(e){ st.seguiti = new Map(); st.seguitiOk = false; return; }
+  for(const id of candidatiNuovi()) if(!st.seguiti.has(id)){
+    try{ await api.seguiNuovo(id); st.seguiti.set(id, { partner_id:id, dal:new Date().toISOString(), tolto_il:null }); }catch(e){}
+  }
+  /* chi seguo e usa l'app (anche se non l'ho invitato io): le sue fasi, come nella scheda */
+  for(const [id, r] of st.seguiti){
+    if(r.tolto_il || (st.partenze || []).some(x => x.id === id) || id in st.partenzaScheda) continue;
+    const p = st.struttura.find(y => y.id === id);
+    if(p && p.stato !== "gestito") api.partenze(id).then(l => { st.partenzaScheda[id] = (l || [])[0] || null; render(); }).catch(() => {});
+  }
+}
+function candidatiNuovi(){
+  const io = st.profilo.id, out = new Set();
+  for(const x of st.partenze || []) if(x.invitato_da_me !== false && x.id !== io && x.inizia_nuovo && !x.partenza_completata_il) out.add(x.id);
+  for(const p of figli(io)){
+    const d = (st.ingressi && st.ingressi.get(p.id)) || p.data_iscrizione, g = d ? giorniTra(String(d).slice(0, 10), oggi()) : null;
+    if(!p.fuori_report_dal && g != null && g >= 0 && g <= NUOVO_GIORNI) out.add(p.id);
+  }
+  return [...out];
+}
+function seguito(id){ const r = st.seguitiOk && st.seguiti.get(id); return r && !r.tolto_il ? r : null; }
+/* il percorso di chi non usa l'app: gli stessi 5 passi, segnati da chi lo segue; il primo ordine dalla mappa */
+function partenzaManuale(id, r){
+  const e = esitoPrimoOrdine(id), vp = e.ordine ? e.ordine.vp : 0, restano = e.restano;
+  const attesa = !(vp > 0) && !!(st.ordiniAttesa && st.ordiniAttesa.has(id));
+  const ord = { sotto:e.stato === "sotto", tardi:vp > 0 && e.stato === "non_fatto", min:e.min };
+  const inc = r.incontro, incFatto = giornoFatto(inc);
+  const fasi = [
+    { nome:"Il suo perché", fatto:!!r.perche, sotto:r.perche ? `fatto il ${dataIt(r.perche)}` : "da fare" },
+    { nome:"Partenza con te", fatto:incFatto && !!r.lista,
+      sotto:`${!inc ? "Incontro: data da fissare" : incFatto ? `Incontro fatto ${dataIt(inc)}` : `Incontro fissato per ${riassuntoAgenda(inc)}`} · Lista ${r.lista ? "fatta" : `da ${NOMI_PARTENZA} nomi da fare`}` },
+    { nome:"Il primo ordine", fatto:vp > 0, attesa,
+      sotto:vp > 0 ? `fatto · ${num(vp)} VP${notaPrimoOrdine(ord) ? `, ${notaPrimoOrdine(ord)}` : ""}`
+        : attesa ? "Ordine confermato · in attesa della mappa" : restano == null ? `0 / ${num(e.min)} VP · i 30 giorni partono dalla data della mappa`
+        : restano >= 0 ? `0 / ${num(e.min)} VP · restano ${restano} giorni` : "non fatto nei 30 giorni" },
+    { nome:"I due binari", fatto:!!r.piano && !!r.cliente,
+      sotto:`${r.piano ? "primo piano fatto" : "primo piano"} · ${r.cliente ? "primo cliente fatto" : "primo cliente"}` },
+    { nome:"Partenza completata", fatto:false, sotto:"" }];
+  const completata = fasi.slice(0, 4).every(f => f.fatto);
+  if(completata) fasi[4].fatto = true;
+  const qui = completata ? 4 : faseInCorso(fasi), manca = fasi.slice(0, 4).find(f => !f.fatto && !f.attesa);
+  return { tipo:"nuovo", manuale:true, completata, fase:qui + 1, tot:fasi.length, fasi, qui, attesa, inc, incFatto,
+    manca:completata ? "" : manca ? `Manca: ${manca.nome === "Il suo perché" ? "il suo perché" : manca.sotto}` : attesa ? SOLO_MAPPA : "" };
+}
+/* le righe di «I miei nuovi»: chi seguo (082) e, come prima, gli avviati che ho invitato con «Per iniziare» da finire */
+function righeNuovi(){
+  const out = [];
+  if(st.seguitiOk) for(const [id, r] of st.seguiti){
+    if(r.tolto_il) continue;
+    const p = st.struttura.find(y => y.id === id), x = (st.partenze || []).find(y => y.id === id) || st.partenzaScheda[id];
+    if(!p && !x) continue;
+    const app = p ? p.stato !== "gestito" : true;
+    const z = app ? (x ? partenzaDi(x) : null) : partenzaManuale(id, r);
+    const completata = app ? !!(x && x.partenza_completata_il) : z.completata;
+    const d = (st.ingressi && st.ingressi.get(id)) || (p && p.data_iscrizione) || (x && x.ingresso) || null;
+    out.push({ id, nome:(p || x).nome, apri:!!p, z:z && !z.completata ? z : null, completata, d, seguito:true, usaApp:app && !!x && !x.inizia_nuovo });
+  }
+  for(const x of st.partenze || []){
+    if(out.some(o => o.id === x.id) || (st.seguitiOk && (x.inizia_nuovo || st.seguiti.has(x.id)))) continue;
+    const z = partenzaDi(x);
+    if(!z || (st.partenzaTolti.has(x.id) && st.partenzaTolti.get(x.id) >= z.fase)) continue;
+    out.push({ id:x.id, nome:x.nome, apri:st.struttura.some(y => y.id === x.id), z, d:x.ingresso, seguito:false });
+  }
+  return out;
+}
 function vNuoviInPartenza(){
-  const l = (st.partenze || []).map(x => ({ x, z:partenzaDi(x) })).filter(({ x, z }) => z && !(st.partenzaTolti.has(x.id) && st.partenzaTolti.get(x.id) >= z.fase));
+  const l = righeNuovi();
   if(!l.length) return "";
   return `<div class="card nuovi-partenza">
-    <div class="spread"><span class="eyebrow">I tuoi nuovi in partenza</span><span class="small">invitati da te · × per toglierli</span></div>
-    <ul class="partenze-l">${l.map(({ x, z }) => { const apri = st.struttura.some(y => y.id === x.id), g = giorniTra(String(x.ingresso).slice(0, 10), oggi());
-      const fase = z.tipo === "nuovo" ? `Fase ${z.fase} di ${z.tot}` : `Per iniziare ${z.fase} di ${z.tot}`;
-      return `<li data-id="${esc(x.id)}">
-        <div class="spread"><span><b>${esc(x.nome)}</b> <span class="small">· ${g <= 0 ? "da oggi" : g === 1 ? "da 1 giorno" : `da ${num(g)} giorni`}</span></span>
-          <span class="row" style="gap:4px;align-items:center">${apri ? `<button class="btn link small" data-act="apri-scheda" data-id="${esc(x.id)}">${fase} ›</button>` : `<span class="small">${fase}</span>`}
-            <button class="x" data-act="togli-partenza" data-id="${esc(x.id)}" data-fase="${z.fase}" aria-label="Togli ${esc(x.nome)} dai nuovi in partenza">×</button></span></div>
-        <div class="barre-partenza" aria-hidden="true">${z.fasi.map((f, i) => `<i class="${f.fatto ? "fatta" : i === z.qui ? "qui" : f.attesa ? "attesa" : ""}"></i>`).join("")}</div>
-        ${z.attesa ? rigaAttesa() : ""}${z.manca ? `<span class="small">${esc(z.manca)}</span>` : ""}</li>`; }).join("")}</ul>
+    <div class="spread"><span class="eyebrow">${st.seguitiOk ? "I miei nuovi" : "I tuoi nuovi in partenza"}</span><span class="small">${st.seguitiOk ? "× per non seguirlo più" : "invitati da te · × per toglierli"}</span></div>
+    <ul class="partenze-l">${l.map(n => { const z = n.z, g = n.d ? giorniTra(String(n.d).slice(0, 10), oggi()) : null;
+      const fase = n.completata ? "✓ Partenza completata" : !z ? (n.usaApp ? "Usa Growup" : "") : z.tipo === "nuovo" ? `Fase ${z.fase} di ${z.tot}` : `Per iniziare ${z.fase} di ${z.tot}`;
+      const x = n.seguito ? `<button class="x" data-act="non-seguire" data-id="${esc(n.id)}" aria-label="Non seguire più ${esc(n.nome)} come nuovo">×</button>`
+        : `<button class="x" data-act="togli-partenza" data-id="${esc(n.id)}" data-fase="${z.fase}" aria-label="Togli ${esc(n.nome)} dai nuovi in partenza">×</button>`;
+      return `<li data-id="${esc(n.id)}">
+        <div class="spread"><span><b>${esc(n.nome)}</b>${g == null ? "" : ` <span class="small">· ${g <= 0 ? "da oggi" : g === 1 ? "da 1 giorno" : `da ${num(g)} giorni`}</span>`}</span>
+          <span class="row" style="gap:4px;align-items:center">${n.apri ? `<button class="btn link small${n.completata ? " ok" : ""}" data-act="apri-scheda" data-id="${esc(n.id)}">${fase} ›</button>` : `<span class="small">${fase}</span>`}
+            ${x}</span></div>
+        ${z ? `<div class="barre-partenza" aria-hidden="true">${z.fasi.map((f, i) => `<i class="${f.fatto ? "fatta" : i === z.qui ? "qui" : f.attesa ? "attesa" : ""}"></i>`).join("")}</div>
+        ${z.attesa ? rigaAttesa() : ""}${z.manca ? `<span class="small">${esc(z.manca)}</span>` : ""}` : ""}</li>`; }).join("")}</ul>
+  </div>`;
+}
+/* nella scheda (Numeri) di chi seguo e non usa l'app: i passi del percorso, da segnare con un tocco; l'incontro con la data */
+function vPercorsoManuale(p){
+  const r = p && p.stato === "gestito" && seguito(p.id);
+  if(!r) return "";
+  const z = partenzaManuale(p.id, r), f = z.fasi;
+  const riga = (k, nome, fatto, sotto) => `<li class="${fatto ? "fatto" : ""}"><span class="grow"><b>${fatto ? `<span class="segno" aria-hidden="true">✓ </span>` : ""}${nome}</b>${sotto ? `<br><span class="small">${esc(sotto)}</span>` : ""}</span>
+      ${k ? `<button class="btn small${fatto ? " ghost" : ""}" data-act="passo-nuovo" data-id="${esc(p.id)}" data-k="${k}" aria-label="${fatto ? "Togli il segno a" : "Segna fatto"}: ${esc(nome)}">${fatto ? "Annulla" : "Fatto"}</button>` : ""}</li>`;
+  return `<div class="card percorso-nuovo">
+    <span class="eyebrow">Il suo percorso · ${z.completata ? "partenza completata" : `fase ${z.fase} di ${z.tot}`}</span>
+    <p class="small" style="margin:4px 0 0">Non usa Growup: i passi li segni tu. Il primo ordine arriva dalla mappa.</p>
+    <ul class="passi-nuovo">
+      ${riga("perche", "Il suo perché", !!r.perche, r.perche ? `fatto il ${dataIt(r.perche)}` : "")}
+      <li class="${z.incFatto ? "fatto" : ""}"><span class="grow"><b>${z.incFatto ? `<span class="segno" aria-hidden="true">✓ </span>` : ""}Incontro «Partenza con te»</b><br><span class="small">${esc(!z.inc ? "data da fissare" : z.incFatto ? `fatto il ${dataIt(z.inc)}` : `fissato per ${riassuntoAgenda(z.inc)}`)}</span></span>
+        <button class="btn small" data-act="incontro-nuovo" data-id="${esc(p.id)}">${z.inc ? "Cambia" : "Fissa"}</button></li>
+      ${riga("lista", `La sua Lista da ${NOMI_PARTENZA} nomi`, !!r.lista, r.lista ? `fatta il ${dataIt(r.lista)}` : "")}
+      ${riga("", "Il primo ordine", f[2].fatto, f[2].sotto)}
+      ${riga("piano", "Il primo piano", !!r.piano, r.piano ? `fatto il ${dataIt(r.piano)}` : "")}
+      ${riga("cliente", "Il primo cliente", !!r.cliente, r.cliente ? `fatto il ${dataIt(r.cliente)}` : "")}
+    </ul>
+  </div>`;
+}
+/* Azioni della scheda: «Seguilo come nuovo» / «Non seguirlo più come nuovo» (persone della mia struttura, mai io) */
+function vSeguiNuovo(p){
+  if(!st.seguitiOk || !p || p.id === st.profilo.id || p.fuori_report_dal || fotoAttiva()) return "";
+  const si = !!seguito(p.id);
+  return `<div class="card segui-nuovo">
+    <span class="eyebrow">I miei nuovi</span>
+    <p class="small" style="margin:4px 0 0">${si ? `Segui ${esc(nomeSaluto(p.nome))} come nuovo: è in «I miei nuovi», in cima al Gruppo.`
+      : `Sta iniziando l'attività? Seguilo come nuovo: lo trovi in cima al Gruppo, con il suo percorso, e le sue date in «Oggi».`}</p>
+    <button class="btn wide${si ? "" : " primary"}" style="margin-top:10px" data-act="${si ? "non-seguire" : "segui-nuovo"}" data-id="${esc(p.id)}">${si ? "Non seguirlo più come nuovo" : "Seguilo come nuovo"}</button>
   </div>`;
 }
 /* nella scheda: il percorso del nuovo (con l'app) o il primo ordine dalla mappa (senza app).
@@ -3524,6 +3638,9 @@ function daSeguireOggi(giorno){
   for(const p of st.struttura) if(p.id !== io && !st.nascosti.has(p.id) && primoUplineAttivo(p, giorno) === io) aggiungi(p, true);
   const partenze = (st.partenze || []).filter(x => x.invitato_da_me !== false && x.id !== io && !st.nascosti.has(x.id));
   for(const x of partenze) aggiungi(x, st.struttura.some(p => p.id === x.id));
+  /* 082: «I miei nuovi», anche più in profondità */
+  const miei = st.seguitiOk ? [...st.seguiti.values()].filter(r => !r.tolto_il && r.partner_id !== io && !st.nascosti.has(r.partner_id)) : [];
+  for(const r of miei){ const p = st.struttura.find(y => y.id === r.partner_id); if(p) aggiungi(p, true); }
   const nellApp = g => g <= 0 ? "nell'app da oggi" : `nell'app da ${plur(g, "giorno", "giorni")}`;
 
   /* 1. il nuovo in partenza che si è fermato */
@@ -3533,6 +3650,21 @@ function daSeguireOggi(giorno){
     const g = giorniTra(ing, giorno);
     if(!x.ha_perche && g >= DA_SEGUIRE.giorniFermo) motivo(x.id, 1, "obiettivo", `Obiettivo non ancora scritto · ${nellApp(g)}`);
     if(!x.incontro_sponsor && g >= DA_SEGUIRE.giorniFermo) motivo(x.id, 1, "incontro", `Incontro con lo sponsor non ancora fissato · ${nellApp(g)}`);
+  }
+  /* 1. 082: l'incontro «Partenza con te» di un mio nuovo: il giorno dell'incontro; per chi non usa l'app (i passi li segno io)
+     anche l'incontro non ancora fissato dopo 3 giorni (dopo il primo ordine, che ha una scadenza) */
+  const nonFissato = [];
+  for(const r of miei){
+    const p = st.struttura.find(y => y.id === r.partner_id), x = partenze.find(y => y.id === r.partner_id) || st.partenzaScheda[r.partner_id];
+    if(!p) continue;
+    if(p.stato === "gestito"){
+      if(r.incontro === giorno) motivo(p.id, 1, "pn-incontro-oggi", "Incontro «Partenza con te» oggi");
+      else if(!r.incontro && !partenzaManuale(p.id, r).completata){
+        const g = giorniTra(String(r.dal).slice(0, 10), giorno);
+        if(g >= DA_SEGUIRE.giorniFermo) nonFissato.push(() => motivo(p.id, 1, "pn-incontro", `Incontro «Partenza con te» non ancora fissato · tra i tuoi nuovi da ${plur(g, "giorno", "giorni")}`));
+      }
+    }
+    else if(x && x.incontro_sponsor && String(x.incontro_sponsor).slice(0, 10) === giorno) motivo(p.id, 1, "incontro-oggi", "Incontro «Partenza con te» oggi");
   }
   /* 1. il primo ordine, con la regola unica, per tutte le persone che seguo (anche chi non usa l'app) */
   const visto = (id, k) => { const c = id + "|" + k; if(!mem.visti[c]){ mem.visti[c] = giorno; cambiata = true; } return mem.visti[c]; };
@@ -3558,6 +3690,7 @@ function daSeguireOggi(giorno){
     }
     else if(e.stato === "promozione") ordini.set(x.id, e);
   }
+  for(const f of nonFissato) f();
   /* 2. «Non aggiorna»: chi usa l'app, fermo da più dei giorni dell'etichetta rossa */
   const soglia = soglieEtichette().giorni_da_chiamare;
   for(const p of st.struttura) if(persone.has(p.id) && p.stato !== "gestito"){
@@ -3630,6 +3763,8 @@ function testoAiutoDaSeguire(){
     chi ha sopra uno sponsor che non usa l'app o non aggiorna da più di ${giorniPresaInCarico()} giorni.<br>
     I motivi, in quest'ordine:<br>
     • un nuovo che hai invitato si è fermato: obiettivo non scritto o incontro con lo sponsor non fissato da 3 giorni;<br>
+    • uno dei tuoi nuovi (in cima al Gruppo): il giorno dell'incontro «Partenza con te», o per chi non usa l'app l'incontro
+      non ancora fissato da 3 giorni;<br>
     • il primo ordine: non ancora fatto a 7 giorni o meno dalla fine dei 30, sotto i 50 VP della promozione, oppure non fatto
       nei 30 giorni;<br>
     • non aggiorna da più di ${soglieEtichette().giorni_da_chiamare} giorni;<br>
@@ -4085,6 +4220,7 @@ function vScheda(){
     ${gestito ? "" : vNumeriLista(p.id)}
   </div>
   ${vPartenzaScheda(p)}
+  ${vPercorsoManuale(p)}
   ${vAiutaQualificare(p)}
   ${vComeArrivarci(p.id, "lui")}
   ${vConfronto(p)}
@@ -4110,6 +4246,7 @@ function vScheda(){
     ${st.profilo.is_admin ? `<div style="margin-top:12px">${soloAdmin(`<button class="btn wide" data-act="nuovo-link" data-id="${esc(p.id)}">Nuovo link personale</button>`, true)}</div>
       <p class="nota">Solo per chi ha perso il suo link: quello vecchio smette di funzionare e i suoi telefoni vanno ricollegati.</p>` : ""}
   </div>`}
+  ${vSeguiNuovo(p)}
   ${vAccessoScheda(p)}
   ${vPlatinoScheda(p)}
   <div class="card">
@@ -4710,6 +4847,18 @@ function vSheet(){
       ${piede}${err}
     </form>`;
   if(s === "storico") return vStorico();
+  if(s === "incontro-nuovo"){
+    const p = st.struttura.find(y => y.id === st.incontroNuovo), r = p && seguito(p.id);
+    if(!r) return "";
+    return `<h2>Incontro con ${esc(nomeSaluto(p.nome))}</h2>
+    <p class="small">«Partenza con te»: il giorno del vostro primo incontro. Lo vedi in «Oggi» quel giorno e nei «Prossimi 7 giorni».</p>
+    <form data-form="incontro-nuovo" novalidate>
+      <label class="field"><span>Giorno</span><input name="data" type="date" value="${esc(r.incontro || oggi())}"></label>
+      <div class="row" style="margin-top:16px"><button type="button" class="btn ghost grow" data-act="chiudi">Annulla</button>
+        <button class="btn primary grow">Salva</button></div>
+      ${r.incontro ? `<button type="button" class="btn link small" style="margin-top:10px" data-act="incontro-nuovo-togli">Togli la data</button>` : ""}${err}
+    </form>`;
+  }
   if(s === "importa") return vImporta();
   if(s === "invita") return `<h2>${st.invitaPlatino ? `Invita ${esc(st.invitaPlatino.titolo)}` : st.invitaCodice ? `Invita ${esc(st.invitaNome)}` : "Invita un nuovo partner"}</h2>
     ${st.invitaPlatino ? `<p class="small">Nel gruppo di un Platino che non usa l'app: chi entra con questo link può importare subito la sua mappa,
@@ -5232,6 +5381,13 @@ const AZIONI = {
 function focusSheet(){ const i = document.querySelector(".sheet input"); if(i) setTimeout(() => i.focus(), 30); }
 
 const MODULI = {
+  async "incontro-nuovo"(f){
+    const id = st.incontroNuovo, r = seguito(id), d = f.data.value;
+    if(!r) return;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){ st.errore = "Scegli il giorno dell'incontro."; render(); return; }
+    try{ await api.aggiornaNuovo(id, { incontro:d }); r.incontro = d; st.sheet = null; render(); toast(`Incontro: ${riassuntoAgenda(d)}`); }
+    catch(e){ st.errore = messaggio(e); render(); }
+  },
   async invita(f){
     const nome = f.nome.value.trim(), codice = soloCifre(f.codice_amway.value);
     let err = "";
@@ -6117,6 +6273,38 @@ Object.assign(AZIONI, {
   }
 });
 Object.assign(AZIONI, {
+  /* 082: «I miei nuovi» */
+  async "segui-nuovo"(el){
+    const id = el.dataset.id, r = st.seguiti.get(id), p = st.struttura.find(y => y.id === id);
+    try{
+      if(r){ await api.aggiornaNuovo(id, { tolto_il:null }); r.tolto_il = null; }
+      else { await api.seguiNuovo(id); st.seguiti.set(id, { partner_id:id, dal:new Date().toISOString(), tolto_il:null }); }
+      await caricaSeguiti(); render(); toast(`${p ? nomeSaluto(p.nome) : "Aggiunto"} è tra i tuoi nuovi`);
+    }catch(e){ toast(messaggio(e)); }
+  },
+  async "non-seguire"(el){
+    const id = el.dataset.id, r = st.seguiti.get(id), p = st.struttura.find(y => y.id === id) || (st.partenze || []).find(y => y.id === id);
+    if(!r) return;
+    const ora = new Date().toISOString();
+    try{
+      await api.aggiornaNuovo(id, { tolto_il:ora }); r.tolto_il = ora; render();
+      toast(`${p ? nomeSaluto(p.nome) : "Tolto"} non è più tra i tuoi nuovi`, async () => {
+        try{ await api.aggiornaNuovo(id, { tolto_il:null }); r.tolto_il = null; render(); }catch(e){ toast(messaggio(e)); } });
+    }catch(e){ toast(messaggio(e)); }
+  },
+  async "passo-nuovo"(el){
+    const id = el.dataset.id, k = el.dataset.k, r = seguito(id);
+    if(!r || !["perche", "lista", "piano", "cliente"].includes(k)) return;
+    const prima = r[k], dopo = prima ? null : oggi();
+    r[k] = dopo; render();
+    try{ await api.aggiornaNuovo(id, { [k]:dopo }); }catch(e){ r[k] = prima; render(); toast(messaggio(e)); }
+  },
+  "incontro-nuovo"(el){ st.incontroNuovo = el.dataset.id; st.errore = ""; st.sheet = "incontro-nuovo"; render(); focusSheet(); },
+  async "incontro-nuovo-togli"(){
+    const id = st.incontroNuovo, r = seguito(id);
+    if(!r) return;
+    try{ await api.aggiornaNuovo(id, { incontro:null }); r.incontro = null; st.sheet = null; render(); toast("Data dell'incontro tolta"); }catch(e){ toast(messaggio(e)); }
+  },
   async "togli-partenza"(el){
     const id = el.dataset.id, fase = Number(el.dataset.fase) || 1, x = (st.partenze || []).find(y => y.id === id);
     try{
@@ -8995,7 +9183,7 @@ function vAbitudiniOggi(){
    un cliente da sentire, «Come aiutarlo a qualificare»), la scheda si apre già scorsa su quella card. Aperta in altri modi
    (Persone, Gruppo, un avviso) la riga non c'è. Resta solo su questo telefono, nella memoria della pagina: niente database. */
 const CARD_PERCHE = { agenda:".prossima", verifica:".verifica-cliente", compleanno:".compleanno-cliente", usa:".cosa-usa",
-  ordine:".partenza-scheda", aiuta:".aiuta-qualificare" };
+  ordine:".partenza-scheda", aiuta:".aiuta-qualificare", percorso:".percorso-nuovo" };
 /* la card del motivo di un cliente da sentire: le stesse regole di clientiDaSentire (e l'agenda prima di tutto) */
 function cardCliente(p){
   if(inAgenda(p) && p.prossima_data <= oggi()) return "agenda";
@@ -9005,7 +9193,7 @@ function cardCliente(p){
 }
 /* la card di un motivo di «Da seguire oggi» (le chiavi di daSeguireOggi) */
 function cardDaSeguire(k){
-  return /^(ordine|primo-ordine|obiettivo|incontro|partenza)/.test(k || "") ? "ordine" : "";
+  return /^pn-/.test(k || "") ? "percorso" : /^(ordine|primo-ordine|obiettivo|incontro|partenza)/.test(k || "") ? "ordine" : "";
 }
 /* gli attributi da mettere sul pulsante che apre la scheda: data-perche-* (il motivo è già testo con esc()) */
 function attrPerche(giorno, segno, motivo, card){
@@ -9124,6 +9312,16 @@ function cosePrevisteIl(d){
   const io = st.profilo.id, segui = new Map();
   for(const p of st.struttura) if(p.id !== io && !st.nascosti.has(p.id) && primoUplineAttivo(p, oggi()) === io) segui.set(p.id, p.nome);
   for(const x of st.partenze || []) if(x.invitato_da_me !== false && x.id !== io && !st.nascosti.has(x.id) && !x.partenza_completata_il) segui.set(x.id, x.nome);
+  /* 082: anche i miei nuovi più in profondità, e il giorno dell'incontro «Partenza con te» */
+  if(st.seguitiOk) for(const r of st.seguiti.values()){
+    if(r.tolto_il || r.partner_id === io || st.nascosti.has(r.partner_id)) continue;
+    const p = st.struttura.find(y => y.id === r.partner_id);
+    if(!p) continue;
+    if(!(st.partenze || []).some(x => x.id === p.id && x.partenza_completata_il)) segui.set(p.id, p.nome);
+    const x = (st.partenze || []).find(y => y.id === p.id) || st.partenzaScheda[p.id];
+    const inc = p.stato === "gestito" ? r.incontro : x && x.incontro_sponsor ? String(x.incontro_sponsor).slice(0, 10) : null;
+    if(inc === d) out.push({ ora:"", quando:"", nome:p.nome, per:"Incontro «Partenza con te»", act:"ds-apri", id:p.id, card:p.stato === "gestito" ? "percorso" : "ordine" });
+  }
   for(const [id, nome] of segui){ const e = esitoPrimoOrdine(id);
     if(e.stato === "attesa" && e.fine === d && !(st.ordiniAttesa && st.ordiniAttesa.has(id))) out.push({ ora:"", quando:"", nome, per:"Ultimo giorno per il primo ordine", act:"ds-apri", id, card:"ordine", segno:"!" }); }
   return out.sort((a, b) => (a.ora ? minutiDi(a.ora) : 9999) - (b.ora ? minutiDi(b.ora) : 9999));
