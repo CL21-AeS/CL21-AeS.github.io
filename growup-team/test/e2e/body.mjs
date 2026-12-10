@@ -3924,8 +3924,9 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   const np = page.locator(".card.nuovi-partenza");
   await np.waitFor();
   const riga = n => np.locator(".partenze-l li", { hasText:n });
-  check(await riga("Sara Nuova").count() === 1 && await riga("Aldo Avviato").count() === 1 && !(await riga("Gino Mappa").count()),
-    "sponsor: i nuovi in partenza, solo chi ha invitato e usa l'app");
+  check(await riga("Sara Nuova").count() === 1 && await riga("Aldo Avviato").count() === 1 && await riga("Gino Mappa").count() === 1
+    && (await riga("Gino Mappa").innerText()).includes("Fase 1 di 5"),
+    "sponsor: «I miei nuovi» (10 dicembre 2026): chi ha invitato e anche Gino, nella mappa in prima linea da 6 giorni, senza app");
   check((await riga("Sara Nuova").innerText()).includes("Fase 2 di 5") && (await riga("Sara Nuova").innerText()).includes("Manca: la data del vostro primo incontro · Lista 12 / 30"),
     "il nuovo: fase 2 di 5 e cosa manca");
   check((await riga("Aldo Avviato").innerText()).includes("Per iniziare 1 di 2") && await riga("Aldo Avviato").locator(".barre-partenza i").count() === 2,
@@ -12186,6 +12187,109 @@ const controllaModello = async (pg, chi, vp) => {
   await ctx.close();
   DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1570000"));
   DB.invitiP = DB.invitiP.filter(i => i.creato_da !== pid);
+}
+
+// 158. «I miei nuovi» nel Gruppo (10 dicembre 2026, scelta di Stefano, 082). Entra da solo chi ho sponsorizzato (prima linea
+//      della mappa, iscritto da al massimo 30 giorni); più in profondità con «Seguilo come nuovo» (Azioni della scheda). Resta
+//      finché non tocco × (niente scadenze; tolto non rientra da solo). Per chi non usa l'app i passi li segno io nella scheda
+//      (Numeri): «Fatto» / «Annulla», l'incontro «Partenza con te» con la data, che va in Oggi e nei Prossimi 7 giorni. Le
+//      righe sono solo mie. Anteprime a 360 px in chiaro e scuro, con un nome lungo. Nomi inventati. Il telefono è al 4 dicembre 2026.
+{
+  const id = n => "a1580000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const ora = "2026-12-04T08:00:00.000Z", chiave = "d9".repeat(16), pid = id(1);
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1580000"));
+  DB.partners.push({ id:pid, nome:"Nadia Segue", sponsor_id:"R", stato:"attivo", codice_invito:"NS158X", codice_amway:"7958001", chiave,
+    privacy_accettata_il:"2025-01-01T10:00:00.000Z", confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-01T10:00:00.000Z",
+    ultimo_aggiornamento:ora, data_iscrizione:"2024-01-10", percentuale_iniziale:9 });
+  const gestito = (n, nome, isc, sponsor) => DB.partners.push({ id:id(n), nome, sponsor_id:sponsor || pid, stato:"gestito", gestore_id:pid,
+    codice_amway:"79580" + String(n).padStart(2, "0"), mappa_mese:"2026-12-01", creato_il:"2026-10-01T10:00:00.000Z", data_iscrizione:isc });
+  gestito(11, "Massimiliano Bartolomeo Castellani", "2026-11-29"); gestito(12, "Ugo Vecchio", "2025-10-01"); gestito(13, "Pia Profonda", "2026-11-30", id(12));
+  DB.nuoviSeguiti = (DB.nuoviSeguiti || []).filter(r => r.seguito_da !== pid);
+  const err = [];
+  const apriN = async () => { ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio:new Date("2026-12-04T10:00:00+01:00") }, "#chiave=" + chiave));
+    page.on("pageerror", e => err.push(String(e)));
+    await page.locator(".testata h1").waitFor(); await page.waitForTimeout(300);
+    if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]"); };
+  await apriN();
+  const gruppo = async () => { await page.click("button[data-act=vista-gruppo]"); await page.locator(".albero.struttura").first().waitFor(); await page.waitForTimeout(200); };
+  const card = page.locator(".card.nuovi-partenza"), riga = n => card.locator(".partenze-l li", { hasText:n });
+  await gruppo();
+  check(await card.locator(".eyebrow").innerText() === "I MIEI NUOVI" || (await card.locator(".eyebrow").innerText()).toLowerCase() === "i miei nuovi",
+    "158: in cima al Gruppo «I miei nuovi»");
+  check(await riga("Massimiliano").count() === 1 && (await riga("Massimiliano").innerText()).includes("Fase 1 di 5")
+    && !(await riga("Ugo Vecchio").count()) && !(await riga("Pia Profonda").count()),
+    "158: entra da solo chi ho sponsorizzato da poco; non chi è iscritto da anni né chi è più in profondità");
+  await sync(page);
+  check(DB.nuoviSeguiti.filter(r => r.seguito_da === pid).map(r => r.partner_id).join() === id(11), "158: nel database la riga è mia (seguito_da)");
+  // più in profondità: Azioni → «Seguilo come nuovo»
+  const scheda = async nome => { await gruppo(); await page.locator(".albero.struttura").first().locator("li", { hasText:nome }).first()
+    .locator("button[data-act=apri-scheda]").first().click(); await page.locator(".schede-scheda").waitFor(); await page.waitForTimeout(150); };
+  await scheda("Pia Profonda");
+  await page.click("button[data-act=scheda-tab][data-tab=azioni]");
+  await page.click("button[data-act=segui-nuovo]");
+  await page.getByText("è tra i tuoi nuovi").waitFor();
+  check(await page.locator("button[data-act=non-seguire]", { hasText:"Non seguirlo più come nuovo" }).isVisible(), "158: Azioni: «Seguilo come nuovo», poi «Non seguirlo più come nuovo»");
+  await page.click("button[data-act=scheda-tab][data-tab=numeri]");
+  await page.click("button[data-act=scheda-chiudi]"); await card.waitFor();
+  check(await riga("Pia Profonda").count() === 1, "158: Pia, più in profondità, ora è tra i miei nuovi");
+  // i passi segnati a mano, nella scheda
+  await riga("Massimiliano").locator("button[data-act=apri-scheda]").click();
+  const pc = page.locator(".card.percorso-nuovo"); await pc.waitFor();
+  check((await pc.innerText()).includes("fase 1 di 5") && await pc.locator(".passi-nuovo li").count() === 6, "158: nella scheda «Il suo percorso», 6 righe, fase 1 di 5");
+  await pc.locator("button[data-act=passo-nuovo][data-k=perche]").click();
+  await pc.locator("li.fatto", { hasText:"Il suo perché" }).waitFor();
+  await pc.locator("button[data-act=incontro-nuovo]").click();
+  await page.locator(".sheet h2", { hasText:"Incontro con Massimiliano" }).waitFor();
+  await page.fill(".sheet input[name=data]", "2026-12-04");
+  await page.click(".sheet button.primary"); await page.waitForTimeout(300);
+  await pc.locator("button[data-act=passo-nuovo][data-k=lista]").click(); await page.waitForTimeout(200);
+  check((await pc.innerText()).includes("fase 3 di 5") && await pc.locator("li.fatto").count() === 3, "158: perché, incontro di oggi e Lista: fase 3 di 5 (" + (await pc.locator(".eyebrow").innerText()) + ")");
+  await pc.locator("button[data-act=passo-nuovo][data-k=lista]").click(); await page.waitForTimeout(200);
+  check(!(await pc.locator("li.fatto", { hasText:"Lista" }).count()), "158: «Annulla» toglie il segno");
+  await pc.locator("button[data-act=passo-nuovo][data-k=lista]").click(); await page.waitForTimeout(200);
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360) && await pc.locator(".passi-nuovo li .btn").evaluateAll(l => l.every(b => b.getBoundingClientRect().height < 48)),
+    "158: a 360 px niente esce di lato, i pulsanti su una riga");
+  const ritagli = { light:[], dark:[] };
+  const foto = async (titolo, loc) => { for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(100);
+    const b = await loc.boundingBox();
+    ritagli[tema].push({ titolo, png:await page.screenshot({ clip:{ x:0, y:Math.max(0, b.y - 8), width:360, height:Math.min(780, b.height + 16) }, fullPage:true }) }); }
+    await page.emulateMedia({ colorScheme:"light" }); };
+  await foto("Scheda · il suo percorso (senza app)", pc);
+  // Pia: l'incontro tra due giorni
+  await page.click("button[data-act=scheda-chiudi]"); await card.waitFor();
+  await riga("Pia Profonda").locator("button[data-act=apri-scheda]").click(); await pc.waitFor();
+  await pc.locator("button[data-act=incontro-nuovo]").click(); await page.locator(".sheet input[name=data]").waitFor();
+  await page.fill(".sheet input[name=data]", "2026-12-06"); await page.click(".sheet button.primary"); await page.waitForTimeout(300);
+  await page.click("button[data-act=scheda-chiudi]"); await card.waitFor();
+  check((await riga("Massimiliano").innerText()).includes("Fase 3 di 5") && (await riga("Massimiliano").innerText()).includes("Manca:"), "158: la card dice la fase e cosa manca");
+  await foto("Gruppo · I miei nuovi", card);
+  await sync(page);
+  // Oggi: l'incontro di oggi; nei Prossimi 7 giorni quello di Pia
+  await page.click("button[data-act=vista-io]"); await page.locator(".oggi-lista").waitFor();
+  check(await page.locator(".oggi-righe li", { hasText:"Massimiliano" }).filter({ hasText:"Incontro «Partenza con te» oggi" }).count() === 1,
+    "158: in Oggi l'incontro «Partenza con te» di oggi");
+  await page.click("button[data-act=sette-apri]"); await page.click("button[data-act=sette-giorno][data-d='2026-12-06']");
+  check(await page.locator(".sette-cose li", { hasText:"Pia Profonda" }).filter({ hasText:"Incontro «Partenza con te»" }).count() === 1, "158: nei Prossimi 7 giorni l'incontro di Pia");
+  // × : non lo seguo più, e non rientra da solo
+  await gruppo();
+  await riga("Massimiliano").locator("button[data-act=non-seguire]").click();
+  await page.getByText("non è più tra i tuoi nuovi").waitFor();
+  check(!(await riga("Massimiliano").count()), "158: × lo toglie");
+  await sync(page); await ctx.close();
+  await apriN(); await gruppo();
+  check(!(await riga("Massimiliano").count()) && await riga("Pia Profonda").count() === 1, "158: tolto, non rientra da solo riaprendo l'app");
+  await scheda("Massimiliano Bartolomeo Castellani");
+  check(!(await page.locator(".card.percorso-nuovo").count()), "158: tolto: nella scheda niente percorso da segnare");
+  await page.click("button[data-act=scheda-tab][data-tab=azioni]"); await page.click("button[data-act=segui-nuovo]"); await page.getByText("è tra i tuoi nuovi").waitFor();
+  await page.click("button[data-act=scheda-tab][data-tab=numeri]");
+  check(await page.locator(".card.percorso-nuovo li.fatto", { hasText:"Il suo perché" }).count() === 1, "158: rimesso con «Seguilo come nuovo»: i passi segnati restano");
+  await sync(page);
+  check(DB.nuoviSeguiti.every(r => r.seguito_da !== "R" || !String(r.partner_id).startsWith("a1580000")), "158: l'upline non ha righe di Nadia");
+  await tavola(S + "/e2e/158-miei-nuovi-light.png", ritagli.light); await tavola(S + "/e2e/158-miei-nuovi-dark.png", ritagli.dark, true);
+  check(!err.length, "158: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await ctx.close();
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1580000"));
+  DB.nuoviSeguiti = DB.nuoviSeguiti.filter(r => r.seguito_da !== pid);
 }
 
 await browser.close();

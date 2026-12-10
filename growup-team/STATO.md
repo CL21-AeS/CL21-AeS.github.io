@@ -17,6 +17,32 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 - **Il collegamento Lista ↔ mappa è tolto** (sotto, «La Lista senza i Partner»): chi inizia l'attività si segue nel Gruppo
   («I miei nuovi», PR successiva).
 
+## «I miei nuovi» nel Gruppo (10 dicembre 2026, scelta di Stefano, app v187, migrazione 082 da applicare)
+
+«Le persone che iniziano l'attività dovrebbero essere in una sezione a parte… un percorso che faccio insieme a loro e ogni cosa
+che faccio mi dovrebbe comparire in Oggi.» Le scelte di Stefano: i passi sono quelli di sempre; il nuovo resta finché chi lo segue
+non decide di non seguirlo più; entrano quelli sponsorizzati da sé, ma si possono scegliere anche persone più in profondità.
+- **Dove**: in cima al Gruppo la card «I tuoi nuovi in partenza» diventa **«I miei nuovi»** (`righeNuovi`, `vNuoviInPartenza`):
+  nome, «da N giorni» (dalla data della mappa), «Fase N di 5 ›» che apre la scheda, le barre e «Manca: …»; finito il percorso
+  «✓ Partenza completata» e resta. × = «Non lo seguo più» (con Annulla nel messaggio).
+- **Chi entra**: da solo chi la mappa mostra nella propria prima linea iscritto da al massimo 30 giorni (`NUOVO_GIORNI`) e chi si
+  è invitato con «Inizio» (`candidatiNuovi`, `caricaSeguiti`); a mano dalla scheda, Azioni → «Seguilo come nuovo» (anche più in
+  profondità; «Non seguirlo più come nuovo» per toglierlo). Tolto con × non rientra da solo: lo rimette solo «Seguilo come nuovo»,
+  con i passi già segnati. Gli avviati invitati con «Per iniziare» da finire restano come prima (con la × di prima).
+- **Il percorso**: chi usa l'app come prima (`partenzaDi`). Chi non la usa: gli stessi 5 passi (`partenzaManuale`), segnati da
+  chi lo segue nella scheda (Numeri, card «Il suo percorso», `vPercorsoManuale`): «Fatto» / «Annulla» per il suo perché, la Lista
+  da 30 nomi, il primo piano e il primo cliente; l'incontro «Partenza con te» con «Fissa» / «Cambia» (un giorno, si può togliere);
+  il primo ordine solo dalla mappa. Se segue la stessa persona anche la sua upline, ognuno ha i suoi segni.
+- **In Oggi**: il giorno dell'incontro «Partenza con te» (anche di chi usa l'app) è un motivo della lista di Oggi e una cosa dei
+  «Prossimi 7 giorni»; per chi non usa l'app anche «Incontro «Partenza con te» non ancora fissato» dopo 3 giorni tra i nuovi. Il
+  primo ordine (ultimo giorno, non fatto, complimento) vale anche per i nuovi più in profondità. La riga apre la scheda sulla card
+  del percorso (`CARD_PERCHE.percorso`).
+- **Database (082)**: `nuovi_seguiti` (chi segue, chi, dal, tolto_il, le date dei passi). Righe solo di chi segue (RLS); solo la
+  propria downline o chi si è invitato; mai sé stessi. Senza la 082 l'app mostra la card di prima.
+**Test**: `sh test/db.sh` (controlli «082»); interfaccia: sezione 158 nuova (anteprime `158-miei-nuovi-light/dark.png`),
+sezione 62 aggiornata (Gino, nella mappa senza app, entra da solo). **Per tornare indietro**: `supabase/082_miei_nuovi_togli.sql`,
+poi Revert della PR.
+
 ## La Lista senza i Partner (10 dicembre 2026, scelta di Stefano, app v186, migrazione 081 da applicare)
 
 «La lista con tutti i nomi dopo un po' diventa un casino… Le persone che iniziano l'attività dovrebbero essere in una sezione a
