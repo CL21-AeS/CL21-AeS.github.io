@@ -3273,7 +3273,7 @@ function percorsoHtml(p){
 
 /* ---- Consegna 8: lo sponsor e i suoi nuovi. «I tuoi nuovi in partenza» (solo chi ho invitato io e usa l'app, finché
    non ha finito): i nuovi con la fase del percorso, gli avviati con «Per iniziare». La × li toglie solo da qui; tornano
-   se vanno avanti di fase. Nella struttura «Nuovo · N gg» (i giorni per il primo ordine) o «ordine ✓». Solo numeri. ---- */
+   se vanno avanti di fase. Nella struttura «Nuovo · restano N gg» (i giorni per il primo ordine, «!» e ambra a 7 o meno) o «ordine ✓». Solo numeri. ---- */
 /* un nuovo nella struttura: dentro i 30 giorni del primo ordine, con la regola unica (esitoPrimoOrdine, 073) e la data di
    iscrizione della mappa (079): i giorni che restano (0 = l'ultimo giorno) e se il primo ordine è fatto */
 function nuovoDa(id){
@@ -3285,9 +3285,17 @@ function nuovoDa(id){
   return { restano:e.restano, ordine:vp > 0, sotto:vp > 0 && (e.ordine ? e.stato !== "promozione" : vp < e.min), vp };
 }
 const PRIMO_ORDINE_VP = 50;
+/* l'etichetta del Gruppo (punto 5 di Stefano, 10 dicembre 2026): «Nuovo · restano N gg»; a 7 giorni o meno «!» davanti e in
+   ambra («! Nuovo · resta 1 giorno», «! Nuovo · ultimo giorno»); «Nuovo · ordine ✓» in verde; «Nuovo · sotto i 50» neutra. Niente
+   pesca (resta solo per la selezione e l'azione principale): ogni stato si capisce anche senza colori. Sempre su una riga. */
 function etichettaNuovo(id){
   const n = nuovoDa(id);
-  return n ? `<span class="pill nuovo">${n.sotto ? `Nuovo · sotto i ${num(regolaPrimoOrdine().min)}` : n.ordine ? "Nuovo · ordine ✓" : n.restano === 0 ? "Nuovo · ultimo giorno" : `Nuovo · ${n.restano} gg`}</span>` : "";
+  if(!n) return "";
+  if(n.sotto) return `<span class="pill nuovo">Nuovo · sotto i ${num(regolaPrimoOrdine().min)}</span>`;
+  if(n.ordine) return `<span class="pill nuovo v">Nuovo · ordine ✓</span>`;
+  const r = n.restano, presto = r <= 7;
+  const t = r === 0 ? "ultimo giorno" : r === 1 ? "resta 1 giorno" : `restano ${r} gg`;
+  return `<span class="pill nuovo${presto ? " g" : ""}">${presto ? `<span aria-hidden="true">! </span>` : ""}Nuovo · ${t}</span>`;
 }
 /* le fasi di una partenza vista dallo sponsor: dai soli numeri */
 function partenzaDi(x){
@@ -3402,7 +3410,7 @@ function vElencoFiltrato(righe, filtro){
         <span class="small">${r.vp_personali == null ? "nessuna mappa" : `${testoVp(r.vp_personali)} · gruppo ${num(r.vp_gruppo)}`}${x ? ` · sotto ${esc(x.sponsor)}` : ""}${ingresso}</span>
       </button></div>
       ${etichettaNuovo(p.id)}${filtro.id === "percentuale" ? `<span class="pill v">${r.percentuale == null ? "—" : `${Number(r.percentuale) || 0}%`}</span>` : pillStato(p)}</li>`; }).join("")}</ul>
-    ${filtro.id === "nuovi" ? `<p class="small" style="margin:6px 0 0">Nuovi = iscritti da meno di 30 giorni, il tempo per il primo ordine. Sull'etichetta i giorni che restano, o ✓ se il primo ordine è fatto.</p>` : ""}`;
+    ${filtro.id === "nuovi" ? `<p class="small" style="margin:6px 0 0">Nuovi = iscritti da meno di 30 giorni, il tempo per il primo ordine. Sull'etichetta i giorni che restano (con ! a 7 giorni o meno), o ✓ se il primo ordine è fatto.</p>` : ""}`;
 }
 
 /* ---- Blocco 3: imbuto del gruppo ed etichette (ultime 4 settimane) ---- */
