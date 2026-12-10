@@ -206,7 +206,8 @@
       const codiceA = invito.codice_amway;
       if(db.partners.some(p => p.codice_amway === codiceA && p.stato !== "gestito")) throw new Error("codice_amway_attivo");
       if((db.codiciTolti || []).some(c => c.codice_amway === codiceA)) throw new Error("codice_tolto");
-      const dati = { nome:invito.nome, chiave:hex(), stato:"attivo", data_iscrizione:a.p_data_iscrizione,
+      /* 079: la data di iscrizione non si chiede: chi è già nella mappa tiene la sua, chi non c'è ancora resta senza */
+      const dati = { nome:invito.nome, chiave:hex(), stato:"attivo",
         qualifica_iniziale:a.p_qualifica, qualifica_iniziale_mese:a.p_qualifica_mese, pagamenti_iniziali:a.p_pagamenti,
         percentuale_iniziale:a.p_percentuale, privacy_accettata_il:new Date().toISOString(),
         partenza_confermata_il:(a.p_qualifica || a.p_percentuale) ? null : new Date().toISOString(),
@@ -226,7 +227,7 @@
       }else{
         p = Object.assign({ id:uid(), sponsor_id:invito.sotto_id || sp.id, area_platino:invito.area_platino || null, codice_amway:codiceA, confermato_il:null,
           invitato_da:sp.id, invitato_il:new Date().toISOString(),
-          codice_invito:"N" + Math.random().toString(36).slice(2,7).toUpperCase() }, dati);
+          codice_invito:"N" + Math.random().toString(36).slice(2,7).toUpperCase(), data_iscrizione:null }, dati);
         db.partners.push(p);
         if(invito.sopra_di){ const q = db.partners.find(x => x.id === invito.sopra_di); if(q && q.sponsor_id === invito.sotto_id) q.sponsor_id = p.id; }
       }
@@ -669,7 +670,9 @@
         vp_dal_ingresso:vedoPrimoOrdine(io, p) ? (o => o ? Number(o.vpp) : null)(primoOrdine(p.id)) : null, contatti:somma(p.id, ["contatto"], "quantita"),
         invitati:(db.passi || []).filter(x => x.proprietario === p.id && x.tipo === "invito").length, piani:somma(p.id, ["piano"], "quantita"),
         clienti:somma(p.id, ["cliente"], "quantita"), ha_gruppo:db.partners.some(f => f.sponsor_id === p.id),
-        mappa_importata:(db.numeri || []).some(n => n.visto_da === p.id), invitato_da_me:p.invitato_da === io.id, altra_linea:altraLinea(io, p) })); },
+        mappa_importata:(db.numeri || []).some(n => n.visto_da === p.id), invitato_da_me:p.invitato_da === io.id, altra_linea:altraLinea(io, p),
+        /* 079: il percorso lo decide la qualifica dichiarata («Inizio»), come inizia_nuovo nel database */
+        inizia_nuovo:!p.is_admin && !(p.qualifica_iniziale && !["primo_ordine", "primi_clienti"].includes(p.qualifica_iniziale)) && !(Number(p.percentuale_iniziale) > 0) })); },
     /* 073/074: il primo ordine salvato: mio, di chi vedo e di chi ho invitato (se la mappa non l'ha messo in un'altra linea) */
     primiOrdini: async () => { const io = mio(); if(!io) return [];
       const ids = new Set(visibili(io).map(p => p.id).concat(db.partners.filter(p => p.invitato_da === io.id && vedoPrimoOrdine(io, p)).map(p => p.id)));

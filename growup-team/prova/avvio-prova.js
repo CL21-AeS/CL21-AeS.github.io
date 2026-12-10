@@ -101,10 +101,15 @@
   /* Luca: arriva la mappa con il suo primo ordine. Come un import della mappa di Giulia: Luca è al suo posto nella
      struttura (non più in attesa) e la mappa del mese mostra i VP del suo primo ordine (quelli della bozza confermata,
      altrimenti un primo ordine di 62 VP). */
+  /* 079: la data di iscrizione arriva solo dalla mappa. Nella prova la «Data di ingresso» di Luca nella mappa è inventata:
+     4 giorni prima del suo primo ingresso nell'app (il conto dei 30 giorni del primo ordine è aperto) */
+  const ingressoLuca = l => { const x = new Date(l.privacy_accettata_il || Date.now()); x.setDate(x.getDate() - 4);
+    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
   function arrivaMappa(){
     const d = window.__DB, l = luca();
     if(!l) return;
     const m = meseIso(), ora = new Date().toISOString();
+    if(!l.data_iscrizione) l.data_iscrizione = ingressoLuca(l);
     const vp = Math.round((d.ordiniMiei || []).filter(o => o.proprietario === l.id && o.stato === "confermato" && !o.persona_id)
       .reduce((t, o) => t + (Number(o.vp) || 0), 0) * 100) / 100 || 62;
     Object.assign(l, { confermato_il:l.confermato_il || ora, mappa_mese:m + "-01", posizione_al:ora });
@@ -150,7 +155,7 @@
     const sotto = id => d.partners.filter(p => p.sponsor_id === id && !p.fuori_report_dal);
     const righe = [];
     const giro = (p, liv, sp) => { const n = ultimo(p.id), v = n ? Number(n.vpp) || 0 : Number(piano[p.codice_amway]) || 0;
-      righe.push({ liv, sp, cod:p.codice_amway, nome:amway(p.nome), ingresso:p.data_iscrizione, vpp:v, vpg:0 });
+      righe.push({ liv, sp, cod:p.codice_amway, nome:amway(p.nome), ingresso:p.data_iscrizione || (p === luca() ? ingressoLuca(p) : null), vpp:v, vpg:0 });
       for(const f of sotto(p.id)) if(f.codice_amway) giro(f, liv + 1, p.codice_amway); };
     const radice = d.partners.find(p => p.id === "G"), sopra = d.partners.find(p => p.id === radice.sponsor_id);
     giro(radice, 1, sopra ? sopra.codice_amway : "7000000");

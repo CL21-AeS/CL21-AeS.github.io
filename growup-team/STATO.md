@@ -4,6 +4,42 @@ Ultimo aggiornamento: 10 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## La data di iscrizione arriva solo dalla mappa (10 dicembre 2026, decisione di Stefano, PR del punto 2, app v180, migrazione 079 da applicare)
+
+**La regola**: la data di iscrizione di un partner (`partners.data_iscrizione`) si prende **solo** dalla «Data di ingresso» delle
+mappe Amway importate (044b). Nessun'altra data (scritta a mano all'ingresso, passi della Lista, inviti) è una data di iscrizione.
+Il controllo del punto 1 aveva trovato: l'ingresso con l'invito che la scriveva a mano (e per chi era già nella mappa la
+sostituiva o la cancellava), il permesso di cambiarla direttamente dal telefono (002), le vecchie funzioni degli inserimenti a mano
+(già chiuse dalla 016), la versione di prova; 2 profili di prova con la data scritta a mano.
+- **Database (079)**: `entra_con_invito` senza la data (chi è già nella mappa tiene la sua, chi non c'è resta senza finché una
+  mappa non la porta); tolto il permesso di cambiarla (`revoke update (data_iscrizione)`); tolte del tutto `aggiungi_partner`,
+  `aggiungi_con_codice`, `inserisci_in_mezzo`, `inserisci_in_mezzo_con_codice`; tolte le date scritte a mano di chi usa l'app e non
+  è mai stato in una mappa (oggi i 2 profili di prova). Se una riga della mappa non ha una data valida resta quella della mappa
+  precedente. Per toglierla: `079_data_solo_mappa_togli.sql`.
+- **Il percorso di partenza lo decide la qualifica dichiarata** (scelta di Stefano): chi all'ingresso sceglie «Inizio» ha il
+  percorso (versione semplificata, fasi, tappa «Primo ordine»), chi dichiara una percentuale o una qualifica ha subito l'app per chi
+  è già in attività. Una regola sola: `inAttivita` / `percorsoAttivo` nell'app, `inizia_nuovo` / `in_percorso` nel database;
+  `partenze()` dà `inizia_nuovo` allo sponsor («I tuoi nuovi in partenza», «Da seguire oggi»). L'admin (la radice) non è mai nel
+  percorso. Non c'è più l'interruttore «Mostra tutta l'app» del Profilo (serviva a chi era nel percorso dichiarando almeno il 3%).
+- **Nel modulo d'ingresso niente campo data**. Chi è nel percorso e non è ancora in una mappa non ha il conto alla rovescia: al suo
+  posto «I 30 giorni partono dalla data di iscrizione della tua mappa Amway: compare quando sei in una mappa importata.» (fase del
+  primo ordine: «i 30 giorni partono dalla data della mappa»; per lo sponsor «0 / 50 VP · i 30 giorni partono dalla data della mappa»).
+- **Una data sola per tutta l'app** (`dataIscrizioneDi`): conto alla rovescia del primo ordine (regola unica, 073), «Nuovo · N gg»
+  nel Gruppo, linee nuove del Path to Bronze (dal 1° giugno 2026, `lineaNuova`). «Nuovo · N gg» ora segue la stessa finestra della
+  regola unica: compare anche il 30° giorno, «Nuovo · ultimo giorno» (prima spariva un giorno prima del conto del primo ordine).
+- **Versione di prova**: Luca entra senza data; con «Arriva la mappa» (e nel file della mappa di Giulia) la sua «Data di ingresso»
+  inventata è 4 giorni prima del suo primo ingresso nell'app.
+
+**Test**: `tests_rls.sql` (079): all'ingresso la data non si passa più, chi entra fuori dalla mappa non ha data, la propria data non
+si cambia a mano (e nessuno ne ha il permesso), chi entra già nella mappa tiene la data della mappa, le vecchie funzioni non ci
+sono più, qualifica dichiarata = niente percorso, «Inizio» = percorso qualunque sia la data, `partenze()` con la stessa regola;
+aggiornati i controlli che passavano una data all'ingresso (ora la data la mette la «mappa» del test) e «chi non è un nuovo non
+manda avvisi» (ora B, che ha dichiarato il Path to Bronze). Interfaccia: niente data nel modulo d'ingresso (anche con un pin),
+senza mappa niente conto alla rovescia ma la frase sulla data della mappa; aggiornati i passi che scrivevano la data.
+
+**Come tornare indietro**: «Revert» della PR e `079_data_solo_mappa_togli.sql` (le date tolte ai 2 profili di prova e le vecchie
+funzioni non tornano).
+
 ## «La tua struttura reale»: totale e percentuali (10 dicembre 2026, scelte di Stefano, 1 PR, app v179, database non toccato)
 
 - **In alto a destra** della card: i VP di gruppo totali con i decimali e la percentuale, «8.756,73 VP · 21%», e sotto in
