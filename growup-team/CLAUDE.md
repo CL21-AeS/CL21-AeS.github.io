@@ -84,6 +84,11 @@
   vale solo per lo schema, le scelte stanno nel database (078, solo del partner) e si cancellano da sole se la linea esce dalla
   mappa. Nessuna persona in profondità, niente euro, premi o animazioni. Senza la mappa del mese o senza linee la card non c'è;
   si vede anche nella versione semplificata.
+- **La scheda partner si apre sopra la sezione di partenza** (10 dicembre 2026): in alto resta accesa la sezione da cui si è
+  aperta (Oggi, Obiettivo, Persone, Gruppo), in cima «‹ Oggi» / «‹ Obiettivo» / «‹ Il mio gruppo»; chiudendola (anche con Indietro
+  o il gesto) si torna lì allo stesso punto (`st.schedaDa`, `chiudiScheda`). Le schede di Lista e Clienti restano in Persone.
+  **Uno scorrimento di lato dentro un elemento che scorre non fa mai scattare i gesti dell'app** (`scorreDiLato`): ogni nuova
+  tabella o riga che scorre di lato è già coperta, senza `data-no-swipe`.
 - **L'appuntamento in cima a Io** (4 dicembre 2026): un appuntamento di oggi con l'ora (Lista o Clienti) sale in cima quando parte
   il suo promemoria (tra 30 minuti e 2 ore prima), resta in cima a ora passata finché non si tocca Fatto o Più tardi; prima, una
   riga grigia sopra «La prossima cosa». Motivo neutro, mai la stessa persona due volte. Una sola regola: `appuntamentoOggi()`.

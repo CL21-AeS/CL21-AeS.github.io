@@ -1,7 +1,39 @@
 # Growup Team — a che punto siamo
 
-Ultimo aggiornamento: 9 dicembre 2026 (notte). Da leggere all'inizio di ogni nuova sessione con Claude Code.
+Ultimo aggiornamento: 10 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
+
+
+## La scheda partner si apre sopra la sezione di partenza (10 dicembre 2026, segnalazione di Stefano, 1 PR, app v177, database non toccato)
+
+Prima la scheda partner apparteneva al Gruppo: aprendola (da Oggi, Obiettivo, «Da seguire oggi», una notifica) in alto si
+accendeva «Gruppo», in cima c'era «‹ Il mio gruppo», e scorrendo di lato la tabella di «Come arrivarci» fino al bordo scattava
+il gesto «trascina per cambiare scheda»: la scheda si chiudeva e compariva «Il mio gruppo».
+- **La sezione in alto non cambia**: resta accesa quella da cui si è aperta la scheda (Oggi, Obiettivo, Persone o Gruppo;
+  `sezioneAccesa`). Il titolo resta «Scheda partner».
+- **Chiudendo si torna da dove si era partiti, allo stesso punto della pagina**: in cima alla scheda «‹ Oggi» / «‹ Obiettivo» /
+  «‹ Persone» / «‹ Il mio gruppo» (scelta di Stefano: il nome della sezione di partenza, niente X); scendendo lungo le linee
+  «‹ Indietro» e, a destra, il nome della sezione. Il tasto Indietro del telefono e lo scorrimento verso destra fanno lo
+  stesso. La partenza (`st.schedaDa`, lo stato della pagina con lo scorrimento) si ricorda quando si apre la prima scheda;
+  da una scheda all'altra resta quella (`ricordaPartenzaScheda`, `chiudiScheda`). Aperta da altre pagine (Profilo, Analisi)
+  la partenza è il Gruppo, come prima. Solo in memoria. Vale anche per le schede della fotografia di un mese chiuso.
+- **Le schede della Lista e dei clienti restano come prima** (scelta di Stefano): si aprono in Persone.
+- **Uno scorrimento di lato non fa mai scattare i gesti dell'app**: dentro un elemento che scorre di lato davvero (tutte le
+  tabelle `.tab-consigli`: «Come arrivarci», le linee al 21%, il Seguimi della settimana, le tabelle dell'Analisi; lo schema
+  dei frontali; le righe di filtri; e ogni elemento che scorrerà in futuro) il dito fa scorrere quello e basta, anche quando
+  arriva al bordo: niente cambio di sezione, niente foglio che si chiude tirando giù, niente Indietro (`scorreDiLato`, una
+  sola regola, senza elencare gli elementi). Le tabelle hanno anche `overscroll-behavior-x: contain`.
+
+**Test**: nuova sezione 151 (i Valenti a 360 px): da Oggi una persona «La aiuti», in alto resta «Oggi» e in cima «‹ Oggi»; la
+tabella di «Come arrivarci» scorsa fino in fondo a destra e ritorno (due volte, anche oltre il bordo) lascia la scheda aperta e
+ferma; chiusa con «‹ Oggi», con Indietro del telefono e con il gesto verso destra si torna su Oggi allo stesso punto; dal Gruppo
+«‹ Il mio gruppo» allo stesso punto; da Obiettivo (un pallino della struttura) «‹ Obiettivo», «‹ Indietro» scendendo lungo la
+linea, Indietro allo stesso punto; tutti gli elementi che scorrono di lato in Obiettivo, Gruppo e Persone, avanti e indietro
+fino al bordo, non cambiano sezione; in un foglio il dito su un elemento che scorre di lato non chiude il foglio. Aggiornate
+le sezioni 8 e 124 («Il mio gruppo» ora è `scheda-chiudi`). **Anteprime** a 360 px in chiaro e scuro:
+`design/anteprime/151-scheda-da-oggi-*.png` (la cima della scheda), `151-tabella-in-fondo-*.png` (la tabella in fondo a destra).
+
+**Come tornare indietro**: «Revert» della PR. Database non toccato.
 
 
 ## «La tua struttura reale» come una gerarchia che scorre (9 dicembre 2026, scelta di Stefano, 1 PR, app v175–v176, database non toccato)
