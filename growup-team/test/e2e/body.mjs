@@ -211,7 +211,8 @@ await confermaCodice(page, "2000001");   // come dopo l'import della sua upline
 await page.click("button[data-act=vista-gruppo]");
 await page.getByText("Il mio gruppo").first().waitFor();
 check(!(await page.locator(".azioni").count()), "niente barra azioni nella pagina Gruppo");
-check(await page.getByText("Invita un nuovo partner").isVisible(), "invito nella pagina Gruppo");
+check(await page.locator(".card.invita", { hasText:"Inviti in Growup" }).isVisible() && !(await page.locator(".card.invita button[data-act=invita]").count()),
+  "10 dicembre 2026: in fondo al Gruppo la lista degli inviti, senza il pulsante «Invita»");
 check(await page.getByText("Ancora nessuno nel tuo gruppo").isVisible(), "gruppo vuoto");
 check(!(await page.locator("button[data-act=aggiungi]").count()), "niente più + Aggiungi persona");
 await scegliFile(page, "anna.csv", creaCsv(meseFile, [persona(1, "9", "2000001", "BIANCHI, ANNA", "80,00"),
@@ -257,23 +258,20 @@ check(await page.locator(".dati-scheda div", { hasText:"VP personali" }).locator
   && (await page.locator(".mappa-scheda").innerText()).startsWith("VP: mappa del"), "063: nella scheda di Marco i VP della mappa con la data della mappa");
 await azioniScheda(page);
 await page.screenshot({ path: S + "/e2e/11-scheda-gestito.png", fullPage:true });
-// 041: Anna (nella mappa) invita Marco dalla voce «Invita» della pagina Gruppo
-await page.locator("button[data-act=vista-gruppo]").first().click();
+// 041 e 10 dicembre 2026 (scelta di Stefano): Anna invita Marco solo dalla scheda di Marco nel Gruppo, con il codice della mappa
 await page.waitForTimeout(1500);   // finiti i salvataggi in corso: un ridisegno svuoterebbe i campi del foglio
 /* scrive nei campi del foglio e controlla che ci siano ancora (un ridisegno in arrivo li svuoterebbe: si riscrivono) */
 const compila = async campi => { for(let t = 0; t < 4; t++){ for(const [sel, v] of campi) await page.fill(sel, v); await page.waitForTimeout(200);
   const ok = await Promise.all(campi.map(([sel, v]) => page.inputValue(sel).then(x => x === v))); if(ok.every(Boolean)) return; } };
-await page.locator(".card.invita button[data-act=invita]").click();
-await page.locator(".sheet h2", { hasText:"Invita un nuovo partner" }).waitFor();
+await page.locator("button[data-act=invita-partner]").click();
+await page.locator(".sheet h2", { hasText:"Invita Marco Rossi" }).waitFor();
+check(await page.inputValue(".sheet input[name=nome]") === "Marco Rossi" && (await page.locator(".sheet").innerText()).includes("1000001")
+  && !(await page.locator(".sheet input[name=codice_amway]:not([type=hidden]), .sheet input[name=codice_amway2]:not([type=hidden])").count()),
+  "Invita dalla scheda: il nome già scritto, il codice Amway arriva dalla mappa e non si riscrive");
+await compila([[".sheet input[name=nome]", ""]]);
 await page.click(".sheet button.primary");
 check(await page.locator(".sheet .errore").innerText() === "Scrivi nome e cognome della persona.", "Invita: serve il nome");
-await compila([[".sheet input[name=nome]", "Marco Rossi"], [".sheet input[name=codice_amway]", "1000001"], [".sheet input[name=codice_amway2]", "1000010"]]);
-await page.click(".sheet button.primary");
-check(await page.locator(".sheet .errore").innerText() === "I due codici non sono uguali: controllali.", "Invita: i due codici devono essere uguali");
-await compila([[".sheet input[name=nome]", "Marco Rossi"], [".sheet input[name=codice_amway]", "2000001"], [".sheet input[name=codice_amway2]", "2000001"]]);
-await page.click(".sheet button.primary");
-check(await page.locator(".sheet .errore").innerText() === "Con questo codice Amway c'è già qualcuno che usa l'app.", "Invita: non si invita chi usa già l'app");
-await compila([[".sheet input[name=nome]", "Marco Rossi"], [".sheet input[name=codice_amway]", "1000001"], [".sheet input[name=codice_amway2]", "1000001"]]);
+await compila([[".sheet input[name=nome]", "Marco Rossi"]]);
 await page.click(".sheet button.primary");
 await page.locator(".sheet h2", { hasText:"Il link per Marco Rossi" }).waitFor();
 const linkMarco = await page.locator(".sheet .linkbox").innerText();
@@ -284,6 +282,7 @@ check(waMarco.startsWith("Ciao Marco! Sono Anna: ti mando Growup") && waMarco.in
   "Invita: il messaggio per WhatsApp con il nome, i tre passi e il link");
 await page.screenshot({ path: S + "/e2e/21b-invito-link.png" });
 await page.click(".sheet button[data-act=chiudi]");
+await page.click("button[data-act=scheda-chiudi]"); await page.locator(".card.invita").waitFor();   // chiusa la scheda si torna al Gruppo
 const rigaMarco = await page.locator(".card.invita li", { hasText:"Marco Rossi" }).innerText(); check(rigaMarco.includes("Aperto fino al"), "Invita: l'invito è nella lista, aperto " + JSON.stringify(rigaMarco));
 await sync(page);
 await ctx.close();
@@ -831,24 +830,28 @@ check(!(await page.locator(".voci-passi li:not(.fatta) button[data-k=link]").cou
 await ctx.close();
 
 // 14. Invito: anteprima del link, testo con il nome e i tre passi, immagini da inviare
+/* 10 dicembre 2026: si invita solo dalla scheda del Gruppo: una persona inventata nella mappa dell'admin */
+DB.partners.push({ id:"prova-annulla", nome:"Prova Annulla", sponsor_id:"R", stato:"gestito", gestore_id:"R", codice_invito:"PRANXX", codice_amway:"2111111",
+  creato_il:new Date().toISOString() });
 ({ ctx, page } = await apri({}, "#chiave=" + "a".repeat(32)));
 await page.getByText("Ciao Stefano e Alessia").waitFor(); await apriTappa(page);
 check(await page.locator('meta[property="og:image"]').getAttribute("content") === "https://cl21-aes.github.io/growup-team/anteprima.png", "anteprima del link: immagine");
 await page.click("button[data-act=vista-gruppo]");
 const cardInvita = page.locator(".card.invita");
-check(await cardInvita.locator("button[data-act=invita]").isVisible() && !(await cardInvita.locator(".linkbox, a.wa").count()),
-  "041: nella pagina Gruppo il pulsante «Invita», nessun link d'invito generico");
-// un invito si annulla e si rigenera
+check(await cardInvita.isVisible() && !(await cardInvita.locator("button[data-act=invita], .linkbox, a.wa").count()),
+  "10 dicembre 2026: in fondo al Gruppo gli inviti, senza «Invita» e senza link d'invito generico");
+// un invito (dalla scheda del Gruppo) si annulla e si rigenera
 await page.waitForTimeout(1000);
-await cardInvita.locator("button[data-act=invita]").click();
-await page.locator(".sheet h2", { hasText:"Invita un nuovo partner" }).waitFor();
-await compila([[".sheet input[name=nome]", "Prova Annulla"], [".sheet input[name=codice_amway]", "2111111"], [".sheet input[name=codice_amway2]", "2111111"]]);
+await page.locator(".albero.struttura li", { hasText:"Prova Annulla" }).first().locator("button[data-act=apri-scheda]").first().click();
+await page.locator("button[data-act=invita-partner]").click();
+await page.locator(".sheet h2", { hasText:"Invita Prova Annulla" }).waitFor();
 await page.click(".sheet button.primary");
 await page.locator(".sheet h2", { hasText:"Il link per Prova Annulla" }).waitFor();
 const linkAnnulla = await page.locator(".sheet .linkbox").innerText();
 const waR = decodeURIComponent((await page.locator(".sheet a.btn.wa").getAttribute("href")).replace("https://wa.me/?text=", ""));
 check(waR.startsWith("Ciao Prova! Siamo Stefano e Alessia: ti mandiamo Growup") && waR.includes("3. Installa l'app"), "invito: nome, tre passi e link");
 await page.click(".sheet button[data-act=chiudi]");
+await page.click("button[data-act=scheda-chiudi]"); await cardInvita.waitFor();
 await cardInvita.locator("li", { hasText:"Prova Annulla" }).locator("button[data-act=annulla-invito]").click();
 await page.getByText("Invito annullato").waitFor();
 check((await cardInvita.locator("li", { hasText:"Prova Annulla" }).innerText()).includes("Annullato"), "041: l'invito annullato resta nella lista come «Annullato»");
@@ -864,7 +867,7 @@ await ctxVecchio.page.getByText("Link non valido").waitFor(); check(true, "041: 
 await ctxVecchio.ctx.close();
 check(await page.locator("button[data-act=condividi-immagine]").count() === 2, "invito: due immagini da inviare");
 check((await page.evaluate(async () => (await fetch("invito-stato.png")).status)) === 200, "immagine per lo stato pubblicata");
-await page.locator(".card", { hasText:"Invita un nuovo partner" }).screenshot({ path: S + "/e2e/21-invito.png" });
+await cardInvita.screenshot({ path: S + "/e2e/21-invito.png" });
 await ctx.close();
 
 // 15. Trascinare il dito: Io ⇄ Gruppo
@@ -1196,9 +1199,8 @@ await page.click(".sheet label.chip:has-text('Partner')");
 check(await page.locator(".sheet div[data-per-esito=partner]").isVisible(), "Partner: c'è la prossima cosa");
 await page.click(".sheet button:has-text('Salva')");
 await page.getByText("Chiusura · Partner segnato").waitFor();
-await page.click("button[data-act=invita]:has-text('Invitalo in Growup')");
-check(await page.locator(".sheet input[name=nome]").inputValue() === "Luigi Verdi", "041: Partner: «Invitalo in Growup» apre Invita con il nome già scritto");
-await page.click(".sheet button[data-act=chiudi]");
+check(!(await page.locator("button[data-act=invita], button[data-act=invita-partner]").count()),
+  "10 dicembre 2026: nella scheda della Lista niente «Invitalo in Growup» (si invita solo dalla scheda del Gruppo)");
 await sync(page);
 const pianiDopo = DB.activities.filter(a => a.partner_id === "R" && a.tipo === "piano").length;
 await page.locator(".card", { hasText:"I passi" }).locator("li", { hasText:"Piano" }).locator("button[data-act=togli-passo]").click();
@@ -3959,8 +3961,9 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.click("button[data-act=vista-gruppo]");
   await page.locator(".albero.struttura li", { hasText:"Gino Mappa" }).locator("button[data-act=apri-scheda]").click();
   await ps.waitFor();
-  check((await ps.innerText()).includes("0 / 50 VP") && (await ps.innerText()).includes("restano 24 giorni") && await ps.locator("button[data-act=invita]").isVisible(),
-    "scheda senza app: il primo ordine e «Invitalo in Growup»");
+  check((await ps.innerText()).includes("0 / 50 VP") && (await ps.innerText()).includes("restano 24 giorni")
+    && !(await ps.locator("button[data-act=invita]").count()) && await page.locator("button[data-act=invita-partner]").isVisible(),
+    "scheda senza app: il primo ordine; «Invitalo in Growup» in cima alla scheda, non nella card del primo ordine");
   check(!errori.length, "sponsor: nessun errore nella pagina");
   await ctx.close();
   // l'avviato tolto torna se va avanti: importa la sua mappa, e ha finito «Per iniziare»
@@ -5498,7 +5501,7 @@ for(const tema of ["light", "dark"]){
 //     «Il mio mese», niente promemoria dell'import.
 //     Punto 2, Obiettivo: restano l'obiettivo, la riga della tappa che vale la cifra e «La prossima tappa»; il percorso
 //     fino a Diamante e «Come arrivarci» dietro «Vedi tutto il percorso». Persone non cambia.
-//     Punto 3, Gruppo: restano «Invita» e «Qui vedrai le persone che inviterai.»; con almeno un partner sotto (nella mappa,
+//     Punto 3, Gruppo: restano gli inviti e «Qui vedrai le persone del tuo gruppo quando importi la tua mappa…» (10 dicembre 2026); con almeno un partner sotto (nella mappa,
 //     in attesa o un suo nuovo in partenza) il Gruppo si vede intero.
 //     Punto 4, Profilo e uscita: 079, chi dichiara almeno il 3% (anche Path to Bronze) non è nel percorso e ha tutta l'app;
 //     dopo i 30 giorni, una volta sola, «Da oggi vedi tutta l'app.». La festa: sez. 61.
@@ -5573,14 +5576,14 @@ for(const tema of ["light", "dark"]){
       && !(await page.locator(".card.prossima-tappa").count()), chi + ", Obiettivo: tutto il percorso in vista, come prima");
     await page.click("button[data-act=vista-io]");
   };
-  const FRASE = "Qui vedrai le persone che inviterai.";
+  const FRASE = "Qui vedrai le persone del tuo gruppo quando importi la tua mappa";
   const gruppoSemplice84 = async (chi, foto) => {
     await page.click("button[data-act=vista-gruppo]"); await page.locator(".card.invita").waitFor();
     check(await page.locator(".card.gruppo-semplice", { hasText:FRASE }).isVisible(), chi + ", Gruppo: la frase «" + FRASE + "»");
     check(!(await page.locator(".albero.struttura").count()) && !(await page.locator(".card .eyebrow", { hasText:"Preferiti" }).count())
       && !(await page.locator(".card.in-attesa, .nuovi-partenza").count()) && !(await page.getByText("Storico del gruppo").count())
       && !(await page.locator(".mappa-gruppo").count()), chi + ", Gruppo: niente struttura, preferiti, in attesa, storico del gruppo");
-    check(await page.locator(".card.invita").count() === 1, chi + ", Gruppo: «Invita» c'è");
+    check(await page.locator(".card.invita").count() === 1, chi + ", Gruppo: gli inviti ci sono");
     if(foto) await foto84(foto);
     await page.click("button[data-act=vista-io]");
   };
@@ -8463,28 +8466,22 @@ async function tavola(path, ritagli, scuro){
   togliChiusi();
 }
 
-// 112. Scheda di una persona chiusa come Partner (27 novembre 2026, richiesta di Stefano): «Invitalo in Growup» è il pulsante
-//      principale (pesca, primary) e sta sopra «Segna un passo · Nota», che diventa normale. Per Partner e Cliente niente «Manda
-//      le 8 domande (Target)»; se l'invito Target è già collegato la riga «Target: …» resta. Gli altri come prima.
+// 112. Scheda di una persona chiusa come Partner (27 novembre 2026, richiesta di Stefano). Dal 10 dicembre 2026 (scelta di Stefano)
+//      nella scheda della Lista non c'è più «Invitalo in Growup» (si invita solo dalla scheda del Gruppo): «Segna un passo · Nota» è
+//      di nuovo il pulsante principale. Per Partner e Cliente niente «Manda le 8 domande (Target)»; se l'invito Target è già
+//      collegato la riga «Target: …» resta. Gli altri come prima.
 {
   preparaChiusi();
   ({ ctx, page } = await apriChiusi());
   const ordine = async () => page.locator("#app .card").first().locator("button[data-act=invita], button[data-act=passo]")
     .evaluateAll(l => l.map(b => b.dataset.act + (b.classList.contains("primary") ? ":primary" : "")));
   await schedaChiusi(page, "Anna Partner");
-  check(JSON.stringify(await ordine()) === JSON.stringify(["invita:primary", "passo"]), "Partner: «Invitalo in Growup» principale e sopra, «Segna un passo» normale (" + (await ordine()).join(", ") + ")");
-  const inv = page.locator("button[data-act=invita]");
-  check((await inv.innerText()).trim() === "Invitalo in Growup" && !(await inv.evaluate(b => b.classList.contains("wa")))
-    && await inv.evaluate(b => { const x = document.createElement("i"); x.style.color = "var(--azione)"; document.body.append(x);
-      const c = getComputedStyle(x).color; x.remove(); return getComputedStyle(b).backgroundColor === c; }), "«Invitalo in Growup» è pesca (il colore dell'azione principale)");
-  check((await page.locator("button[data-act=passo]").innerText()).trim() === "Segna un passo · Nota", "sotto: «Segna un passo · Nota»");
+  check(JSON.stringify(await ordine()) === JSON.stringify(["passo:primary"]), "Partner: niente «Invitalo in Growup», «Segna un passo» principale (" + (await ordine()).join(", ") + ")");
+  check((await page.locator("button[data-act=passo]").innerText()).trim() === "Segna un passo · Nota", "«Segna un passo · Nota»");
   check(!(await page.locator("button[data-act=target-da-persona]").count()), "Partner senza invito Target: niente «Manda le 8 domande (Target)»");
   check(!(await aCapoIn(page.locator("#app .card").first(), "button, .chiusura-persona")).length, "Partner: a 360 px nessun pulsante va a capo");
-  await inv.click();
-  check(await page.locator(".sheet input[name=nome]").inputValue() === "Anna Partner", "«Invitalo in Growup» apre Invita con il nome già scritto");
-  await page.click(".sheet button[data-act=chiudi]");
   await schedaChiusi(page, "Bruno Completo");
-  check(JSON.stringify(await ordine()) === JSON.stringify(["invita:primary", "passo"]), "Bruno (Partner con tutti i passi): stesso ordine");
+  check(JSON.stringify(await ordine()) === JSON.stringify(["passo:primary"]), "Bruno (Partner con tutti i passi): stesso ordine");
   check(/^Target: in attesa/.test((await page.locator("#app .card").first().getByText(/^Target:/).innerText()).trim())
     && !(await page.locator("button[data-act=target-da-persona]").count()), "Partner con l'invito Target già collegato: la riga «Target: …» resta");
   for(const nome of ["Carla No", "Dino Nonora", "Elsa Piano"]){
@@ -10029,7 +10026,7 @@ const controllaModello = async (pg, chi, vp) => {
   // in attesa: come prima
   await scheda("Ugo Attesa");
   check((await ps.innerText()).includes("— / 50 VP") && (await ps.innerText()).includes("restano 16 giorni") && await ps.locator(".bar").count() === 1
-    && await ps.locator("button[data-act=invita]").isVisible(), "127: in attesa come prima: VP / 50, barra, «restano 16 giorni», «Invitalo in Growup»");
+    && await page.locator("button[data-act=invita-partner]").isVisible(), "127: in attesa come prima: VP / 50, barra, «restano 16 giorni», «Invitalo in Growup» in cima alla scheda");
   check(!(await aCapo()).length, "127: in attesa a 360 px i numeri su una riga");
   await foto("In attesa");
   // i giorni (10 dicembre 2026, scelta di Stefano): mai pesca; neutri, a 7 giorni o meno «!» e ambra
@@ -12011,8 +12008,9 @@ const controllaModello = async (pg, chi, vp) => {
   await c.close();
 }
 
-// 154. La Lista collegata alla mappa tramite l'invito (10 dicembre 2026, punto 3 di Stefano): «Invitalo in Growup» dalla scheda di
-//      un contatto della Lista crea un invito che ricorda il contatto. Se il codice Amway è di una persona della propria downline
+// 154. La Lista collegata alla mappa tramite l'invito (10 dicembre 2026, punto 3 di Stefano): un invito che ricorda un contatto
+//      della Lista (crea_invito con la persona; dal 10 dicembre 2026 nell'app non c'è più il pulsante nella Lista: qui si chiama
+//      direttamente, in attesa di decidere con Stefano come collegare la Lista). Se il codice Amway è di una persona della propria downline
 //      nella mappa, il contatto prende la sua data di iscrizione (solo dalla mappa); vale l'ultimo invito; un codice fuori dalla
 //      propria struttura non dice niente; l'upline non vede né il contatto né il collegamento. Nomi e codici inventati.
 {
@@ -12025,13 +12023,9 @@ const controllaModello = async (pg, chi, vp) => {
       mappa_mese:mese, data_iscrizione:"2026-11-20", confermato_il:ora, creato_il:ora }]);
   const err = []; ({ ctx, page } = await apriChiusi()); page.on("pageerror", e => err.push(String(e)));
   const invita = async codice => {
-    await schedaChiusi(page, "Anna Partner");
-    await page.click("button[data-act=invita]:has-text('Invitalo in Growup')");
-    await page.locator(".sheet input[name=codice_amway]").waitFor(); await page.waitForTimeout(500);   // il foglio finisce di disegnarsi
-    for(let i = 0; i < 3 && await page.locator(".sheet input[name=codice_amway]").inputValue() !== codice; i++){
-      await page.fill(".sheet input[name=codice_amway]", codice); await page.fill(".sheet input[name=codice_amway2]", codice); await page.waitForTimeout(200); }
-    await page.click(".sheet button.primary"); await page.locator(".sheet h2", { hasText:"Il link per" }).waitFor();
-    await page.click(".sheet [data-act=chiudi]").catch(() => {}); await page.waitForTimeout(300); };
+    await page.evaluate(([c, p]) => GROWUP_TEST.api.creaInvito("Anna Partner", c, p).then(async () => { GROWUP_TEST.st.invitiMiei = await GROWUP_TEST.api.inviti() || []; })
+      .then(() => GROWUP_TEST.caricaListaPartner()), [codice, idChiusi(10)]);
+    await page.waitForTimeout(300); };
   const lp = () => page.evaluate(() => JSON.parse(JSON.stringify(GROWUP_TEST.st.listaPartner || {})));
   check(!Object.keys(await lp()).length, "154: senza inviti dalla Lista nessun collegamento");
   await invita("7970030");
@@ -12232,6 +12226,63 @@ const controllaModello = async (pg, chi, vp) => {
   check(!err.length, "156: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
   await ctx.close();
   DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1560000"));
+}
+
+// 157. Si invita solo dalla scheda del Gruppo (10 dicembre 2026, scelta di Stefano): «Invitalo in Growup» in cima alla scheda di una
+//      persona della propria mappa che non usa l'app; il foglio ha il nome già scritto e il codice Amway della mappa, che non si
+//      riscrive. Niente pulsante per sé stessi né per chi usa l'app; in fondo al Gruppo solo «I tuoi inviti». Anteprime a 360 px
+//      in chiaro e scuro, con un nome lungo. Nomi e codici inventati. Il telefono è al 4 dicembre 2026.
+{
+  const id = n => "a1570000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const ora = "2026-12-04T08:00:00.000Z", chiave = "d7".repeat(16), pid = id(1);
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1570000"));
+  DB.partners.push({ id:pid, nome:"Teo Invita", sponsor_id:"R", stato:"attivo", codice_invito:"TI157X", codice_amway:"7957001", chiave,
+    privacy_accettata_il:"2025-01-01T10:00:00.000Z", confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-01T10:00:00.000Z",
+    ultimo_aggiornamento:ora, data_iscrizione:"2024-01-10", percentuale_iniziale:9 });
+  DB.partners.push({ id:id(11), nome:"Massimiliano Bartolomeo Castellani", sponsor_id:pid, stato:"gestito", gestore_id:pid, codice_amway:"7957011",
+    mappa_mese:"2026-12-01", partenza_confermata_il:ora, creato_il:"2026-10-01T10:00:00.000Z", data_iscrizione:"2026-11-20" });
+  DB.partners.push({ id:id(12), nome:"Rina Conapp", sponsor_id:pid, stato:"attivo", codice_invito:"RC157X", codice_amway:"7957012", chiave:"d8".repeat(16),
+    privacy_accettata_il:"2025-01-01T10:00:00.000Z", confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-01T10:00:00.000Z",
+    ultimo_aggiornamento:ora, data_iscrizione:"2025-03-10", mappa_mese:"2026-12-01" });
+  const err = [];
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio:new Date("2026-12-04T10:00:00+01:00") }, "#chiave=" + chiave));
+  page.on("pageerror", e => err.push(String(e)));
+  await page.locator(".testata h1").waitFor(); await page.waitForTimeout(300);
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  const gruppo = async () => { await page.click("button[data-act=vista-gruppo]"); await page.locator(".albero.struttura").first().waitFor(); await page.waitForTimeout(200); };
+  const apriS = async nome => { await gruppo(); await page.locator(".albero.struttura").first().locator("li", { hasText:nome }).first()
+    .locator("button[data-act=apri-scheda]").first().click(); await page.locator(".schede-scheda").waitFor(); await page.waitForTimeout(150); };
+  await gruppo();
+  check(!(await page.locator("button[data-act=invita]").count()) && (await page.locator(".card.invita").innerText()).includes("apri la sua scheda qui nel Gruppo"),
+    "157: in fondo al Gruppo niente «Invita»: il testo dice di aprire la scheda");
+  const ritagli = { light:[], dark:[] };
+  const foto = async (titolo, loc) => { for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(100);
+    const b = await loc.boundingBox();
+    ritagli[tema].push({ titolo, png:await page.screenshot({ clip:{ x:0, y:Math.max(0, b.y - 8), width:360, height:Math.min(780, b.height + 16) }, fullPage:true }) }); }
+    await page.emulateMedia({ colorScheme:"light" }); };
+  await foto("Gruppo · in fondo gli inviti, senza «Invita»", page.locator(".card.invita"));
+  await apriS("Rina Conapp");
+  check(!(await page.locator("button[data-act=invita-partner]").count()), "157: chi usa l'app: niente «Invitalo in Growup»");
+  await apriS("Massimiliano Bartolomeo Castellani");
+  const bt = page.locator("button[data-act=invita-partner]");
+  check(await bt.isVisible() && (await bt.innerText()).trim() === "Invitalo in Growup" && await bt.evaluate(b => b.classList.contains("primary")),
+    "157: nella scheda di chi non usa l'app «Invitalo in Growup», azione principale");
+  check(await bt.evaluate(b => b.getBoundingClientRect().height < 60 && b.getBoundingClientRect().right <= 360), "157: il pulsante sta su una riga a 360 px");
+  await foto("Scheda del Gruppo · nome lungo", page.locator("#app .card").first());
+  await bt.click(); await page.locator(".sheet h2", { hasText:"Invita Massimiliano Bartolomeo Castellani" }).waitFor(); await page.waitForTimeout(200);
+  check(await page.inputValue(".sheet input[name=nome]") === "Massimiliano Bartolomeo Castellani" && (await page.locator(".sheet").innerText()).includes("7957011")
+    && await page.locator(".sheet input[name=codice_amway][type=hidden]").count() === 1, "157: il foglio: nome già scritto, codice della mappa fisso");
+  await foto("Il foglio «Invita»", page.locator(".sheet"));
+  await page.click(".sheet button.primary"); await page.locator(".sheet h2", { hasText:"Il link per Massimiliano" }).waitFor();
+  await sync(page);
+  const inv = DB.invitiP.filter(i => i.creato_da === pid);
+  check(inv.length === 1 && inv[0].codice_amway === "7957011" && !inv[0].persona_id, "157: l'invito ha il codice della mappa");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "157: a 360 px niente esce di lato");
+  await tavola(S + "/e2e/157-invita-gruppo-light.png", ritagli.light); await tavola(S + "/e2e/157-invita-gruppo-dark.png", ritagli.dark, true);
+  check(!err.length, "157: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await ctx.close();
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1570000"));
+  DB.invitiP = DB.invitiP.filter(i => i.creato_da !== pid);
 }
 
 await browser.close();
