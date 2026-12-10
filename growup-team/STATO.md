@@ -4,6 +4,29 @@ Ultimo aggiornamento: 10 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## La tabella di «Come arrivarci» più leggibile (10 dicembre 2026, scelta di Stefano, 1 PR, app v178, database non toccato)
+
+La tabella delle linee in «Come arrivarci» (scheda partner e, la stessa, nella pagina Obiettivo) resta scorrevole di lato
+(`.tab-consigli.arrivarci`, `misuraTabelle`):
+- **Colonne numeriche**: intestazione e numeri centrati sulla stessa colonna, cifre a larghezza fissa (`tabular-nums`),
+  intestazioni su una riga sola.
+- **«Linea» resta ferma** mentre si scorre a destra (colonna `sticky`); quando la tabella è scorsa compare sul suo bordo
+  un'ombra leggera (una sfumatura disegnata con `::after`, perché le celle di una tabella a bordi uniti non disegnano
+  `box-shadow`; colore `--ombra-ferma`, più scura nel tema scuro per vedersi). Il nome lungo si taglia con «…» a 130 px.
+- **Sfumatura a destra** finché la tabella continua (`.scorre`, tolta in fondo, `.in-fondo`), come lo schema dei frontali.
+- **«manca» in ambra** (`--giallo`, il colore fisso di «attenzione», contrasto AA in chiaro e scuro) al posto del rosso.
+  Nessun colore nuovo.
+- Con «riduci animazioni» l'ombra compare senza dissolvenza.
+
+**Test**: nuova sezione 152 (la scheda di Ornella dei Valenti a 360 px, chiaro e scuro): da «Linea» a «manca», scarto tra
+intestazione e numeri al massimo 1,5 px in ogni colonna (anche scorrendo), cifre davvero a larghezza fissa, intestazioni su
+una riga, all'inizio niente ombra e bordo destro sfumato, scorrendo «Linea» ferma con l'ombra, in fondo niente sfumatura,
+«manca» in ambra e mai in rosso con contrasto AA. **Anteprime** a 360 px in chiaro e scuro:
+`design/anteprime/152-tabella-inizio-*.png`, `152-tabella-scorsa-*.png`, `152-tabella-fondo-*.png`.
+
+**Come tornare indietro**: «Revert» della PR. Database non toccato.
+
+
 ## La scheda partner si apre sopra la sezione di partenza (10 dicembre 2026, segnalazione di Stefano, 1 PR, app v177, database non toccato)
 
 Prima la scheda partner apparteneva al Gruppo: aprendola (da Oggi, Obiettivo, «Da seguire oggi», una notifica) in alto si

@@ -1253,7 +1253,7 @@ function render(){
   applicaRicerca();
   filtroInVista();
   muoviDopo(prima);
-  misuraStruttura();
+  misuraStruttura(); misuraTabelle();
   aggiornaPreviste();
   allineaStoria();
   /* 065: aperto dal tocco su un avviso, la scheda non si poteva aprire: si va a «I tuoi nuovi in partenza» */
@@ -2081,6 +2081,22 @@ function vStrutturaReale(){
     </div>
   </div>`;
 }
+/* La tabella di «Come arrivarci» (10 dicembre 2026, scelta di Stefano): se scorre di lato, il bordo destro sfuma finché la
+   tabella continua (.scorre, tolta .in-fondo) e, scorsa, la colonna «Linea» ferma ha un'ombra leggera sul bordo (.scorsa).
+   Dopo ogni disegno, aprendo «Come arrivarci», scorrendo e girando lo schermo. */
+function misuraTabella(t){
+  const fine = t.scrollLeft + t.clientWidth >= t.scrollWidth - 2;
+  t.classList.toggle("scorre", t.scrollWidth > t.clientWidth + 1);
+  t.classList.toggle("in-fondo", fine);
+  t.classList.toggle("scorsa", t.scrollLeft > 1);
+}
+function misuraTabelle(){
+  for(const t of document.querySelectorAll("#app .tab-consigli.arrivarci")){
+    if(!t.dataset.ascolta){ t.dataset.ascolta = "1"; t.addEventListener("scroll", () => misuraTabella(t), { passive:true }); }
+    misuraTabella(t);
+  }
+}
+window.addEventListener("resize", () => misuraTabelle());
 /* dopo ogni disegno: la riga scorre solo se le linee non stanno nello schermo (allora il bordo destro sfuma e sotto c'è
    «N linee frontali · scorri →»); arrivati in fondo il bordo non sfuma più. Parte sempre da sinistra. */
 function misuraStruttura(){
@@ -2329,10 +2345,11 @@ function vComeArrivarci(pid, chi){
         ${chi === "io" ? "ne hai" : "ne ha"} ${num(s.personali)}${s.personali >= vpp ? " ✓" : `, mancano ${num(vpp - s.personali)}`}</p>` : "";
   const cella = v => `<td class="num">${v == null ? "–" : num(v)}</td>`;
   const an = !!s.annuale;   // da Argento a Platino: la % della linea al posto di "manca"
-  const tabella = s.linee.length ? `<div class="tab-consigli"><table>
+  /* la tabella scorre di lato: «Linea» resta ferma, colonne numeriche centrate, «manca» in ambra (misuraTabelle, 10 dicembre 2026) */
+  const tabella = s.linee.length ? `<div class="tab-consigli arrivarci"><table>
       <thead><tr><th>Linea</th>${an ? "<th>%</th>" : ""}<th>VP</th><th>persone</th><th>a 0</th><th>&lt; 50</th><th>50-99</th><th>100-199</th><th>200+</th><th>VP medio</th>${an ? "" : "<th>manca</th>"}</tr></thead>
       <tbody>${s.linee.map(l => { const f = l.fasce || [];
-        return `<tr><td>${esc(l.nome)}</td>${an ? `<td class="num">${l.pct ? l.pct + "%" : "–"}</td>` : ""}${cella(l.vp)}${cella(l.persone)}${cella(l.zero)}${cella(f[0])}${cella(f[1])}${cella(f[2])}${cella(f[3])}${cella(l.media)}
+        return `<tr><td><span class="arrivarci-nome">${esc(l.nome)}</span></td>${an ? `<td class="num">${l.pct ? l.pct + "%" : "–"}</td>` : ""}${cella(l.vp)}${cella(l.persone)}${cella(l.zero)}${cella(f[0])}${cella(f[1])}${cella(f[2])}${cella(f[3])}${cella(l.media)}
         ${an ? "" : `<td class="num${l.manca ? " sotto" : ""}">${l.manca ? num(l.manca) + " VP" : "✓"}</td>`}</tr>`; }).join("")}</tbody>
     </table></div>` : "";
   const aperto = st.consigliAperti.has(pid);
@@ -7380,7 +7397,7 @@ Object.assign(MODULI, {
 
 /* "Come arrivarci" aperto o chiuso: lo ricordo, perché la pagina si ridisegna */
 document.addEventListener("toggle", e => { const d = e.target;
-  if(d && d.classList && d.classList.contains("consigli")) d.open ? st.consigliAperti.add(d.dataset.id) : st.consigliAperti.delete(d.dataset.id); }, true);
+  if(d && d.classList && d.classList.contains("consigli")){ d.open ? st.consigliAperti.add(d.dataset.id) : st.consigliAperti.delete(d.dataset.id); if(d.open) misuraTabelle(); } }, true);
 document.addEventListener("input", e => { if(e.target && e.target.id === "ct-libero" && st.ct) st.ct.libero = e.target.value; });
 
 /* ---- 11d. Persone: i Clienti (dalla mini app "Clienti e Riordini") ----
