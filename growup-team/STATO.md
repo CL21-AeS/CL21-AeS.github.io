@@ -14,8 +14,22 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 - **Scelte di Stefano**: nel Gruppo l'etichetta «Nuovo · restano N gg» resta intera sotto il nome quando accanto non c'è posto
   («va bene così»); nella card «Il primo ordine» della scheda partner i giorni non sono più pesca: neutri, «!» e ambra a 7
   giorni o meno (app v184, `.giorni-ordine`, sezione 127 dei test).
-- **Aperto**: come collegare la Lista alla mappa adesso che dalla Lista non si invita più (vedi sotto). Il database (080) e la
-  scheda della Lista («✓ Partner dal …») restano pronti: valgono per gli inviti già fatti dalla Lista.
+- **Il collegamento Lista ↔ mappa è tolto** (sotto, «La Lista senza i Partner»): chi inizia l'attività si segue nel Gruppo
+  («I miei nuovi», PR successiva).
+
+## La Lista senza i Partner (10 dicembre 2026, scelta di Stefano, app v186, migrazione 081 da applicare)
+
+«La lista con tutti i nomi dopo un po' diventa un casino… Le persone che iniziano l'attività dovrebbero essere in una sezione a
+parte»: chi inizia si segue nel Gruppo («I miei nuovi», PR successiva), la Lista resta per chi deve ancora decidere.
+- **Lista**: chi è chiuso come Partner non si vede più in «Tutti» né in «Chiusi»; c'è un filtro nuovo, **«Partner · N»**, l'ultimo
+  della riga (sono i propri contatti chiusi come Partner, cioè sponsorizzati da sé). La scheda della Lista dice solo «✓ Partner».
+- **Tolto il collegamento Lista ↔ mappa** (punti 3 e 4 di oggi): niente più «✓ Partner dal [data]» con la riga del primo ordine
+  nella scheda della Lista, niente `st.listaPartner`, `rigaOrdineLista`, `caricaListaPartner`; `api.creaInvito(nome, codice)`.
+- **Database (081)**: toglie la 080 (`lista_partner()`, `inviti.persona_id`, `crea_invito` con il contatto). L'app nuova chiama
+  `crea_invito` con nome e codice: funziona prima e dopo la 081, quindi l'ordine non conta.
+**Test**: `sh test/db.sh` (controlli «081» al posto di «080»); interfaccia: sezione 155 nuova (Lista, filtri, scheda, anteprime
+`155-lista-partner-light/dark.png`), tolta la 154, aggiornate le sezioni dei filtri della Lista.
+**Per tornare indietro**: `supabase/081_togli_lista_invito_togli.sql`, poi Revert della PR.
 
 ## Si invita solo dalla scheda del Gruppo (10 dicembre 2026, scelta di Stefano, app v185, database non toccato)
 
@@ -43,7 +57,7 @@ colori (!, ✓, parole). L'etichetta non va mai a capo; se accanto al nome non c
 **Test**: sezione 156 (anteprime `156-gruppo-nuovo-light/dark.png`, con nomi lunghi inventati), sezione 63 aggiornata.
 **Per tornare indietro**: Revert della PR.
 
-## La scheda della Lista di un Partner (10 dicembre 2026, decisione di Stefano, PR del punto 4, app v182, nessuna migrazione)
+## (Tolto con la v186) La scheda della Lista di un Partner (10 dicembre 2026, PR del punto 4, app v182)
 
 Nella scheda della Lista di un contatto chiuso come Partner la riga di chiusura (`rigaChiusura`) non usa più il giorno del passo
 di chiusura:
@@ -58,7 +72,7 @@ di chiusura:
 - **Test**: sezione 155 (anteprime `155-lista-partner-light/dark.png`), sezioni 110 e 113 aggiornate.
 - **Per tornare indietro**: Revert della PR.
 
-## La Lista collegata alla mappa tramite l'invito (10 dicembre 2026, decisione di Stefano, PR del punto 3, app v181, migrazione 080 da applicare)
+## (Tolto con la 081) La Lista collegata alla mappa tramite l'invito (10 dicembre 2026, PR del punto 3, app v181, migrazione 080)
 
 **Cosa fa**: «Invitalo in Growup» dalla scheda di un contatto della Lista (chiuso come Partner) crea un invito che ricorda da quale
 contatto parte (`inviti.persona_id`). Nessun campo nuovo da compilare: conta il codice Amway che si scrive in Invita.

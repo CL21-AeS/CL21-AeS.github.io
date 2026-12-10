@@ -185,6 +185,9 @@ Nel progetto: **SQL Editor → New query**. Incolla e lancia, **in quest'ordine*
      contatto (`inviti.persona_id`, non si legge dal telefono). `lista_partner()` dà, solo per i propri contatti, la persona
      della propria downline nella mappa con quel codice Amway (l'ultimo invito vale) e la sua data di iscrizione; mai sé
      stessi, l'upline o altre linee. Per toglierla: `supabase/080_lista_e_invito_togli.sql`
+41ž. `supabase/081_togli_lista_invito.sql` — toglie la 080 (10 dicembre 2026): si invita solo dalla scheda del Gruppo e chi
+     inizia si segue nel Gruppo; `crea_invito(nome, codice)` come prima, niente `lista_partner()` né `inviti.persona_id`.
+     Per rimettere la 080: `supabase/081_togli_lista_invito_togli.sql`
 41n. `supabase/055b_contatti_cron.sql` — l'attività pianificata della cancellazione, ogni notte (solo su Supabase, come la 050b)
 42. `supabase/010_etichette.sql` — le soglie delle etichette del gruppo (Non aggiorna, Contatti / Piani / VP sotto soglia)
 20. `supabase/006b_chiusura_pianificata.sql` — non serve più: dal 4 dicembre 2026 non c'è un termine del giorno 5 (075b la ferma)

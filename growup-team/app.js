@@ -42,13 +42,7 @@ function creaApi(){
     /* 041: l'invito personale. Senza accesso si chiede solo se il link è aperto (e i nomi, solo se lo è) */
     invitoAperto: codice => q(sb.rpc("invito_aperto", { p_codice:codice })),
     inviti:       () => q(sb.from("inviti").select("id,nome,codice_amway,creato_il,scade_il,annullato_il,usato_il,usato_da").order("creato_il", { ascending:false })),
-    /* 080: dalla scheda di un contatto della Lista l'invito ricorda il contatto (p_persona); finché la 080 non è applicata
-       (PGRST202, funzione con quel parametro non trovata) l'invito si fa lo stesso, senza il contatto */
-    creaInvito:   async (nome, codice, persona) => {
-      if(persona){ const { data, error } = await sb.rpc("crea_invito", { p_nome:nome, p_codice_amway:codice, p_persona:persona });
-        if(!error) return data; if(error.code !== "PGRST202") throw error; }
-      return q(sb.rpc("crea_invito", { p_nome:nome, p_codice_amway:codice })); },
-    listaPartner: () => q(sb.rpc("lista_partner")),
+    creaInvito:   (nome, codice) => q(sb.rpc("crea_invito", { p_nome:nome, p_codice_amway:codice })),
     /* 052: solo admin, nel gruppo di un Platino che non usa l'app: sotto di lui (sotto) o sopra chi usa l'app (sopraDi) */
     creaInvitoPlatino: (nome, codice, sotto, sopraDi) => q(sb.rpc("crea_invito_platino",
       { p_nome:nome, p_codice_amway:codice, p_sotto:sotto || null, p_sopra_di:sopraDi || null })),
@@ -241,8 +235,6 @@ const st = {
   invitoFatto: null,      // { nome, codice, scade_il }: il link appena creato o rigenerato (si vede solo adesso)
   invitaNome: "",         // il nome già scritto nel foglio «Invita» (dalla scheda del Gruppo)
   invitaCodice: null,     // 10 dicembre 2026: il codice Amway dalla mappa (scheda del Gruppo), non si riscrive
-  invitaPersona: null,    // 080: il contatto della Lista da cui parte l'invito (l'invito lo ricorda)
-  listaPartner: {},       // 080: contatto della Lista → { partner_id, data_iscrizione } (solo la mia downline nella mappa)
   invitoRiserva: null,    // l'invito lasciato per "entra con il tuo link": si può tornare indietro
   struttura: [],          // io e la mia downline
   accessi: new Map(),     // chi è da confermare o bloccato, tra chi vedo
@@ -4927,8 +4919,8 @@ const AZIONI = {
   "obiettivo-mese"(){ st.errore = ""; st.sheet = "obiettivo-mese"; render(); },
   importa(){ st.imp = null; st.errore = ""; st.sheet = "importa"; render(); },
   "invita-partner"(el){ const p = st.struttura.find(x => x.id === el.dataset.id); if(!invitabile(p)) return;
-    st.invitaNome = p.nome; st.invitaCodice = p.codice_amway; st.invitaPersona = null; st.invitaPlatino = null; st.errore = ""; st.sheet = "invita"; render(); focusSheet(); },
-  "invita-platino"(el){ st.invitaNome = ""; st.invitaCodice = null; st.invitaPersona = null; st.errore = ""; st.sheet = "invita";
+    st.invitaNome = p.nome; st.invitaCodice = p.codice_amway; st.invitaPlatino = null; st.errore = ""; st.sheet = "invita"; render(); focusSheet(); },
+  "invita-platino"(el){ st.invitaNome = ""; st.invitaCodice = null; st.errore = ""; st.sheet = "invita";
     st.invitaPlatino = { sotto:el.dataset.sotto || null, sopra:el.dataset.sopra || null, titolo:el.dataset.titolo || "" }; render(); focusSheet(); },
   async "annulla-invito"(el){
     const x = (st.invitiMiei || []).find(y => y.id === el.dataset.id);
@@ -5250,9 +5242,8 @@ const MODULI = {
     if(err){ mostraErroreForm(f, err); return; }
     try{
       const x = st.invitaPlatino;
-      const r = x ? await api.creaInvitoPlatino(nome, codice, x.sotto, x.sopra) : await api.creaInvito(nome, codice, st.invitaPersona);
+      const r = x ? await api.creaInvitoPlatino(nome, codice, x.sotto, x.sopra) : await api.creaInvito(nome, codice);
       st.invitaPlatino = null; st.invitaCodice = null;
-      if(st.invitaPersona){ st.invitaPersona = null; caricaListaPartner().then(render); }
       st.invitoFatto = { nome, codice:r.codice, scade_il:r.scade_il }; st.invitaNome = ""; st.errore = ""; st.sheet = "invito-link";
       st.invitiMiei = await api.inviti() || []; render();
     }catch(e){ mostraErroreForm(f, messaggioInvita(e)); }
@@ -5457,12 +5448,15 @@ function riassuntoAgenda(d, ora, come){
 const ICONA_CAL = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>`;
 function btnAgenda(p){ return `<button class="cal${inAgenda(p) ? " on" : ""}" data-act="agenda" data-id="${esc(p.id)}" aria-label="${inAgenda(p) ? "Cambia l'agenda di" : "Metti in agenda"} ${esc(p.nome)}">${ICONA_CAL}</button>`; }
 function piuMesi(d, m){ const x = new Date(d + "T00:00:00Z"); x.setUTCMonth(x.getUTCMonth() + m); return x.toISOString().slice(0, 10); }
+/* 10 dicembre 2026 (scelta di Stefano): chi è chiuso come Partner non si vede più di default (né in «Tutti» né in «Chiusi»):
+   chi inizia l'attività si segue nel Gruppo. Si vede solo con il filtro «Partner», in fondo. */
 const FILTRI_LISTA = [
-  { id:"tutti", nome:"Tutti", ok:() => true },
+  { id:"tutti", nome:"Tutti", ok:p => p.esito !== "partner" },
   { id:"lista", nome:"In lista", ok:p => !p.esito && p.fase === "lista" },
   { id:"corso", nome:"In corso", ok:p => !p.esito && p.fase !== "lista" },
   { id:"riprendere", nome:"Da riprendere", ok:p => p.esito === "non_ora" || giorniFermo(p) > 0 || daRisentire(p) },
-  { id:"chiusi", nome:"Chiusi", ok:p => p.esito && p.esito !== "non_ora" }];
+  { id:"chiusi", nome:"Chiusi", ok:p => p.esito && p.esito !== "non_ora" && p.esito !== "partner" },
+  { id:"partner", nome:"Partner", ok:p => p.esito === "partner" }];
 
 function uuid(){ return crypto.randomUUID ? crypto.randomUUID()
   : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)); }
@@ -5480,16 +5474,7 @@ async function caricaPersone(){
   }catch(e){ st.cerchie = st.cerchie || []; st.pc = st.pc || []; }
   if(st.cerchiaLista && !st.cerchie.some(c => c.id === st.cerchiaLista)) st.cerchiaLista = null;
   if(st.cerchiaClienti && !st.cerchie.some(c => c.id === st.cerchiaClienti)) st.cerchiaClienti = null;
-  await caricaListaPartner();
 }
-/* 080: i contatti della mia Lista invitati da «Invitalo in Growup» che sono partner nella mia downline nella mappa, con la data
-   di iscrizione della mappa (vale l'ultimo invito del contatto). Lo calcola il database: un codice fuori dalla mia struttura
-   non dà niente; senza la 080 applicata resta vuoto */
-async function caricaListaPartner(){
-  try{ st.listaPartner = Object.fromEntries((await api.listaPartner() || []).map(x => [x.persona_id, { partner_id:x.partner_id, data_iscrizione:x.data_iscrizione }])); }
-  catch(e){ st.listaPartner = st.listaPartner || {}; }
-}
-if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { api, caricaListaPartner });   // solo i test (sezione 154)
 /* 055: «si cancella tra N giorni» per chi è fermo da quasi 24 mesi (null se non scade entro 30 giorni) */
 function scadenzaDi(pid){ const d = (st.scadenze || {})[pid]; return d ? Math.max(0, giorniTra(oggi(), d)) : null; }
 function testoScadenza(n){ return n === 0 ? "si cancella stanotte" : n === 1 ? "si cancella domani" : `si cancella tra ${n} giorni`; }
@@ -5771,29 +5756,12 @@ function dalGiorno(d){ const t = dataIt(d), n = parseInt(t, 10); return n === 1 
 /* Scheda di una persona chiusa (27 novembre 2026, scelta di Stefano): al posto della barra delle fasi una sola riga, con la
    data del passo di chiusura più recente. Solo visualizzazione: fase ed esito restano quelli calcolati dal database.
    Partner e Cliente in verde; No, Chiuso senza risposta e Non ora neutri (Non ora con il giorno in cui risentirlo). */
-/* Partner nella scheda della Lista (punto 4 di Stefano, 10 dicembre 2026): la data è solo quella di iscrizione della mappa,
-   tramite l'invito del contatto (lista_partner, 080: solo la propria downline). Collegato e nella mappa: «✓ Partner dal …» e
-   sotto lo stato del primo ordine con la regola unica (esitoPrimoOrdine), finché c'è la card «Il primo ordine»; altrimenti solo
-   «✓ Partner». Il giorno della chiusura resta solo nell'elenco dei passi. */
-function rigaOrdineLista(pid){
-  const e = esitoPrimoOrdine(pid);
-  if(!e.stato || !e.finestra || e.stato === "non_fatto") return "";
-  if(e.stato === "promozione" || e.stato === "sotto"){
-    const o = e.ordine, promo = e.stato === "promozione";
-    return `<span class="ordine-lista${promo ? " ok" : ""}">${promo ? "✓ Primo ordine fatto" : "Primo ordine"} · ${num(o.vp)} VP</span>
-      <span class="ordine-lista-nota">mappa ${esc(delGiorno(o.dati_al))}</span>${promo ? "" : `<span class="ordine-lista-nota">sotto i ${num(e.min)} VP della promozione</span>`}`;
-  }
-  const r = e.restano, giorni = r === 0 ? "oggi è l'ultimo giorno" : r === 1 ? "resta 1 giorno" : `restano ${r} giorni`;
-  return `<span class="ordine-lista attesa${r <= 7 ? " g" : ""}"><span aria-hidden="true">! </span>Primo ordine · ${giorni}</span>`;
-}
 function rigaChiusura(p){
   const c = passiDi(p.id).find(s => s.tipo === "chiusura"), quando = c ? c.data : null;
   let t;
-  if(p.esito === "partner"){
-    const l = (st.listaPartner || {})[p.id], d = l && l.data_iscrizione;
-    return `<div class="chiusura-persona ok"><span class="chiusura-t">${esc(d ? "✓ Partner " + dalGiorno(d) : "✓ Partner")}</span>${d ? rigaOrdineLista(l.partner_id) : ""}</div>`;
-  }
-  if(p.esito === "cliente") t = `✓ ${ESITI[p.esito]}${quando ? " " + dalGiorno(quando) : ""}`;
+  /* Partner: solo «✓ Partner» (la data di iscrizione viene solo dalla mappa: il nuovo si segue nel Gruppo) */
+  if(p.esito === "partner") t = "✓ Partner";
+  else if(p.esito === "cliente") t = `✓ ${ESITI[p.esito]}${quando ? " " + dalGiorno(quando) : ""}`;
   else if(p.esito === "non_ora"){
     const m = /^da risentire il (.+)$/.exec(p.prossima_nota || "");
     t = `Non ora${m ? " · da risentire il " + m[1] : p.prossima_data ? " · da risentire il " + dataIt(p.prossima_data) : quando ? " · " + dataIt(quando) : ""}`;
@@ -5801,7 +5769,7 @@ function rigaChiusura(p){
   else t = `${p.esito === "no" ? "Percorso chiuso · No" : ESITI[p.esito]}${quando ? " · " + dataIt(quando) : ""}`;
   return `<p class="chiusura-persona${p.esito === "partner" || p.esito === "cliente" ? " ok" : ""}">${esc(t)}</p>`;
 }
-if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { rigaChiusura, rigaOrdineLista, rigaPersona, mancanoPerPartner, mancanoPrima, rigaAgenda, quandoAgenda, dettagliAgenda, testoAgendaScheda });
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { rigaChiusura, rigaPersona, mancanoPerPartner, mancanoPrima, rigaAgenda, quandoAgenda, dettagliAgenda, testoAgendaScheda });
 function vPersona(){
   const p = st.persone.find(x => x.id === st.personaId);
   if(!p) return `<button class="btn link" data-act="torna-lista" style="padding:0">‹ La mia lista</button><p class="muted">Nome non trovato.</p>`;
