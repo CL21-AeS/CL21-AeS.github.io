@@ -43,7 +43,7 @@ non decide di non seguirlo più; entrano quelli sponsorizzati da sé, ma si poss
 sezione 62 aggiornata (Gino, nella mappa senza app, entra da solo). **Per tornare indietro**: `supabase/082_miei_nuovi_togli.sql`,
 poi Revert della PR.
 
-## La Lista senza i Partner (10 dicembre 2026, scelta di Stefano, app v186, migrazione 081 da applicare)
+## La Lista senza i Partner (10 dicembre 2026, scelta di Stefano, app v186, migrazione 081 applicata il 10 dicembre 2026)
 
 «La lista con tutti i nomi dopo un po' diventa un casino… Le persone che iniziano l'attività dovrebbero essere in una sezione a
 parte»: chi inizia si segue nel Gruppo («I miei nuovi», PR successiva), la Lista resta per chi deve ancora decidere.
