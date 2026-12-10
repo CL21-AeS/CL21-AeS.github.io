@@ -239,7 +239,8 @@ const st = {
   invitoInfo: null,       // com'è quell'invito: { stato, nome, da }
   invitiMiei: [],         // gli inviti personali che ho creato (041)
   invitoFatto: null,      // { nome, codice, scade_il }: il link appena creato o rigenerato (si vede solo adesso)
-  invitaNome: "",         // il nome già scritto nel foglio «Invita» (dalla Lista)
+  invitaNome: "",         // il nome già scritto nel foglio «Invita» (dalla scheda del Gruppo)
+  invitaCodice: null,     // 10 dicembre 2026: il codice Amway dalla mappa (scheda del Gruppo), non si riscrive
   invitaPersona: null,    // 080: il contatto della Lista da cui parte l'invito (l'invito lo ricorda)
   listaPartner: {},       // 080: contatto della Lista → { partner_id, data_iscrizione } (solo la mia downline nella mappa)
   invitoRiserva: null,    // l'invito lasciato per "entra con il tuo link": si può tornare indietro
@@ -378,7 +379,7 @@ const MESSAGGI_ERRORE = {
   invito_scaduto: "Questo invito è scaduto (vale 7 giorni). Chiedi a chi ti ha invitato di mandartene uno nuovo.",
   troppi_inviti: "Hai già 50 inviti aperti: annulla quelli che non servono e riprova.",
   troppe_richieste: "Troppi import oggi: riprova domani.",
-  mai_entrato: "Questa persona non è mai entrata in Growup: invitala con «Invita».",
+  mai_entrato: "Questa persona non è mai entrata in Growup: invitala con «Invitalo in Growup» nella sua scheda del Gruppo.",
   codice_amway_attivo: "Con questo codice Amway c'è già qualcuno che usa l'app: entra con il tuo link personale (quello che ti eri salvato).",
   codice_amway_altra_linea: "Questo codice Amway è nella struttura di un altro gruppo: chiedi un invito a chi ti sta sopra.",
   codice_tolto: "Questo codice Amway è stato tolto dalla struttura: per rientrare chiedi a Stefano e Alessia di sbloccarlo.",
@@ -392,7 +393,7 @@ function messaggioInvita(e){
   if(m.includes("codice_amway_altra_linea")) return "Questa persona è già nella mappa, in un altro gruppo: la può invitare solo chi le sta sopra.";
   if(m.includes("in_attesa")) return "Potrai invitare quando una mappa importata ti avrà messo al tuo posto nella struttura.";
   if(m.includes("codice_tolto")) return "Questo codice Amway è stato tolto dalla struttura: lo può sbloccare solo Stefano e Alessia.";
-  if(m.includes("codice_nella_mappa")) return "Questa persona è già nella mappa: invitala con «Invita» dal Gruppo.";
+  if(m.includes("codice_nella_mappa")) return "Questa persona è già nella mappa: invitala con «Invitalo in Growup» nella sua scheda del Gruppo.";
   if(m.includes("non_platino_nascosto")) return "Si può fare solo nel gruppo di un Platino che non usa l'app e che la tua mappa non mostra.";
   return messaggio(e);
 }
@@ -3361,7 +3362,6 @@ function vPartenzaScheda(p){
   if(p.stato === "gestito"){
     const e = esitoPrimoOrdine(p.id);
     if(!e.stato || !e.finestra || e.stato === "non_fatto") return "";
-    const invita = possoInvitare() ? `<button class="btn primary wide" data-act="invita" data-nome="${esc(p.nome)}">Invitalo in Growup</button>` : "";
     const nota = `<p class="small" style="margin:0">Non usa Growup: il suo percorso si vede quando entra con il suo invito.</p>`;
     if(e.stato === "promozione" || e.stato === "sotto"){
       const o = e.ordine, promo = e.stato === "promozione";
@@ -3369,7 +3369,7 @@ function vPartenzaScheda(p){
         <span class="eyebrow">Il primo ordine</span>
         <div class="esito-ordine"><b class="${promo ? "ok" : ""}">${promo ? "✓ Fatto" : "Primo ordine"} · ${num(o.vp)} VP</b>
           <span class="small">mappa ${esc(delGiorno(o.dati_al))}</span>${promo ? "" : `<span class="small">sotto i ${num(e.min)} VP della promozione</span>`}</div>
-        ${nota}${invita}
+        ${nota}
       </div>`;
     }
     const r = rigaDi(st.riep, p.id) || {}, sm = r.vp_personali == null, vp = sm ? 0 : Number(r.vp_personali) || 0;
@@ -3380,7 +3380,6 @@ function vPartenzaScheda(p){
         <b class="giorni-ordine${e.restano <= 7 ? " g" : ""}">${e.restano <= 7 ? `<span aria-hidden="true">! </span>` : ""}${e.restano === 0 ? "oggi è l'ultimo giorno" : e.restano === 1 ? "resta 1 giorno" : `restano ${e.restano} giorni`}</b></div>
       <div class="bar" role="progressbar" aria-label="VP del primo ordine" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
       <p class="small" style="margin:0">${sm ? `${esc(testoMappa(meseDi(oggi()), null).replace(/^./, c => c.toUpperCase()))}. ` : "Dalla mappa importata. "}Non usa Growup: il suo percorso si vede quando entra con il suo invito.</p>
-      ${invita}
     </div>`;
   }
   const x = st.partenzaScheda[p.id], z = x && partenzaDi(x);
@@ -4065,6 +4064,7 @@ function vScheda(){
     ${vPosizioneScheda(p)}
     <p class="small" style="margin:2px 0 0">${gestito ? "importata da te dal report Amway: la vedi solo tu; i suoi VP arrivano dalla mappa"
       : sp.g === 0 ? "ha aggiornato oggi" : `ultimo aggiornamento ${plur(sp.g, "giorno", "giorni")} fa`}</p>
+    ${invitabile(p) ? `<button class="btn primary wide" style="margin-top:12px" data-act="invita-partner" data-id="${esc(p.id)}">Invitalo in Growup</button>` : ""}
     <div class="schede-scheda" role="tablist" aria-label="Scheda">
       <button role="tab" class="${azioni ? "" : "on"}" aria-selected="${!azioni}" data-act="scheda-tab" data-tab="numeri">Numeri</button>
       <button role="tab" class="${azioni ? "on" : ""}" aria-selected="${azioni}" data-act="scheda-tab" data-tab="azioni">Azioni</button></div>
@@ -4199,6 +4199,10 @@ function testoInvito(perChi){
        + `3. Installa l'app: su Android menu ⋮ → Installa app; su iPhone Condividi → Aggiungi alla schermata Home.`;
 }
 /* 041: invita chi è nella mappa (o un admin); chi è ancora in attesa no */
+/* 10 dicembre 2026 (scelta di Stefano): si invita in Growup solo dalla scheda del Gruppo di una persona della propria mappa
+   che non usa l'app, con il nome e il codice Amway della mappa. Così chi sponsorizza deve importare le mappe per invitare.
+   (Restano solo per l'admin gli inviti nel gruppo di un Platino senza app, vPlatinoScheda.) */
+function invitabile(p){ return !!(p && p.stato === "gestito" && !p.fuori_report_dal && p.codice_amway && p.id !== st.profilo.id && possoInvitare()); }
 function possoInvitare(){
   const p = st.profilo, a = p && st.accessi ? st.accessi.get(p.id) : null;   // la conferma può arrivare dopo l'ingresso (import)
   return !!(p && (p.is_admin || p.confermato_il || (a && a.confermato_il)));
@@ -4223,18 +4227,18 @@ function rigaInvito(x){
 function haPartnerSotto(){ return figli(st.profilo.id).length > 0 || (st.inAttesa || []).length > 0 || (st.partenze || []).length > 0; }
 function gruppoSemplice(){ return versioneSemplice() && !haPartnerSotto(); }
 function vGruppoSemplice(){
-  return `<div class="card tight gruppo-semplice"><p style="margin:0">Qui vedrai le persone che inviterai.</p></div>
+  return `<div class="card tight gruppo-semplice"><p style="margin:0">Qui vedrai le persone del tuo gruppo quando importi la tua mappa:
+    le inviti in Growup dalla loro scheda.</p></div>
   ${vInvita()}`;
 }
 function vInvita(){
   const miei = st.invitiMiei || [];
   return `<div class="card invita">
-    <span class="con-aiuto"><span class="eyebrow">Invita un nuovo partner</span>${aiutoBtn("invita")}</span>
-    ${aiutoTesto("invita", `In Growup si entra solo su invito. Scrivi nome e codice Amway Partner della persona: l'app ti dà un link
-      solo per lei, che vale una volta e per 7 giorni.`)}
-    ${possoInvitare() ? `
-    <button class="btn primary wide" style="margin-top:10px" data-act="invita">Invita</button>`
-      : `<p class="small" style="margin:4px 0 0">Potrai invitare quando una mappa importata ti avrà messo al tuo posto nella struttura.</p>`}
+    <span class="con-aiuto"><span class="eyebrow">Inviti in Growup</span>${aiutoBtn("invita")}</span>
+    ${aiutoTesto("invita", `In Growup si entra solo su invito, e si invita solo chi è nella tua mappa importata: apri la sua scheda
+      nel Gruppo e tocca «Invitalo in Growup». L'app ti dà un link solo per lei, che vale una volta e per 7 giorni.`)}
+    <p class="small" style="margin:4px 0 0">${possoInvitare() ? "Per invitare una persona apri la sua scheda qui nel Gruppo e tocca «Invitalo in Growup»."
+      : "Potrai invitare quando una mappa importata ti avrà messo al tuo posto nella struttura."}</p>
     ${miei.length ? `<h3 style="margin:16px 0 4px">I tuoi inviti</h3><ul class="oggi inviti">${miei.slice(0, 30).map(rigaInvito).join("")}</ul>` : ""}
     <p class="small" style="margin:14px 0 0"><b>Immagini da inviare</b>: mandale prima del link quando presenti l'app,
       o mettile nello stato di WhatsApp.</p>
@@ -4715,17 +4719,18 @@ function vSheet(){
     </form>`;
   if(s === "storico") return vStorico();
   if(s === "importa") return vImporta();
-  if(s === "invita") return `<h2>${st.invitaPlatino ? `Invita ${esc(st.invitaPlatino.titolo)}` : "Invita un nuovo partner"}</h2>
+  if(s === "invita") return `<h2>${st.invitaPlatino ? `Invita ${esc(st.invitaPlatino.titolo)}` : st.invitaCodice ? `Invita ${esc(st.invitaNome)}` : "Invita un nuovo partner"}</h2>
     ${st.invitaPlatino ? `<p class="small">Nel gruppo di un Platino che non usa l'app: chi entra con questo link può importare subito la sua mappa,
       che lo mette al posto giusto.</p>` : ""}
-    <p class="small">Scrivi nome e codice Amway Partner della persona: restano nel database, nel link non si vedono e non si
-      possono cambiare. Se il codice è sbagliato, la persona resta «in attesa della mappa».</p>
+    ${st.invitaCodice ? `<p class="small">Il codice Amway arriva dalla tua mappa: <b>${esc(st.invitaCodice)}</b>. Nome e codice restano nel
+      database: nel link non si vedono e non si possono cambiare.</p>` : `<p class="small">Scrivi nome e codice Amway Partner della persona: restano nel database, nel link non si vedono e non si
+      possono cambiare. Se il codice è sbagliato, la persona resta «in attesa della mappa».</p>`}
     <form data-form="invita" novalidate>
       <label class="field"><span>Nome e cognome</span>
         <input name="nome" autocomplete="off" maxlength="80" value="${esc(st.invitaNome || "")}"></label>
-      ${campoCodice(true)}
+      ${st.invitaCodice ? `<input type="hidden" name="codice_amway" value="${esc(st.invitaCodice)}"><input type="hidden" name="codice_amway2" value="${esc(st.invitaCodice)}">` : `${campoCodice(true)}
       <label class="field"><span>Riscrivi il codice</span>
-        <input name="codice_amway2" type="text" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="es. 1234567"></label>
+        <input name="codice_amway2" type="text" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="es. 1234567"></label>`}
       <div class="row" style="margin-top:16px"><button type="button" class="btn ghost grow" data-act="chiudi">Annulla</button>
         <button class="btn primary grow">Crea il link</button></div>${err}
     </form>`;
@@ -4921,8 +4926,9 @@ const AZIONI = {
   obiettivi(){ st.errore = ""; st.sheet = "obiettivi"; render(); },
   "obiettivo-mese"(){ st.errore = ""; st.sheet = "obiettivo-mese"; render(); },
   importa(){ st.imp = null; st.errore = ""; st.sheet = "importa"; render(); },
-  invita(el){ st.invitaNome = (el && el.dataset.nome) || ""; st.invitaPersona = (el && el.dataset.persona) || null; st.invitaPlatino = null; st.errore = ""; st.sheet = "invita"; render(); focusSheet(); },
-  "invita-platino"(el){ st.invitaNome = ""; st.invitaPersona = null; st.errore = ""; st.sheet = "invita";
+  "invita-partner"(el){ const p = st.struttura.find(x => x.id === el.dataset.id); if(!invitabile(p)) return;
+    st.invitaNome = p.nome; st.invitaCodice = p.codice_amway; st.invitaPersona = null; st.invitaPlatino = null; st.errore = ""; st.sheet = "invita"; render(); focusSheet(); },
+  "invita-platino"(el){ st.invitaNome = ""; st.invitaCodice = null; st.invitaPersona = null; st.errore = ""; st.sheet = "invita";
     st.invitaPlatino = { sotto:el.dataset.sotto || null, sopra:el.dataset.sopra || null, titolo:el.dataset.titolo || "" }; render(); focusSheet(); },
   async "annulla-invito"(el){
     const x = (st.invitiMiei || []).find(y => y.id === el.dataset.id);
@@ -5245,7 +5251,7 @@ const MODULI = {
     try{
       const x = st.invitaPlatino;
       const r = x ? await api.creaInvitoPlatino(nome, codice, x.sotto, x.sopra) : await api.creaInvito(nome, codice, st.invitaPersona);
-      st.invitaPlatino = null;
+      st.invitaPlatino = null; st.invitaCodice = null;
       if(st.invitaPersona){ st.invitaPersona = null; caricaListaPartner().then(render); }
       st.invitoFatto = { nome, codice:r.codice, scade_il:r.scade_il }; st.invitaNome = ""; st.errore = ""; st.sheet = "invito-link";
       st.invitiMiei = await api.inviti() || []; render();
@@ -5800,9 +5806,8 @@ function vPersona(){
   if(!p) return `<button class="btn link" data-act="torna-lista" style="padding:0">‹ La mia lista</button><p class="muted">Nome non trovato.</p>`;
   const i = indiceFase(p.fase), passi = passiDi(p.id), tel = String(p.contatto || "").replace(/[^\d+]/g, "");
   const telefono = tel.replace(/\D/g, "").length >= 6;
-  /* chiusa come Partner (27 novembre 2026, scelta di Stefano): «Invitalo in Growup» è l'azione principale e sta sopra il passo;
-     a Partner e Cliente non si mandano le 8 domande (se l'invito Target c'è già, la sua riga resta) */
-  const invitalo = p.esito === "partner" && possoInvitare();
+  /* a Partner e Cliente non si mandano le 8 domande (se l'invito Target c'è già, la sua riga resta). Dal 10 dicembre 2026
+     (scelta di Stefano) qui non si invita in Growup: si invita solo dalla scheda del Gruppo, con il codice della mappa */
   return `<button class="btn link" data-act="torna-lista" style="padding:0">‹ La mia lista</button>
   ${vPerche(p.id)}
   <div class="card">
@@ -5828,8 +5833,7 @@ function vPersona(){
         <button class="btn small" data-act="agenda" data-id="${esc(p.id)}">${p.prossima_data ? "Cambia" : "Metti in agenda"}</button>
         ${p.prossima_data ? `<button class="btn small ghost" data-act="persona-calendario">Nel calendario</button>` : ""}</span>
     </div>
-    ${invitalo ? `<button class="btn primary wide" style="margin-top:12px" data-act="invita" data-nome="${esc(p.nome)}" data-persona="${esc(p.id)}">Invitalo in Growup</button>` : ""}
-    <button class="btn${invitalo ? "" : " primary"} wide" style="margin-top:${invitalo ? 8 : 12}px" data-act="passo">Segna un passo · ${TIPI_PASSO[passoProposto(p)].nome}</button>
+    <button class="btn primary wide" style="margin-top:12px" data-act="passo">Segna un passo · ${TIPI_PASSO[passoProposto(p)].nome}</button>
     ${p.esito === "cliente" ? `<button class="btn wide" style="margin-top:8px" data-act="apri-cliente" data-id="${esc(p.id)}">Apri nei Clienti</button>` : ""}
     ${p.esito ? `<button class="btn ghost wide" style="margin-top:8px" data-act="riapri-persona">Riapri il percorso</button>` : ""}
     ${p.note ? `<p class="small" style="margin:10px 0 0;white-space:pre-wrap">${esc(p.note)}</p>` : ""}
@@ -9658,7 +9662,7 @@ function htmlTraguardo(t){
       <h1 id="traguardo-titolo">Il tuo primo<br>${cli ? "cliente" : "partner"}!</h1>
       ${t.p ? `<ul class="festa-l"><li><span class="segno" aria-hidden="true">✓</span><span><b>${esc(t.p.nome)}</b><br><span class="small">dalla tua Lista · il ${dataIt(oggi())}</span></span></li></ul>` : ""}
       <p>${cli ? "Da qui l'app ti ricorda quando un suo prodotto sta per finire e quando chiedere un parere."
-        : "Ora invitalo in Growup: avrà il suo percorso di partenza, e tu lo vedrai tra i tuoi nuovi."}</p>`;
+        : "Quando sarà nella tua mappa importata, invitalo in Growup dalla sua scheda del Gruppo: avrà il suo percorso di partenza."}</p>`;
   }
   if(t.tipo === "serie"){
     const s = serie(), ultime = s.settimane.slice(-4), prima = t.v.recordPrima;

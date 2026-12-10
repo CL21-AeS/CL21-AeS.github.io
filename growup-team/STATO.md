@@ -14,8 +14,25 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 - **Scelte di Stefano**: nel Gruppo l'etichetta «Nuovo · restano N gg» resta intera sotto il nome quando accanto non c'è posto
   («va bene così»); nella card «Il primo ordine» della scheda partner i giorni non sono più pesca: neutri, «!» e ambra a 7
   giorni o meno (app v184, `.giorni-ordine`, sezione 127 dei test).
-- **Aperto**: il collegamento Lista ↔ invito nasce solo da «Invitalo in Growup» nella scheda del contatto. Da «Invita» nel
-  Profilo non c'è (Stefano: il riferimento è il codice Amway, non il nome; da decidere come).
+- **Aperto**: come collegare la Lista alla mappa adesso che dalla Lista non si invita più (vedi sotto). Il database (080) e la
+  scheda della Lista («✓ Partner dal …») restano pronti: valgono per gli inviti già fatti dalla Lista.
+
+## Si invita solo dalla scheda del Gruppo (10 dicembre 2026, scelta di Stefano, app v185, database non toccato)
+
+«L'invito per una persona lo mettiamo solo ed esclusivamente nella scheda del Partner della sezione Gruppo»: chi sponsorizza una
+persona nuova deve prima importare la mappa per poterla invitare in Growup.
+- **Scheda del Gruppo**: «Invitalo in Growup» (pesca) in cima alla scheda di una persona della propria mappa che non usa l'app
+  (`invitabile`: gestita, nel report, con il codice Amway, non sé stessi, `possoInvitare`). Il foglio «Invita [nome]» ha il nome
+  già scritto (si può correggere) e il **codice Amway della mappa**, che non si riscrive (campi nascosti, `st.invitaCodice`).
+- **Tolti**: il pulsante «Invita» (e «Invita un nuovo partner») in fondo al Gruppo; «Invitalo in Growup» nella scheda della Lista
+  (lì «Segna un passo» torna il pulsante principale) e nella card «Il primo ordine» della scheda. In fondo al Gruppo resta
+  l'elenco «I tuoi inviti» (annulla, nuovo link, immagini) con il testo che spiega dove si invita.
+- **Resta uguale**: l'invito da admin nel gruppo di un Platino senza app («Invita una persona del suo gruppo», «Inserisci lo
+  sponsor sopra»), con nome e codice da scrivere; il database (`crea_invito` controlla come prima codice, linea e doppioni).
+- **Testi**: gli errori «mai entrato» e «già nella mappa» rimandano a «Invitalo in Growup» nella scheda del Gruppo; la festa del
+  primo partner dalla Lista dice «Quando sarà nella tua mappa importata, invitalo in Growup dalla sua scheda del Gruppo».
+**Test**: sezioni 3 (Anna invita Marco dalla sua scheda), 14 (invito annullato e rigenerato dalla scheda), 41, 62, 112, 127, 154
+(il collegamento della Lista si prova chiamando `crea_invito` con il contatto). **Per tornare indietro**: Revert della PR.
 
 ## L'etichetta «Nuovo» del Gruppo (10 dicembre 2026, decisione di Stefano, PR del punto 5, app v183, nessuna migrazione)
 

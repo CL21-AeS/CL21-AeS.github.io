@@ -16,7 +16,7 @@ Nell'app ognuno di questi pulsanti ha sotto la scritta piccola **Solo Admin**.
 | Gruppo → **In attesa della mappa** → **Togli** | l'admin solo nel suo gruppo (043); lo può fare anche lo sponsor diretto (non l'upline) | cancella profilo e dati di chi non è ancora confermato dal report Amway; il suo telefono vede "accesso tolto" |
 | Profilo (omino in alto a destra) → Admin → **Listino** | cerca, corregge e aggiunge prodotti (prezzo al cliente, prezzo Partner, VP); **Aggiorna dal PDF** legge il listino Amway sul telefono e mostra nuovi, prezzi cambiati e usciti prima di salvare | prodotti nuovi (5-6 volte l'anno) a mano; cambio prezzi annuale dal PDF |
 | Profilo → Admin → **Codici Amway tolti** | elenco dei codici delle persone tolte da sé o dal suo gruppo (043), con **Sblocca** | con un codice tolto non si rientra finché non lo sblocchi |
-| Scheda di chi usa l'app → Azioni → **Nuovo link personale** | crea un link personale nuovo per chi è nel suo gruppo (043); quello vecchio smette di funzionare | per chi ha perso il suo link. Solo per chi è già entrato almeno una volta: chi non è mai entrato (persona importata senza app) si invita con «Invita» (041) |
+| Scheda di chi usa l'app → Azioni → **Nuovo link personale** | crea un link personale nuovo per chi è nel suo gruppo (043); quello vecchio smette di funzionare | per chi ha perso il suo link. Solo per chi è già entrato almeno una volta: chi non è mai entrato (persona importata senza app) si invita con «Invitalo in Growup» nella sua scheda del Gruppo (041; dal 10 dicembre 2026 solo da lì) |
 | Scheda di un Platino senza app (gruppo nascosto nella mappa) → Azioni → **Invita una persona del suo gruppo** | invito che mette la persona sotto il Platino (052) | chi entra importa subito la sua mappa, anche se in attesa |
 | Scheda di chi usa l'app nel gruppo di un Platino senza app → Azioni → **Inserisci lo sponsor sopra** | invito che mette la persona tra lui e il suo sponsor (052); solo nel gruppo di un Platino così | per lo sponsor che sta in mezzo e vuole usare l'app |
 | Profilo → Admin → **Scarica la copia dei dati** | file `growup-copia-AAAA-MM-GG.json` con tutte le tabelle, senza il «perché» dell'obiettivo, le email e l'impronta delle chiavi (042) | copia di sicurezza mensile (procedura in `LEGGIMI.md`) |
@@ -29,8 +29,9 @@ appena la mappa c'è, perché il suo import vale per tutto il gruppo. Gli altri 
 Gli admin **non vedono le liste, gli inviti Target né i clienti** (pagina Persone) di nessuno, neanche nella copia di sicurezza: di ogni partner
 vedono solo i numeri della lista nella sua scheda, come ogni upline.
 
-**Invitare** (Gruppo → «Invita») lo può fare ogni partner già nella mappa, non solo l'admin: l'admin può invitare anche
-prima di essere nella mappa (la radice dell'installazione). Dal 28 ottobre 2026 (041) non ci sono più inviti speciali da admin.
+**Invitare** (Gruppo → scheda della persona → «Invitalo in Growup») lo può fare ogni partner già nella mappa, non solo l'admin.
+Dal 10 dicembre 2026 (scelta di Stefano) si invita **solo** dalla scheda di una persona della propria mappa importata, con il
+suo codice Amway della mappa: niente più «Invita» in fondo al Gruppo né nella Lista; in fondo al Gruppo resta l'elenco «I tuoi inviti». Dal 28 ottobre 2026 (041) non ci sono più inviti speciali da admin.
 
 Gli admin **vedono la struttura come tutti gli altri**: la mappa Amway del proprio gruppo (una sola per tutti, 033), e chi è
 in attesa della mappa solo per nome.
