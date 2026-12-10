@@ -11999,6 +11999,62 @@ const controllaModello = async (pg, chi, vp) => {
   await c.close();
 }
 
+// 154. La Lista collegata alla mappa tramite l'invito (10 dicembre 2026, punto 3 di Stefano): «Invitalo in Growup» dalla scheda di
+//      un contatto della Lista crea un invito che ricorda il contatto. Se il codice Amway è di una persona della propria downline
+//      nella mappa, il contatto prende la sua data di iscrizione (solo dalla mappa); vale l'ultimo invito; un codice fuori dalla
+//      propria struttura non dice niente; l'upline non vede né il contatto né il collegamento. Nomi e codici inventati.
+{
+  preparaChiusi();
+  const pid = idChiusi(1), mese = new Date().toISOString().slice(0, 7) + "-01", ora = new Date().toISOString();
+  DB.partners = DB.partners.filter(p => ![idChiusi(30), idChiusi(31)].includes(p.id)).concat([
+    { id:idChiusi(30), nome:"Lia Mappa", sponsor_id:pid, stato:"gestito", gestore_id:pid, creato_da:pid, codice_amway:"7970030",
+      mappa_mese:mese, data_iscrizione:"2026-11-15", confermato_il:ora, creato_il:ora },
+    { id:idChiusi(31), nome:"Ugo Altralinea", sponsor_id:"R", stato:"gestito", gestore_id:"R", creato_da:"R", codice_amway:"7970031",
+      mappa_mese:mese, data_iscrizione:"2026-11-20", confermato_il:ora, creato_il:ora }]);
+  const err = []; ({ ctx, page } = await apriChiusi()); page.on("pageerror", e => err.push(String(e)));
+  const invita = async codice => {
+    await schedaChiusi(page, "Anna Partner");
+    await page.click("button[data-act=invita]:has-text('Invitalo in Growup')");
+    await page.fill(".sheet input[name=codice_amway]", codice); await page.fill(".sheet input[name=codice_amway2]", codice);
+    await page.click(".sheet button.primary"); await page.locator(".sheet h2", { hasText:"Il link per" }).waitFor();
+    await page.click(".sheet [data-act=chiudi]").catch(() => {}); await page.waitForTimeout(300); };
+  const lp = () => page.evaluate(() => JSON.parse(JSON.stringify(GROWUP_TEST.st.listaPartner || {})));
+  check(!Object.keys(await lp()).length, "154: senza inviti dalla Lista nessun collegamento");
+  await invita("7970030");
+  await sync(page);
+  const inv = DB.invitiP.filter(i => i.creato_da === pid).sort((a, b) => a.creato_il < b.creato_il ? 1 : -1)[0];
+  check(inv && inv.persona_id === idChiusi(10) && inv.codice_amway === "7970030", "154: l'invito ricorda il contatto della Lista da cui parte");
+  let x = (await lp())[idChiusi(10)];
+  check(x && x.partner_id === idChiusi(30) && x.data_iscrizione === "2026-11-15", "154: il contatto prende la data di iscrizione della mappa (" + JSON.stringify(x) + ")");
+  check(!(await lp())[idChiusi(11)], "154: un contatto senza invito collegato non ha niente");
+  check(await page.evaluate(() => (GROWUP_TEST.st.invitiMiei || []).length > 0 && !GROWUP_TEST.st.invitiMiei.some(i => "persona_id" in i)),
+    "154: il collegamento non si legge con gli inviti");
+  check(!err.length, "154: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await sync(page); await ctx.close();
+  // l'invito annullato (o scaduto) resta collegato
+  const riapri = async () => { ({ ctx, page } = await apriChiusi()); await page.waitForTimeout(300); };
+  DB.invitiP.find(i => i.id === inv.id).annullato_il = new Date().toISOString();
+  await riapri();
+  check(((await lp())[idChiusi(10)] || {}).partner_id === idChiusi(30), "154: con l'invito annullato il collegamento resta");
+  // rifatto con un codice che non è nella propria struttura: vale l'ultimo e non dice niente, anche quando poi compare in un'altra linea
+  await invita("7970099");
+  check(!(await lp())[idChiusi(10)], "154: rifatto con un altro codice vale l'ultimo: niente data");
+  await sync(page); await ctx.close();
+  DB.partners.find(p => p.id === idChiusi(31)).codice_amway = "7970099";
+  await riapri();
+  check(!(await lp())[idChiusi(10)], "154: un codice di un'altra linea non dice niente");
+  await ctx.close();
+  // l'upline non vede il contatto né il collegamento
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + "a".repeat(32)));
+  await page.getByText("Ciao Stefano e Alessia").waitFor(); await page.waitForTimeout(500);
+  check(!Object.keys(await lp()).length && !(await page.evaluate(() => GROWUP_TEST.st.persone.some(p => p.nome === "Anna Partner"))),
+    "154: l'upline non vede il contatto né il collegamento");
+  await ctx.close();
+  DB.partners = DB.partners.filter(p => ![idChiusi(30), idChiusi(31)].includes(p.id));
+  DB.invitiP = DB.invitiP.filter(i => i.creato_da !== pid);
+  togliChiusi();
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }

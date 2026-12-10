@@ -4,6 +4,23 @@ Ultimo aggiornamento: 10 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## La Lista collegata alla mappa tramite l'invito (10 dicembre 2026, decisione di Stefano, PR del punto 3, app v181, migrazione 080 da applicare)
+
+**Cosa fa**: «Invitalo in Growup» dalla scheda di un contatto della Lista (chiuso come Partner) crea un invito che ricorda da quale
+contatto parte (`inviti.persona_id`). Nessun campo nuovo da compilare: conta il codice Amway che si scrive in Invita.
+- **Database (080)**: la colonna `inviti.persona_id` (vuota per gli inviti di prima; se il contatto si cancella torna vuota), senza
+  nessun permesso di lettura dal telefono. `crea_invito(nome, codice, persona)` accetta solo un contatto proprio
+  (`non_autorizzato`). `lista_partner()` dà, per i contatti di chi chiama: la persona con il codice dell'**ultimo** invito del
+  contatto (anche scaduto, annullato, rigenerato o usato) e la sua data di iscrizione della mappa, **solo** se è nella propria
+  downline in una mappa (`vedo`, mai sé stessi). Un codice dell'upline, di un'altra linea o fuori dalla struttura non dà niente;
+  l'upline non vede mai il contatto né il collegamento. Controlli «080» in `tests_rls.sql`.
+- **App**: il pulsante della Lista passa il contatto (`data-persona`, `st.invitaPersona`); `caricaListaPartner()` (con le
+  persone) riempie `st.listaPartner` (contatto → partner e data). Finché la 080 non è applicata l'invito si fa lo stesso, senza
+  contatto (PGRST202), e `st.listaPartner` resta vuoto. Cosa si vede nella scheda della Lista: punto 4 (PR a parte).
+- **Demo**: `creaInvito` con il contatto e `listaPartner` con le stesse regole (`prova/api-prova.js`).
+- **Test**: sezione 154 (nomi e codici inventati).
+- **Per tornare indietro**: `supabase/080_lista_e_invito_togli.sql` (il collegamento si perde, gli inviti restano), poi Revert della PR.
+
 ## La data di iscrizione arriva solo dalla mappa (10 dicembre 2026, decisione di Stefano, PR del punto 2, app v180, migrazione 079 da applicare)
 
 **La regola**: la data di iscrizione di un partner (`partners.data_iscrizione`) si prende **solo** dalla «Data di ingresso» delle
