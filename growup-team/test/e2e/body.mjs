@@ -283,7 +283,7 @@ check(waMarco.startsWith("Ciao Marco! Sono Anna: ti mando Growup") && waMarco.in
 await page.screenshot({ path: S + "/e2e/21b-invito-link.png" });
 await page.click(".sheet button[data-act=chiudi]");
 await page.click("button[data-act=scheda-chiudi]"); await page.locator(".card.invita").waitFor();   // chiusa la scheda si torna al Gruppo
-const rigaMarco = await page.locator(".card.invita li", { hasText:"Marco Rossi" }).innerText(); check(rigaMarco.includes("Aperto fino al"), "Invita: l'invito è nella lista, aperto " + JSON.stringify(rigaMarco));
+const rigaMarco = await page.locator(".card.invita li", { hasText:"Marco Rossi" }).innerText(); check(rigaMarco.includes("Aperto fino a"), "Invita: l'invito è nella lista, aperto " + JSON.stringify(rigaMarco));
 await sync(page);
 await ctx.close();
 
@@ -851,20 +851,43 @@ const linkAnnulla = await page.locator(".sheet .linkbox").innerText();
 const waR = decodeURIComponent((await page.locator(".sheet a.btn.wa").getAttribute("href")).replace("https://wa.me/?text=", ""));
 check(waR.startsWith("Ciao Prova! Siamo Stefano e Alessia: ti mandiamo Growup") && waR.includes("3. Installa l'app"), "invito: nome, tre passi e link");
 await page.click(".sheet button[data-act=chiudi]");
+/* 11 dicembre 2026 (B+, scelta di Stefano): con l'invito ancora aperto «Invitalo in Growup» fa un link nuovo al posto del vecchio */
+check(await page.locator("button[data-act=invita-partner]").isVisible(), "B+: «Invitalo in Growup» resta anche con l'invito aperto");
+await page.locator("button[data-act=invita-partner]").click();
+await page.locator(".sheet h2", { hasText:"Il link per Prova Annulla" }).waitFor();
+const linkBis = await page.locator(".sheet .linkbox").innerText();
+check(linkBis !== linkAnnulla && /#invito=[0-9a-f]{32}$/.test(linkBis), "B+: con l'invito aperto «Invitalo in Growup» dà un link nuovo, senza rifare il foglio");
+await page.click(".sheet button[data-act=chiudi]");
 await page.click("button[data-act=scheda-chiudi]"); await cardInvita.waitFor();
+check(await cardInvita.locator("li", { hasText:"Prova Annulla" }).count() === 1, "B+: una riga sola per la persona in «I tuoi inviti»");
+check((await cardInvita.locator("li", { hasText:"Prova Annulla" }).innerText()).includes("Aperto fino a"), "inviti: l'invito è aperto in «I tuoi inviti»");
+await sync(page);
+check(DB.invitiP.filter(i => i.codice_amway === "2111111").length === 1, "B+: nessun secondo invito per lo stesso codice");
+let ctxVecchio = await apri({}, linkAnnulla.slice(linkAnnulla.indexOf("#")));
+await ctxVecchio.page.getByText("Link non valido").waitFor(); check(true, "B+: il link vecchio non vale più");
+await ctxVecchio.ctx.close();
+/* annullato: la riga sparisce subito dall'elenco, nome compreso; nel database resta annullato e il link è rifiutato */
 await cardInvita.locator("li", { hasText:"Prova Annulla" }).locator("button[data-act=annulla-invito]").click();
 await page.getByText("Invito annullato").waitFor();
-check((await cardInvita.locator("li", { hasText:"Prova Annulla" }).innerText()).includes("Annullato"), "041: l'invito annullato resta nella lista come «Annullato»");
-await cardInvita.locator("li", { hasText:"Prova Annulla" }).locator("button[data-act=rigenera-invito]").click();
+check(!(await page.locator(".card.invita").getByText("Prova Annulla").count()), "inviti: annullato, sparisce subito dall'elenco (nome compreso)");
+await sync(page);
+check(DB.invitiP.some(i => i.codice_amway === "2111111" && i.annullato_il && !i.usato_il), "inviti: nel database l'invito resta segnato come annullato");
+ctxVecchio = await apri({}, linkBis.slice(linkBis.indexOf("#")));
+await ctxVecchio.page.getByText("Invito annullato").first().waitFor(); check(true, "inviti: il link annullato viene rifiutato");
+check(!(await ctxVecchio.page.locator("form[data-form=ingresso]").count()), "inviti: con il link annullato non c'è il modulo d'ingresso");
+await ctxVecchio.ctx.close();
+/* dopo l'annullamento, nella scheda «Invitalo in Growup» apre di nuovo il foglio per un invito nuovo */
+await page.locator(".albero.struttura li", { hasText:"Prova Annulla" }).first().locator("button[data-act=apri-scheda]").first().click();
+await page.locator("button[data-act=invita-partner]").click();
+await page.locator(".sheet h2", { hasText:"Invita Prova Annulla" }).waitFor(); check(true, "inviti: annullato, «Invitalo in Growup» torna a creare un invito nuovo");
+await page.click(".sheet button.primary");
 await page.locator(".sheet h2", { hasText:"Il link per Prova Annulla" }).waitFor();
 const linkNuovo = await page.locator(".sheet .linkbox").innerText();
-check(linkNuovo !== linkAnnulla && /#invito=[0-9a-f]{32}$/.test(linkNuovo), "041: «Nuovo link» crea un link diverso");
+check(linkNuovo !== linkBis && /#invito=[0-9a-f]{32}$/.test(linkNuovo), "inviti: l'invito nuovo ha un link diverso");
 await page.click(".sheet button[data-act=chiudi]");
-check((await cardInvita.locator("li", { hasText:"Prova Annulla" }).innerText()).includes("Aperto fino al"), "041: rigenerato, l'invito è di nuovo aperto");
+await page.click("button[data-act=scheda-chiudi]"); await cardInvita.waitFor();
+check((await cardInvita.locator("li", { hasText:"Prova Annulla" }).innerText()).includes("Aperto fino a"), "inviti: l'invito nuovo è aperto");
 await sync(page);
-const ctxVecchio = await apri({}, linkAnnulla.slice(linkAnnulla.indexOf("#")));
-await ctxVecchio.page.getByText("Link non valido").waitFor(); check(true, "041: il link vecchio non vale più");
-await ctxVecchio.ctx.close();
 check(await page.locator("button[data-act=condividi-immagine]").count() === 2, "invito: due immagini da inviare");
 check((await page.evaluate(async () => (await fetch("invito-stato.png")).status)) === 200, "immagine per lo stato pubblicata");
 await cardInvita.screenshot({ path: S + "/e2e/21-invito.png" });
@@ -1059,8 +1082,8 @@ check(await page.locator(".albero.struttura li", { hasText:"Nora Sotto" }).locat
 check(await page.locator(".albero.struttura li.io .livello").getAttribute("class") === "livello l0"
   && await page.locator(".albero.struttura li", { hasText:"Nora Sotto" }).locator(".livello").getAttribute("class") === "livello l2",
   "grafica 3: il livello 1 (chi guarda) è bianco, il 3 è il secondo colore del ciclo");
-check((await page.locator(".card.invita li", { hasText:"Nora Sotto" }).innerText()).includes("al suo posto nella mappa"),
-  "041: nei miei inviti Nora risulta al suo posto nella mappa");
+/* 11 dicembre 2026: gli inviti usati non stanno più in «I tuoi inviti» (Nora è nella struttura) */
+check(!(await page.locator(".card.invita li", { hasText:"Nora Sotto" }).count()), "inviti: l'invito usato da Nora non compare più nei miei inviti");
 await ctx.close();
 
 // 20. Sicurezza: un nome malevolo non diventa codice; la pagina ha la Content Security Policy
@@ -6134,14 +6157,14 @@ for(const tema of ["light", "dark"]){
   check(!riga(l, "Ezio Senza App") && !riga(l, "Nora Nascosta"), "senza motivo, o nascosta: non compare");
   // criterio 3: negli ultimi 10 giorni del mese, con la data della mappa
   const fine = await calcola(ultimo), inizio = await calcola(meseOra() + "-01");
-  check(riga(fine, "Ivo Vicino") && riga(fine, "Ivo Vicino").criterio === 3 && /^Mancano 50 VP di gruppo per il 9% · mappa del /.test(riga(fine, "Ivo Vicino").motivo),
+  check(riga(fine, "Ivo Vicino") && riga(fine, "Ivo Vicino").criterio === 3 && /^Mancano 50 VP di gruppo per il 9% · mappa (del |dell'|del 1°)/.test(riga(fine, "Ivo Vicino").motivo),
     "criterio 3: a fine mese, mancano 50 VP per il 9%, con la data della mappa (sotto chi non usa l'app)");
   check(!riga(inizio, "Ivo Vicino"), "criterio 3: il primo del mese niente");
   check(!riga(fine, "Jole Salita") || riga(fine, "Jole Salita").criterio === 4, "criterio 3: lontano dalla percentuale successiva: niente");
   // criterio 4
-  check(riga(l, "Jole Salita").tipo === "complimento" && /^Al 9% questo mese · a \S+ 6% · mappa del /.test(riga(l, "Jole Salita").motivo),
+  check(riga(l, "Jole Salita").tipo === "complimento" && /^Al 9% questo mese · a \S+ 6% · mappa (del |dell'|del 1°)/.test(riga(l, "Jole Salita").motivo),
     "criterio 4: percentuale più alta del mese prima");
-  check(/^Primo ordine nella mappa · 60 VP · mappa del /.test(riga(l, "Katia Primo").motivo), "criterio 4: primo ordine nella mappa");
+  check(/^Primo ordine nella mappa · 60 VP · mappa (del |dell'|del 1°)/.test(riga(l, "Katia Primo").motivo), "criterio 4: primo ordine nella mappa");
   check(/^Ha completato la partenza · /.test(riga(l, "Lia Lanciata").motivo), "criterio 4: partenza completata negli ultimi 7 giorni");
   check(riga(l, "Gino Giù").anche === "Al 3% questo mese · all'ingresso 0% · " + riga(l, "Gino Giù").anche.split(" · ").pop(),
     "criterio 4: senza la mappa del mese prima, la percentuale dichiarata all'ingresso; il complimento resta accanto («anche»)");
@@ -6918,7 +6941,7 @@ for(const tema of ["light", "dark"]){
   check(await lia.locator(".pallini").getAttribute("aria-label") === "Linee nuove da 100 VP: 1 su 3" && await lia.locator(".pallini i.si").count() === 1
     && await lia.locator(".pallini i.si").textContent() === "✓", "Persona che aiuti: tre pallini, uno pieno con ✓");
   check(await lia.getByText("Il suo Path to Bronze vale almeno 400 VP nella tua linea 1").count() === 1, "Persona che aiuti: la riga dei 400 VP");
-  check(/^VP: mappa (del|dell'|del 1°) /.test((await lia.locator(".casella-mappa").textContent()).trim()), "Persona che aiuti: accanto ai VP la data della mappa");
+  check(/^VP: mappa (del |dell'|del 1°)/.test((await lia.locator(".casella-mappa").textContent()).trim()), "Persona che aiuti: accanto ai VP la data della mappa");
   const nuova = card.locator(".casella.c-nuova");
   check(await nuova.count() === 1 && await nuova.locator(".casella-nome").textContent() === "da trovare" && await nuova.locator("button.primary").count() === 1,
     "Nuova linea frontale: tratteggiata, «da trovare», «Lista ›» pesca (azione principale)");
@@ -8262,7 +8285,7 @@ for(const tema of ["light", "dark"]){
   await apriMeseIo(page);
   const riga = page.locator(".mio-mese .linee-qualificate");
   const t = (await riga.innerText()).replace(/\s+/g, " ");
-  check(/Linee qualificate mappa (del|dell') .* 3 /.test(t + " "), "Il mio mese: «Linee qualificate» con il numero (3) e la data della mappa (" + t + ")");
+  check(/Linee qualificate mappa (del |dell').* 3 /.test(t + " "), "Il mio mese: «Linee qualificate» con il numero (3) e la data della mappa (" + t + ")");
   await riga.locator("button[data-act=aiuto]").click();
   check((await riga.innerText()).includes("Una linea è qualificata quando arriva a 10.000 VP nel mese, contando tutte le persone della linea. Dall'ultima mappa importata: può cambiare fino alla chiusura del mese."),
     "il «?» delle linee qualificate");
@@ -8423,7 +8446,8 @@ async function tavola(path, ritagli, scuro){
   check(DB.persone.find(p => p.id === idChiusi(10)).fase === "lista", "solo visualizzazione: la fase di Anna resta quella calcolata (lista)");
   // Cliente: verde, «✓ Cliente dal …»
   check(await page.evaluate(([id, d]) => { const st = GROWUP_TEST.st, p = Object.assign({}, st.persone.find(x => x.id === id), { esito:"cliente" });
-    return GROWUP_TEST.rigaChiusura(p).includes(`chiusura-persona ok">✓ Cliente ${d}<`); }, [idChiusi(10), dalIt(dataPiu(0))]), "Cliente: «✓ Cliente dal …» in verde");
+    const x = document.createElement("div"); x.innerHTML = GROWUP_TEST.rigaChiusura(p);   // 11 dicembre 2026: «dall'11» ha l'apostrofo (in HTML &#39;)
+    return !!x.querySelector("p.chiusura-persona.ok") && x.textContent === `✓ Cliente ${d}`; }, [idChiusi(10), dalIt(dataPiu(0))]), "Cliente: «✓ Cliente dal …» in verde");
   // «Riapri il percorso»: torna la barra, sulla fase di prima
   await schedaChiusi(page, "Carla No");
   await page.click("button[data-act=riapri-persona]");
@@ -12295,6 +12319,101 @@ const controllaModello = async (pg, chi, vp) => {
   await ctx.close();
   DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1580000"));
   DB.nuoviSeguiti = DB.nuoviSeguiti.filter(r => r.seguito_da !== pid);
+}
+
+// 159. «I tuoi inviti»: solo gli inviti che servono (11 dicembre 2026, scelta di Stefano). Gli aperti («Nuovo link», «Annulla»);
+//      gli scaduti da meno di 7 giorni con «Rigenera» e la × che li toglie; gli scaduti da più di 7 giorni, gli annullati e gli
+//      usati no (e nemmeno uno scaduto se per la stessa persona c'è un invito più recente, anche annullato). Chi è entrato continua a
+//      entrare con il suo link personale. Anteprime a 360 px in chiaro e scuro. Nomi e codici inventati. Il telefono è all'11 dicembre 2026.
+{
+  const id = n => "a1590000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const ora = "2026-12-11T08:00:00.000Z", chiave = "e1".repeat(16), pid = id(1), chiaveEntrata = "e2".repeat(16);
+  const g = n => new Date(Date.parse("2026-12-11T10:00:00+01:00") + n * 864e5).toISOString();
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1590000"));
+  DB.partners.push({ id:pid, nome:"Ivo Invita", sponsor_id:"R", stato:"attivo", codice_invito:"II159X", codice_amway:"7959001", chiave,
+    privacy_accettata_il:"2025-01-01T10:00:00.000Z", confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-01T10:00:00.000Z",
+    ultimo_aggiornamento:ora, data_iscrizione:"2024-01-10", percentuale_iniziale:9 });
+  /* chi è entrato con l'invito di Ivo (l'invito è usato) */
+  DB.partners.push({ id:id(2), nome:"Ugo Entrato", sponsor_id:pid, stato:"attivo", codice_invito:"UE159X", codice_amway:"7959002", chiave:chiaveEntrata,
+    privacy_accettata_il:"2026-12-05T10:00:00.000Z", confermato_il:ora, partenza_confermata_il:ora, creato_il:"2026-12-05T10:00:00.000Z",
+    ultimo_aggiornamento:ora, data_iscrizione:"2024-01-10", percentuale_iniziale:3 });
+  const inv = (n, nome, codice, extra) => Object.assign({ id:"inv159-" + n, codice:String(n).padStart(2, "0").repeat(16), creato_da:pid, nome, codice_amway:codice,
+    creato_il:g(-3), scade_il:g(4), annullato_il:null, usato_il:null, usato_da:null }, extra);
+  DB.invitiP = (DB.invitiP || []).filter(i => i.creato_da !== pid).concat([
+    inv(11, "Anna Aperta", "7959011"),
+    inv(12, "Ugo Entrato", "7959002", { creato_il:g(-7), scade_il:g(0.5), usato_il:g(-6), usato_da:id(2) }),
+    inv(13, "Nino Annullato", "7959013", { annullato_il:g(-1) }),
+    inv(14, "Sabrina Scaduta Da Tre Giorni", "7959014", { creato_il:g(-10), scade_il:g(-3) }),
+    inv(15, "Vito Vecchio", "7959015", { creato_il:g(-15), scade_il:g(-8) }),
+    inv(16, "Rita Ripresa", "7959016", { creato_il:g(-9), scade_il:g(-2) }),
+    inv(17, "Rita Ripresa", "7959016", { creato_il:g(-1), scade_il:g(6) })]);
+  const err = [];
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio:new Date("2026-12-11T10:00:00+01:00") }, "#chiave=" + chiave));
+  page.on("pageerror", e => err.push(String(e)));
+  await page.locator(".testata h1").waitFor(); await page.waitForTimeout(300);
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  await page.click("button[data-act=vista-gruppo]"); await page.locator(".card.invita").waitFor(); await page.waitForTimeout(200);
+  const card = page.locator(".card.invita"), righe = card.locator("ul.inviti li");
+  const nomi = await righe.locator("b").allInnerTexts();
+  check(nomi.join(" | ") === "Rita Ripresa | Anna Aperta | Sabrina Scaduta Da Tre Giorni", "159: solo aperti e scaduti da meno di 7 giorni (" + nomi.join(" | ") + ")");
+  check(!(await card.getByText("Ugo Entrato").count()) && !(await card.getByText("Nino Annullato").count()), "159: usati e annullati non compaiono");
+  check(!(await card.getByText("Vito Vecchio").count()), "159: scaduto da più di 7 giorni: sparito da solo");
+  const aperta = righe.filter({ hasText:"Anna Aperta" }), scaduta = righe.filter({ hasText:"Sabrina" });
+  check((await aperta.innerText()).includes("Aperto fino al 15 dicembre") && await aperta.locator("button[data-act=rigenera-invito]").innerText() === "Nuovo link"
+    && await aperta.locator("button[data-act=annulla-invito]").count() === 1 && !(await aperta.locator("button[data-act=togli-invito]").count()), "159: aperto: «Nuovo link» e «Annulla»");
+  check((await scaduta.innerText()).includes("Scaduto l'8 dicembre") && await scaduta.locator("button[data-act=rigenera-invito]").innerText() === "Rigenera"
+    && await scaduta.locator("button[data-act=togli-invito]").count() === 1 && !(await scaduta.locator("button[data-act=annulla-invito]").count()), "159: scaduto: «Rigenera» e la ×");
+  check(await righe.evaluateAll(l => l.every(li => [...li.querySelectorAll(".grow>b, .grow>.small")].every(e => e.getClientRects().length === 1))), "159: a 360 px nome e stato su una riga");
+  const ritagli = { light:[], dark:[] };
+  const foto = async (titolo, loc) => { for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(100);
+    await loc.scrollIntoViewIfNeeded(); const b = await loc.boundingBox();
+    ritagli[tema].push({ titolo, png:await page.screenshot({ clip:{ x:0, y:Math.max(0, b.y - 8), width:360, height:Math.min(780, b.height + 16) } }) }); }
+    await page.emulateMedia({ colorScheme:"light" }); };
+  await foto("Gruppo · «I tuoi inviti»: aperti e scaduti da meno di 7 giorni", card);
+  // la × toglie lo scaduto dall'elenco (nel database diventa annullato)
+  await scaduta.locator("button[data-act=togli-invito]").click();
+  await page.getByText("Invito tolto dall'elenco").waitFor();
+  check(!(await card.getByText("Sabrina").count()), "159: la × toglie lo scaduto dall'elenco");
+  await sync(page);
+  check(DB.invitiP.find(i => i.id === "inv159-14").annullato_il, "159: nel database lo scaduto tolto resta annullato");
+  // «Rigenera» su uno scaduto: link nuovo, di nuovo aperto
+  DB.invitiP.find(i => i.id === "inv159-14").annullato_il = null;
+  await ctx.close();
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio:new Date("2026-12-11T10:00:00+01:00") }, "#chiave=" + chiave));
+  page.on("pageerror", e => err.push(String(e)));
+  await page.locator(".testata h1").waitFor(); await page.waitForTimeout(300);
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  await page.click("button[data-act=vista-gruppo]"); await page.locator(".card.invita").waitFor(); await page.waitForTimeout(200);
+  await page.locator(".card.invita ul.inviti li", { hasText:"Sabrina" }).locator("button[data-act=rigenera-invito]").click();
+  await page.locator(".sheet h2", { hasText:"Il link per Sabrina" }).waitFor();
+  await page.click(".sheet button[data-act=chiudi]");
+  check((await page.locator(".card.invita ul.inviti li", { hasText:"Sabrina" }).innerText()).includes("Aperto fino al 18 dicembre"), "159: «Rigenera»: di nuovo aperto per 7 giorni");
+  // si annullano tutti: «I tuoi inviti» non si vede più
+  /* Rita: annullato l'invito nuovo, il suo scaduto di prima non torna fuori (il nome sparisce davvero) */
+  for(const nome of ["Rita Ripresa", "Anna Aperta", "Sabrina"]){
+    await page.locator(".card.invita ul.inviti li", { hasText:nome }).locator("button[data-act=annulla-invito]").click();
+    await page.waitForFunction(n => ![...document.querySelectorAll(".card.invita ul.inviti li")].some(li => li.innerText.includes(n)), nome);
+  }
+  check(!(await page.locator(".card.invita").getByText("I tuoi inviti").count()) && !(await page.locator(".card.invita ul.inviti").count())
+    && await page.locator(".card.invita button[data-act=condividi-immagine]").count() === 2, "159: nessun invito da mostrare: «I tuoi inviti» sparisce, le immagini restano");
+  await foto("Gruppo · nessun invito da mostrare", page.locator(".card.invita"));
+  await sync(page);
+  check(["inv159-11", "inv159-14", "inv159-17"].every(k => DB.invitiP.find(i => i.id === k).annullato_il), "159: gli annullati restano nel database");
+  check(!DB.invitiP.find(i => i.id === "inv159-12").annullato_il, "159: l'invito usato non è stato toccato");
+  // il link annullato è rifiutato
+  const rif = await apri({ viewport:{ width:360, height:780 } }, "#invito=" + "11".repeat(16));
+  await rif.page.getByText("Invito annullato").first().waitFor(); check(true, "159: il link annullato viene rifiutato");
+  await rif.ctx.close();
+  await tavola(S + "/e2e/159-inviti-light.png", ritagli.light); await tavola(S + "/e2e/159-inviti-dark.png", ritagli.dark, true);
+  check(!err.length, "159: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await ctx.close();
+  // chi è già entrato con un invito continua a entrare con il suo link personale
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio:new Date("2026-12-11T10:00:00+01:00") }, "#chiave=" + chiaveEntrata));
+  await page.locator(".testata h1").waitFor();
+  check(await page.locator("button[data-act=vista-gruppo]").count() === 1 && !(await page.getByText("Link non valido").count()), "159: chi è già entrato continua a entrare");
+  await ctx.close();
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1590000"));
+  DB.invitiP = DB.invitiP.filter(i => i.creato_da !== pid);
 }
 
 await browser.close();

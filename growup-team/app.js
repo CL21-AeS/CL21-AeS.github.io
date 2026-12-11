@@ -4337,18 +4337,50 @@ function possoInvitare(){
   return !!(p && (p.is_admin || p.confermato_il || (a && a.confermato_il)));
 }
 function giornoDi(iso){ return fmtGiorno.format(new Date(iso)); }
-function statoInvitoPersonale(x){
-  if(x.usato_il) return st.struttura.some(p => p.id === x.usato_da) ? "Entrato · al suo posto nella mappa"
-    : (st.inAttesa || []).some(p => p.id === x.usato_da) ? "Entrato · in attesa della mappa" : "Entrato";
-  if(x.annullato_il) return "Annullato";
-  if(Date.parse(x.scade_il) <= Date.now()) return "Scaduto";
-  return `Aperto fino al ${dataIt(giornoDi(x.scade_il))}`;
+/* «I tuoi inviti» (11 dicembre 2026, scelta di Stefano): solo gli inviti che servono ancora. Gli aperti; gli scaduti per 7
+   giorni dopo la scadenza (con «Rigenera» e la × che li toglie), poi spariscono da soli. Annullati e usati non si vedono più
+   (nel database restano: un link annullato continua a essere rifiutato; chi è entrato rientra con il suo link personale).
+   Uno scaduto non si vede se per la stessa persona (stesso codice Amway) c'è un invito più recente, in qualsiasi stato: così,
+   annullando quello nuovo, il nome sparisce davvero e non torna fuori lo scaduto di prima. */
+const INVITO_SCADUTO_GIORNI = 7;
+function invitoAperto(x){ return !!x && !x.usato_il && !x.annullato_il && Date.parse(x.scade_il) > Date.now(); }
+function invitoScadutoDaMostrare(x){
+  return !!x && !x.usato_il && !x.annullato_il && Date.parse(x.scade_il) <= Date.now()
+    && Date.now() - Date.parse(x.scade_il) < INVITO_SCADUTO_GIORNI * 864e5;
+}
+function invitiDaMostrare(){
+  const miei = st.invitiMiei || [];
+  return miei.filter(x => invitoAperto(x) || (invitoScadutoDaMostrare(x)
+    && !miei.some(y => y !== x && y.codice_amway === x.codice_amway && Date.parse(y.creato_il) > Date.parse(x.creato_il))));
+}
+/* l'invito aperto che ho già fatto a questo codice Amway (B+: «Invitalo in Growup» lo rigenera invece di farne un altro) */
+/* «al 15 dicembre», «all'8 dicembre», «al 1° dicembre»; «il 15 dicembre», «l'8 dicembre», «il 1° dicembre» */
+function prepGiorno(d, art){ const t = dataIt(d), n = parseInt(t, 10);
+  return n === 1 ? `${art} 1°${t.slice(1)}` : n === 8 || n === 11 ? `${{ il:"l", al:"all" }[art]}'${t}` : `${art} ${t}`; }
+function mioInvitoAperto(codice){ return codice ? (st.invitiMiei || []).find(x => x.codice_amway === codice && invitoAperto(x)) || null : null; }
+async function togliInvito(x, msg){
+  const prima = x.annullato_il;
+  x.annullato_il = new Date().toISOString(); render();
+  try{ await api.annullaInvito(x.id); toast(msg); }
+  catch(e){ x.annullato_il = prima; render(); toast(messaggio(e)); return; }
+  try{ st.invitiMiei = await api.inviti() || []; render(); }catch(e){}
+}
+async function rigeneraInvito(x){
+  if(!confirm(`Creare un link nuovo per ${x.nome}? Quello vecchio smette di funzionare; il nuovo vale 7 giorni.`)) return;
+  try{
+    const r = await api.rigeneraInvito(x.id);
+    st.invitoFatto = { nome:x.nome, codice:r.codice, scade_il:r.scade_il }; st.sheet = "invito-link";
+    st.invitiMiei = await api.inviti() || []; render();
+  }catch(e){ toast(messaggioInvita(e)); }
 }
 function rigaInvito(x){
-  const aperto = !x.usato_il && !x.annullato_il && Date.parse(x.scade_il) > Date.now();
-  return `<li><span class="grow"><b>${esc(x.nome)}</b><br><span class="small">${esc(x.codice_amway)} · ${esc(statoInvitoPersonale(x))}</span></span>
-    ${x.usato_il ? "" : `<button class="btn small" data-act="rigenera-invito" data-id="${esc(x.id)}">Nuovo link</button>`}
-    ${aperto ? `<button class="btn small ghost" data-act="annulla-invito" data-id="${esc(x.id)}">Annulla</button>` : ""}</li>`;
+  const aperto = invitoAperto(x);
+  return `<li class="riga-invito"><span class="grow"><b>${esc(x.nome)}</b><br><span class="small">${esc(x.codice_amway)} · ${aperto
+      ? esc(`Aperto fino ${prepGiorno(giornoDi(x.scade_il), "al")}`) : esc(`Scaduto ${prepGiorno(giornoDi(x.scade_il), "il")}`)}</span></span>
+    <span class="invito-azioni">${aperto ? `<button class="btn small" data-act="rigenera-invito" data-id="${esc(x.id)}">Nuovo link</button>
+      <button class="btn small ghost" data-act="annulla-invito" data-id="${esc(x.id)}">Annulla</button>`
+    : `<button class="btn small" data-act="rigenera-invito" data-id="${esc(x.id)}">Rigenera</button>
+      <button class="x" data-act="togli-invito" data-id="${esc(x.id)}" aria-label="Togli l'invito scaduto di ${esc(x.nome)}">×</button>`}</span></li>`;
 }
 /* ---- Versione semplificata (punto 3): nel Gruppo restano gli inviti e una frase (dal 10 dicembre 2026 si invita dalla scheda); struttura, preferiti, in attesa e storico
    del gruppo non si vedono. Con almeno un partner sotto (nella mappa, in attesa della mappa o un suo nuovo in partenza) il
@@ -4361,7 +4393,7 @@ function vGruppoSemplice(){
   ${vInvita()}`;
 }
 function vInvita(){
-  const miei = st.invitiMiei || [];
+  const miei = invitiDaMostrare();
   return `<div class="card invita">
     <span class="con-aiuto"><span class="eyebrow">Inviti in Growup</span>${aiutoBtn("invita")}</span>
     ${aiutoTesto("invita", `In Growup si entra solo su invito, e si invita solo chi è nella tua mappa importata: apri la sua scheda
@@ -5068,23 +5100,27 @@ const AZIONI = {
   "obiettivo-mese"(){ st.errore = ""; st.sheet = "obiettivo-mese"; render(); },
   importa(){ st.imp = null; st.errore = ""; st.sheet = "importa"; render(); },
   "invita-partner"(el){ const p = st.struttura.find(x => x.id === el.dataset.id); if(!invitabile(p)) return;
+    /* B+ (11 dicembre 2026, scelta di Stefano): con un mio invito ancora aperto per questa persona, un link nuovo al posto del
+       vecchio (che smette subito di funzionare): sempre un solo link valido e una riga sola in «I tuoi inviti» */
+    const aperto = mioInvitoAperto(p.codice_amway);
+    if(aperto){ rigeneraInvito(aperto); return; }
     st.invitaNome = p.nome; st.invitaCodice = p.codice_amway; st.invitaPlatino = null; st.errore = ""; st.sheet = "invita"; render(); focusSheet(); },
   "invita-platino"(el){ st.invitaNome = ""; st.invitaCodice = null; st.errore = ""; st.sheet = "invita";
     st.invitaPlatino = { sotto:el.dataset.sotto || null, sopra:el.dataset.sopra || null, titolo:el.dataset.titolo || "" }; render(); focusSheet(); },
+  /* annullato, l'invito sparisce subito dall'elenco (nome compreso); nel database resta annullato e il link è rifiutato */
   async "annulla-invito"(el){
     const x = (st.invitiMiei || []).find(y => y.id === el.dataset.id);
     if(!x || !confirm(`Annullare l'invito di ${x.nome}? Il suo link smette di funzionare.`)) return;
-    try{ await api.annullaInvito(x.id); st.invitiMiei = await api.inviti() || []; render(); toast("Invito annullato"); }
-    catch(e){ toast(messaggio(e)); }
+    togliInvito(x, "Invito annullato");
   },
-  async "rigenera-invito"(el){
+  /* la × di un invito scaduto: il link non vale già più, si toglie dall'elenco senza chiedere */
+  "togli-invito"(el){
     const x = (st.invitiMiei || []).find(y => y.id === el.dataset.id);
-    if(!x || !confirm(`Creare un link nuovo per ${x.nome}? Quello vecchio smette di funzionare; il nuovo vale 7 giorni.`)) return;
-    try{
-      const r = await api.rigeneraInvito(x.id);
-      st.invitoFatto = { nome:x.nome, codice:r.codice, scade_il:r.scade_il }; st.sheet = "invito-link";
-      st.invitiMiei = await api.inviti() || []; render();
-    }catch(e){ toast(messaggioInvita(e)); }
+    if(x) togliInvito(x, "Invito tolto dall'elenco");
+  },
+  "rigenera-invito"(el){
+    const x = (st.invitiMiei || []).find(y => y.id === el.dataset.id);
+    if(x) rigeneraInvito(x);
   },
   "copia-link"(el){ copiaTesto(el.dataset.link, "Link copiato"); },
   /* pulsanti rapidi dell'import: agiscono sulle caselle "Non ancora nell'app" senza ridisegnare il foglio;
