@@ -5887,24 +5887,41 @@ setInterval(() => {
 }, 60000);
 
 /* da quando è nella Lista (giorno di creato_il, ora italiana): «dal 5 ottobre (37 giorni)», «da oggi» */
-function inListaDa(p){
-  if(!p.creato_il) return "";
-  const d = fmtGiorno.format(new Date(p.creato_il)), g = Math.max(0, giorniTra(d, oggi()));
-  /* spazio che non va a capo: «(310 giorni)» resta tutto su una riga */
-  return g === 0 ? "da oggi" : `dal ${dataIt(d)} (${g}\u00a0${g === 1 ? "giorno" : "giorni"})`;
+/* «Prossima azione» (11 dicembre 2026, scelta A di Stefano) al posto di «In lista dal … (N giorni)», per chi non è chiuso.
+   Riga 1: «Prossima azione: …», con la stessa catena dei suggerimenti di «Per cosa» (perProposto): nessun passo → contattare;
+   contatto → fissare il piano; invito → fare il piano; piano → follow-up; follow-up → follow-up. Con un appuntamento in agenda
+   vale il suo «Per cosa» («piano», «fissare il piano»…). Riga 2, sotto, solo se serve e su una riga sua (a 360 px niente va a capo): fermo da 14 giorni
+   («! Fermo da N giorni», ambra), altrimenti l'agenda in verde («Mar 15 dic, 18:30», «Oggi, 18:30»), «In ritardo dal 9 dic». */
+const AZIONE_DA_FASE = { lista:"contattare", contattato:"fissare il piano", invitato:"fare il piano", piano:"follow-up", followup:"follow-up" };
+/* in agenda il suo «Per cosa» (11 dicembre 2026: «Prossima azione: piano», con il giorno sotto); «Contatto di persona» non ci
+   starebbe a 360 px: «contatto» e sotto «… · di persona» */
+const AZIONE_DA_PER = { contatto:"contatto", contatto_persona:"contatto", fissare_piano:"fissare il piano", piano:"piano",
+  followup:"follow-up", altro:"altro" };
+function prossimaAzione(p){
+  if(!p || p.esito) return null;
+  const azione = (inAgenda(p) && AZIONE_DA_PER[p.prossima_per]) || AZIONE_DA_FASE[p.fase] || "contattare";
+  const fermo = giorniFermo(p);
+  if(fermo) return { azione, sotto:`! Fermo da ${fermo} giorni`, cl:"fermo-testo" };
+  if(!p.prossima_data) return { azione, sotto:"", cl:"" };
+  const g = giorniTra(oggi(), p.prossima_data), ora = p.prossima_ora ? String(p.prossima_ora).slice(0, 5) : "";
+  const gb = giornoBreve(p.prossima_data), n = parseInt(gb, 10);
+  const quando = g < 0 ? `In ritardo ${n === 1 ? "dal 1°" + gb.slice(1) : n === 8 || n === 11 ? "dall'" + gb : "dal " + gb}`
+    : `${g === 0 ? "Oggi" : g === 1 ? "Domani" : giornoCorto(p.prossima_data)}${ora ? ", " + ora : ""}`;
+  return { azione, sotto:quando + (inAgenda(p) && p.prossima_per === "contatto_persona" ? " · di persona" : ""), cl:inAgenda(p) ? "agenda-testo" : "" };
 }
 /* registrato come cliente sul sito Amway (ha il codice cliente) ma senza nessun ordine */
 function maiComprato(p){ return !!p.codice_cliente && p.esito !== "cliente" && !st.ordini.some(o => o.persona_id === p.id); }
 /* riga della Lista: i 5 pallini delle fasi solo per chi è ancora in percorso; chiusa come Partner o Cliente un piccolo ✓
    verde, con gli altri esiti niente (27 novembre 2026, scelta di Stefano). Il testo sotto il nome non cambia. */
 function rigaPersona(p, suIo, tag){
-  const f = FASI[indiceFase(p.fase)], fermo = giorniFermo(p);
+  const fermo = giorniFermo(p), pa = prossimaAzione(p);
   return `<li class="${suIo ? "su-io" : "con-cal"}${fermo ? " fermo" : ""}"><button class="persona" data-act="apri-persona" data-id="${esc(p.id)}">
       <span class="grow"><b>${esc(p.nome)}</b>${tag ? ` <span class="pill mini tag tag-lista">${esc(tag)}</span>` : ""}${maiComprato(p) ? ` <span class="pill g mini">Mai comprato</span>` : ""}${p.origine
-        ? `<br><span class="small origine">${esc(p.origine)}</span>` : ""}<br><span class="small">${p.esito === "non_ora" ? esc(`Non ora${risentiDi(p) ? " · " + risentiDi(p) : ""}`)
-        : !p.esito && inAgenda(p) ? `<span class="agenda-testo una-riga">${esc(rigaAgenda(p))}</span>`
-        : `${p.esito ? ESITI[p.esito] : p.fase === "lista" && !p.prossima_data && inListaDa(p) ? esc("In lista " + inListaDa(p)) : f.nome}${p.prossima_data
-          ? ` · <span class="${inAgenda(p) ? "agenda-testo" : ""}">${esc(quandoAgenda(p))}</span>` : fermo ? ` · <span class="fermo-testo">fermo da ${fermo} giorni</span>` : ""}`}${scadenzaDi(p.id) !== null ? ` · <span class="scade">${testoScadenza(scadenzaDi(p.id))}</span>` : ""}</span></span>
+        ? `<br><span class="small origine">${esc(p.origine)}</span>` : ""}${pa ? `<br><span class="small prossima-azione">Prossima azione: ${esc(pa.azione)}</span>${
+          pa.sotto ? `<br><span class="small sotto-azione ${pa.cl}">${esc(pa.sotto)}</span>` : ""}${scadenzaDi(p.id) !== null ? `<br><span class="small scade">${testoScadenza(scadenzaDi(p.id))}</span>` : ""}`
+        : `<br><span class="small">${p.esito === "non_ora" ? esc(`Non ora${risentiDi(p) ? " · " + risentiDi(p) : ""}`)
+        : `${ESITI[p.esito]}${p.prossima_data ? ` · <span class="${inAgenda(p) ? "agenda-testo" : ""}">${esc(quandoAgenda(p))}</span>` : ""}`}${
+          scadenzaDi(p.id) !== null ? ` · <span class="scade">${testoScadenza(scadenzaDi(p.id))}</span>` : ""}</span>`}</span>
       ${p.esito ? (p.esito === "partner" || p.esito === "cliente" ? `<span class="esito-si" role="img" aria-label="${ESITI[p.esito]}">✓</span>` : "")
         : `<span class="punti" aria-hidden="true">${FASI.map((x, i) => `<i class="${i <= indiceFase(p.fase) ? "on" : ""}"></i>`).join("")}</span>`}
     </button>${suIo ? `<button class="x" data-act="togli-da-io" data-id="${esc(p.id)}" aria-label="Togli ${esc(p.nome)} dalla scheda Oggi">×</button>` : btnAgenda(p)}</li>`;
