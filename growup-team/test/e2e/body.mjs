@@ -870,7 +870,6 @@ await ctxVecchio.ctx.close();
 await cardInvita.locator("li", { hasText:"Prova Annulla" }).locator("button[data-act=annulla-invito]").click();
 await page.getByText("Invito annullato").waitFor();
 check(!(await page.locator(".card.invita").getByText("Prova Annulla").count()), "inviti: annullato, sparisce subito dall'elenco (nome compreso)");
-check(!(await cardInvita.getByText("I tuoi inviti").count()), "inviti: senza inviti da mostrare la sezione «I tuoi inviti» non si vede");
 await sync(page);
 check(DB.invitiP.some(i => i.codice_amway === "2111111" && i.annullato_il && !i.usato_il), "inviti: nel database l'invito resta segnato come annullato");
 ctxVecchio = await apri({}, linkBis.slice(linkBis.indexOf("#")));
@@ -12324,7 +12323,7 @@ const controllaModello = async (pg, chi, vp) => {
 
 // 159. «I tuoi inviti»: solo gli inviti che servono (11 dicembre 2026, scelta di Stefano). Gli aperti («Nuovo link», «Annulla»);
 //      gli scaduti da meno di 7 giorni con «Rigenera» e la × che li toglie; gli scaduti da più di 7 giorni, gli annullati e gli
-//      usati no (e nemmeno uno scaduto se per la stessa persona c'è un invito più recente). Chi è entrato con un invito continua a
+//      usati no (e nemmeno uno scaduto se per la stessa persona c'è un invito più recente, anche annullato). Chi è entrato continua a
 //      entrare con il suo link personale. Anteprime a 360 px in chiaro e scuro. Nomi e codici inventati. Il telefono è all'11 dicembre 2026.
 {
   const id = n => "a1590000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
@@ -12364,7 +12363,7 @@ const controllaModello = async (pg, chi, vp) => {
     && await aperta.locator("button[data-act=annulla-invito]").count() === 1 && !(await aperta.locator("button[data-act=togli-invito]").count()), "159: aperto: «Nuovo link» e «Annulla»");
   check((await scaduta.innerText()).includes("Scaduto l'8 dicembre") && await scaduta.locator("button[data-act=rigenera-invito]").innerText() === "Rigenera"
     && await scaduta.locator("button[data-act=togli-invito]").count() === 1 && !(await scaduta.locator("button[data-act=annulla-invito]").count()), "159: scaduto: «Rigenera» e la ×");
-  check(await righe.evaluateAll(l => l.every(li => [...li.querySelectorAll("b, .small")].every(e => e.getBoundingClientRect().height < 24))), "159: a 360 px nome e stato su una riga");
+  check(await righe.evaluateAll(l => l.every(li => [...li.querySelectorAll(".grow>b, .grow>.small")].every(e => e.getClientRects().length === 1))), "159: a 360 px nome e stato su una riga");
   const ritagli = { light:[], dark:[] };
   const foto = async (titolo, loc) => { for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(100);
     await loc.scrollIntoViewIfNeeded(); const b = await loc.boundingBox();
@@ -12390,6 +12389,7 @@ const controllaModello = async (pg, chi, vp) => {
   await page.click(".sheet button[data-act=chiudi]");
   check((await page.locator(".card.invita ul.inviti li", { hasText:"Sabrina" }).innerText()).includes("Aperto fino al 18 dicembre"), "159: «Rigenera»: di nuovo aperto per 7 giorni");
   // si annullano tutti: «I tuoi inviti» non si vede più
+  /* Rita: annullato l'invito nuovo, il suo scaduto di prima non torna fuori (il nome sparisce davvero) */
   for(const nome of ["Rita Ripresa", "Anna Aperta", "Sabrina"]){
     await page.locator(".card.invita ul.inviti li", { hasText:nome }).locator("button[data-act=annulla-invito]").click();
     await page.waitForFunction(n => ![...document.querySelectorAll(".card.invita ul.inviti li")].some(li => li.innerText.includes(n)), nome);

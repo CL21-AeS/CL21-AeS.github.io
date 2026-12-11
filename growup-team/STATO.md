@@ -13,7 +13,7 @@ account, accesso e dati non vengono toccati.
 - **In fondo al Gruppo, «I tuoi inviti»** (`invitiDaMostrare`): gli aperti («Aperto fino al 15 dicembre», «Nuovo link», «Annulla»);
   gli scaduti per 7 giorni dopo la scadenza (`INVITO_SCADUTO_GIORNI`: «Scaduto l'8 dicembre», «Rigenera» e una × che lo toglie),
   poi spariscono da soli. Annullati e usati non si vedono più (nel database restano). Uno scaduto non si vede se per la stessa
-  persona (stesso codice Amway) c'è un invito più recente. Senza inviti da mostrare il titolo «I tuoi inviti» non c'è (la card con
+  persona (stesso codice Amway) c'è un invito più recente, anche annullato: annullando il nuovo il nome sparisce davvero. Senza inviti da mostrare il titolo «I tuoi inviti» non c'è (la card con
   il testo e le immagini resta).
 - **Annulla**: dopo la conferma la riga sparisce subito, nome compreso (`togliInvito`); la × di uno scaduto fa lo stesso senza
   chiedere (il link non vale già più). Tutte e due usano `annulla_invito` come prima: nessuna migrazione.

@@ -4340,7 +4340,8 @@ function giornoDi(iso){ return fmtGiorno.format(new Date(iso)); }
 /* «I tuoi inviti» (11 dicembre 2026, scelta di Stefano): solo gli inviti che servono ancora. Gli aperti; gli scaduti per 7
    giorni dopo la scadenza (con «Rigenera» e la × che li toglie), poi spariscono da soli. Annullati e usati non si vedono più
    (nel database restano: un link annullato continua a essere rifiutato; chi è entrato rientra con il suo link personale).
-   Uno scaduto non si vede se per la stessa persona (stesso codice Amway) c'è un invito più recente ancora valido. */
+   Uno scaduto non si vede se per la stessa persona (stesso codice Amway) c'è un invito più recente, in qualsiasi stato: così,
+   annullando quello nuovo, il nome sparisce davvero e non torna fuori lo scaduto di prima. */
 const INVITO_SCADUTO_GIORNI = 7;
 function invitoAperto(x){ return !!x && !x.usato_il && !x.annullato_il && Date.parse(x.scade_il) > Date.now(); }
 function invitoScadutoDaMostrare(x){
@@ -4350,7 +4351,7 @@ function invitoScadutoDaMostrare(x){
 function invitiDaMostrare(){
   const miei = st.invitiMiei || [];
   return miei.filter(x => invitoAperto(x) || (invitoScadutoDaMostrare(x)
-    && !miei.some(y => y !== x && y.codice_amway === x.codice_amway && !y.annullato_il && Date.parse(y.creato_il) > Date.parse(x.creato_il))));
+    && !miei.some(y => y !== x && y.codice_amway === x.codice_amway && Date.parse(y.creato_il) > Date.parse(x.creato_il))));
 }
 /* l'invito aperto che ho già fatto a questo codice Amway (B+: «Invitalo in Growup» lo rigenera invece di farne un altro) */
 /* «al 15 dicembre», «all'8 dicembre», «al 1° dicembre»; «il 15 dicembre», «l'8 dicembre», «il 1° dicembre» */
