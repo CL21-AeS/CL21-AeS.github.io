@@ -2847,7 +2847,7 @@ function motivoVoce(x){
   if(x.k === "cliente") return x.motivo;
   if(inAgenda(x.p)) return esc(testoProssima(x.p));
   const p = x.p, ritardo = p.prossima_data < oggi();
-  return `${ritardo ? `In ritardo dal ${dataIt(p.prossima_data)}` : esc(testoProssima(p))} · ${TIPI_PASSO[passoProposto(p)].nome}`;
+  return `${ritardo ? `In ritardo ${prepGiorno(p.prossima_data, "dal")}` : esc(testoProssima(p))} · ${azioneDi(p)}`;
 }
 function rigaCliente(x){
   return `<li class="su-io"><button class="persona" data-act="apri-cliente" data-id="${esc(x.p.id)}">
@@ -4354,9 +4354,10 @@ function invitiDaMostrare(){
     && !miei.some(y => y !== x && y.codice_amway === x.codice_amway && Date.parse(y.creato_il) > Date.parse(x.creato_il))));
 }
 /* l'invito aperto che ho già fatto a questo codice Amway (B+: «Invitalo in Growup» lo rigenera invece di farne un altro) */
-/* «al 15 dicembre», «all'8 dicembre», «al 1° dicembre»; «il 15 dicembre», «l'8 dicembre», «il 1° dicembre» */
+/* «al 15 dicembre», «all'8 dicembre», «al 1° dicembre»; «il 15 dicembre», «l'8 dicembre», «il 1° dicembre»; «dal 9 dicembre»,
+   «dall'8 dicembre», «dal 1° dicembre» */
 function prepGiorno(d, art){ const t = dataIt(d), n = parseInt(t, 10);
-  return n === 1 ? `${art} 1°${t.slice(1)}` : n === 8 || n === 11 ? `${{ il:"l", al:"all" }[art]}'${t}` : `${art} ${t}`; }
+  return n === 1 ? `${art} 1°${t.slice(1)}` : n === 8 || n === 11 ? `${{ il:"l", al:"all", dal:"dall" }[art]}'${t}` : `${art} ${t}`; }
 function mioInvitoAperto(codice){ return codice ? (st.invitiMiei || []).find(x => x.codice_amway === codice && invitoAperto(x)) || null : null; }
 async function togliInvito(x, msg){
   const prima = x.annullato_il;
@@ -5897,9 +5898,12 @@ const AZIONE_DA_FASE = { lista:"contattare", contattato:"fissare il piano", invi
    starebbe a 360 px: «contatto» e sotto «… · di persona» */
 const AZIONE_DA_PER = { contatto:"contatto", contatto_persona:"contatto", fissare_piano:"fissare il piano", piano:"piano",
   followup:"follow-up", altro:"altro" };
+/* l'azione da fare per chi è nella Lista: la stessa parola nella Lista, nel motivo della scheda Oggi e in «Prossimi 7 giorni»
+   (11 dicembre 2026, punto 2f: prima Oggi diceva «Invito», «Piano», il nome del passo da segnare) */
+function azioneDi(p){ return (inAgenda(p) && AZIONE_DA_PER[p.prossima_per]) || AZIONE_DA_FASE[p.fase] || "contattare"; }
 function prossimaAzione(p){
   if(!p || p.esito) return null;
-  const azione = (inAgenda(p) && AZIONE_DA_PER[p.prossima_per]) || AZIONE_DA_FASE[p.fase] || "contattare";
+  const azione = azioneDi(p);
   const fermo = giorniFermo(p);
   if(fermo) return { azione, sotto:`! Fermo da ${fermo} giorni`, cl:"fermo-testo" };
   if(!p.prossima_data) return { azione, sotto:"", cl:"" };
@@ -9159,8 +9163,8 @@ function righeOggi(){
   for(const x of v.oggi){
     const p = x.p, ritardo = p.prossima_data && p.prossima_data < oggi(), oraPassata = passati.has(p.id);
     if(!ritardo && !oraPassata) continue;
-    const quando = ritardo ? `In ritardo dal ${dataIt(p.prossima_data)}` : alleOra(p.prossima_ora).replace(/^A/, "Era a");
-    metti(x.k === "cliente" ? cliente(x, 1, [quando, x.motivo].filter(Boolean).join(" · ")) : lista(p, 1, `${esc(quando)} · ${esc(TIPI_PASSO[passoProposto(p)].nome)}`));
+    const quando = ritardo ? `In ritardo ${prepGiorno(p.prossima_data, "dal")}` : alleOra(p.prossima_ora).replace(/^A/, "Era a");
+    metti(x.k === "cliente" ? cliente(x, 1, [quando, x.motivo].filter(Boolean).join(" · ")) : lista(p, 1, `${esc(quando)} · ${esc(azioneDi(p))}`));
   }
   /* 2. il gruppo: i motivi di «Da seguire oggi» (non i complimenti), le persone che aiuti, le linee vicine alla soglia */
   let ds = [], b = null;
@@ -9346,7 +9350,7 @@ function giornoCorto(d){ return `${GIORNI_CORTI[new Date(d + "T12:00:00").getDay
 function cosePrevisteIl(d){
   const out = [], ora = t => t ? alleOra(t).replace(/^A/, "a") : "";
   for(const p of personeInCorso()) if(p.prossima_data === d)
-    out.push({ ora:p.prossima_ora || "", quando:ora(p.prossima_ora), nome:p.nome, per:inAgenda(p) ? nomePer(p.prossima_per) : TIPI_PASSO[passoProposto(p)].nome, act:"apri-persona", id:p.id, card:"agenda" });
+    out.push({ ora:p.prossima_ora || "", quando:ora(p.prossima_ora), nome:p.nome, per:inAgenda(p) ? nomePer(p.prossima_per) : azioneDi(p).replace(/^./, c => c.toUpperCase()), act:"apri-persona", id:p.id, card:"agenda" });
   for(const p of clientiTutti()){
     if(p.nascosta_io) continue;
     if(inAgenda(p)){ if(p.prossima_data === d) out.push({ ora:p.prossima_ora || "", quando:ora(p.prossima_ora), nome:p.nome, per:nomePer(p.prossima_per), act:"apri-cliente", id:p.id, card:"agenda" }); continue; }
