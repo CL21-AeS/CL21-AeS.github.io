@@ -19,8 +19,8 @@
   proporla a meno che Stefano non la chieda.
 - L'app non dà suggerimenti nelle schermate di tutti i giorni: mostra dati, percorso e mancanze. Eccezioni, che si
   aprono solo a richiesta: il riquadro «Come arrivarci» (pagina Obiettivo e scheda partner), chiuso finché non lo si
-  apre, e **«Il mio mese»** (dal 5 dicembre 2026 al posto della Verifica: pulsanti «Oggi» / «Il mio mese» in cima alla
-  scheda Oggi), con, in quest'ordine, l'anello dei VP con la tappa e i numeri della settimana, le abitudini, la serie, la
+  apre, e **«Il mio mese»** (dal 5 dicembre 2026 al posto della Verifica: sotto-schede «Il mio giorno» / «Il mio mese» della
+  scheda Oggi, nella striscia sopra la barra in basso), con, in quest'ordine, l'anello dei VP con la tappa e i numeri della settimana, le abitudini, la serie, la
   tabella Stabilità CL21 con «Su cosa lavorare», il diario, «In corso» (chi è in corso senza un giorno nei prossimi 7: i prossimi
   giorni stanno in «Prossimi 7 giorni» di Oggi), «La mia analisi» in fondo (nel
   percorso di partenza «Il mio mese» mostra la Verifica di prima). **La scheda Oggi** (5 dicembre 2026, fuori dal percorso
@@ -87,9 +87,17 @@
   (gli stessi numeri della striscia di Oggi, `numeriMese`) con sotto «mappa del …»; dentro ogni pallino, sotto i VP, la
   percentuale della linea con la tabella delle percentuali (`pctLinea`, sui VP della mappa), «21% ✓» in verde dalla soglia
   più alta in su (`lineaQualificata`); niente «mancano» sotto i pallini (non ci sta a 360 px, scelta di Stefano).
-- **La scheda partner si apre sopra la sezione di partenza** (10 dicembre 2026): in alto resta accesa la sezione da cui si è
+- **La barra in basso** (11 dicembre 2026, app v191): Oggi · Persone · Gruppo · Obiettivo, fissa in fondo, icona e nome sempre
+  visibili, la sezione accesa in pesca con l'icona piena e il nome in grassetto (`vNav`, `vSelettore`, `ICONE_NAV`). Le
+  sotto-schede (Il mio giorno · Il mio mese; Lista · Clienti · Target) stanno in una striscia fissa subito sopra, solo dove
+  ci sono (`vSottoschede`); in alto resta solo il titolo, che scorre via. Ogni sezione ricorda l'ultima sotto-scheda; toccare
+  la sezione accesa riporta in cima; con la tastiera aperta le barre spariscono (`body.tastiera`); i fogli le coprono. «+
+  Contatto / + Piano / + Ordine» stanno in fondo a «Il mio giorno», bianchi come prima (non fissi). Il gesto tra le sezioni
+  segue l'ordine della barra. Una cosa nuova che resta fissa in basso deve stare sopra la barra (`--nav-h`, `--sotto-h`).
+- **La scheda partner si apre sopra la sezione di partenza** (10 dicembre 2026): in basso resta accesa la sezione da cui si è
   aperta (Oggi, Obiettivo, Persone, Gruppo), in cima «‹ Oggi» / «‹ Obiettivo» / «‹ Il mio gruppo»; chiudendola (anche con Indietro
-  o il gesto) si torna lì allo stesso punto (`st.schedaDa`, `chiudiScheda`). Le schede di Lista e Clienti restano in Persone.
+  o il gesto) si torna lì allo stesso punto (`st.schedaDa`, `chiudiScheda`). Le schede di Lista e Clienti restano in Persone;
+  aperte da Oggi hanno in cima «‹ Oggi», che riporta a Oggi allo stesso punto (`st.personaDa`, `tornaPersona`, 11 dicembre 2026).
   **Uno scorrimento di lato dentro un elemento che scorre non fa mai scattare i gesti dell'app** (`scorreDiLato`): ogni nuova
   tabella o riga che scorre di lato è già coperta, senza `data-no-swipe`.
 - **L'appuntamento in cima a Io** (4 dicembre 2026): un appuntamento di oggi con l'ora (Lista o Clienti) sale in cima quando parte

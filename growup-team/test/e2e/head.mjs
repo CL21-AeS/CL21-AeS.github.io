@@ -137,7 +137,19 @@ const perche = async pg => {
   await pg.locator("form[data-form=obiettivo]").waitFor({ state:"detached" });
 };
 const apriDiario = pg => apriRiga(pg, "apri-diario");
-const apriOrdini = async (pg, scelta) => { await pg.click(".azioni button[data-act=ordini]");
+/* + Contatto, + Piano, + Ordine stanno in fondo a «Il mio giorno» (11 dicembre 2026, barra in basso): ci si va se non ci sono */
+const alleAzioni = async pg => { if(await pg.locator(".azioni button[data-act=contatto-rapido]").count()) return;
+  const io = pg.locator(".nav-basso button[data-act=vista-io][aria-selected=false]");
+  if(await io.count()) await io.evaluate(e => e.click());
+  const g = pg.locator("button[data-act=sez-io][data-sez=giorno][aria-pressed=false]");
+  if(await g.count()) await g.first().evaluate(e => e.click());
+  await pg.locator(".azioni button[data-act=contatto-rapido]").waitFor(); };
+/* la scheda di Lista o Clienti aperta da Oggi ha «‹ Oggi» (11 dicembre 2026): per l'elenco si passa dalla barra in basso */
+const allElenco = async (pg, sez) => { const b = pg.locator(`#app button[data-act=torna-${sez}]`);
+  if(await b.count()){ await b.first().click(); return; }
+  await pg.locator(".nav-basso button[data-act=vista-persone]").evaluate(e => e.click());
+  await pg.locator(`.nav-basso [data-act=sez-persone][data-sez=${sez}]`).evaluate(e => e.click()); };
+const apriOrdini = async (pg, scelta) => { await alleAzioni(pg); await pg.click(".azioni button[data-act=ordini]");
   if(scelta) await pg.click(`.sheet button[data-act=${scelta}]`); };
 /* ottimizzazione 3: nella scheda partner chiamata, numeri da aggiornare, accesso, inviti e struttura stanno in «Azioni» */
 const azioniScheda = async pg => { const b = pg.locator("button[data-act=scheda-tab][data-tab=azioni]");

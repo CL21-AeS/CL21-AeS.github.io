@@ -4,6 +4,33 @@ Ultimo aggiornamento: 11 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## La barra in basso (11 dicembre 2026, scelte di Stefano, punto 3, app v191, database non toccato)
+
+- **Barra in basso, fissa** (`vNav`, `vSelettore`, `ICONE_NAV`): Oggi · Persone · Gruppo · Obiettivo, in quest'ordine, con icona
+  e nome sempre visibili, alta 62 px (pulsanti da 48 px) più lo spazio in fondo dell'iPhone. La sezione accesa è in pesca, con
+  l'icona piena in un ovale e il nome in grassetto: si riconosce anche senza colore. Sfondo verde come la testata.
+- **Sotto-schede in una striscia fissa subito sopra** (`vSottoschede`), separata da una linea sottile, pulsanti tondi senza
+  icone da 44 px: «Il mio giorno · Il mio mese» in Oggi, «Lista · Clienti · Target» in Persone. La scelta è chiara e piena in tutti
+  e due i temi, come prima. Dove non ci sono (Gruppo, Obiettivo, una scheda aperta, il percorso di partenza per Oggi) la striscia
+  non c'è. La sotto-scheda «Oggi» si chiama **«Il mio giorno»**.
+- **In alto solo il titolo**, più basso (niente più righe di pulsanti), che scorre via; con un nome lungo va su due righe e
+  l'omino resta a destra.
+- **Ogni sezione ricorda l'ultima sotto-scheda** (st.sezIo, st.sezPersone, come prima); **toccare la sezione accesa riporta in
+  cima**. Il gesto con il dito tra le sezioni segue l'ordine della barra (Oggi ↔ Persone ↔ Gruppo ↔ Obiettivo).
+- **«+ Contatto», «+ Piano», «+ Ordine»** non sono più fissi: stanno in fondo a «Il mio giorno», con l'aspetto di prima
+  (bianchi, scelta di Stefano: il pesca resta solo per l'azione principale). In «Il mio mese» non ci sono più.
+- **Tastiera aperta**: barra e striscia spariscono (`body.tastiera`, da `focusin`/`focusout` su un campo da scrivere). I fogli
+  che salgono dal basso le coprono. Il riquadro dei messaggi (toast) sta sopra le barre. In fondo a ogni pagina c'è lo spazio
+  delle barre (`body.con-nav`, `--nav-h`, `--sotto-h`), niente resta coperto.
+- **Ritorni**: la scheda partner aperta da Oggi o dal Gruppo torna lì allo stesso punto («‹», Indietro, gesto); il caso del 10
+  dicembre (da una scheda aperta da Oggi si finiva in «Il mio gruppo») non succede più. **Nuovo**: la scheda di una persona della
+  Lista o dei Clienti aperta da Oggi ha in cima «‹ Oggi» (non più «‹ La mia lista»), che riporta a Oggi allo stesso punto
+  (`st.personaDa`, `tornaPersona`); aperta da Persone resta «‹ La mia lista» / «‹ I miei clienti». In basso resta accesa Persone.
+- La scheda Oggi è un po' più corta di prima (titolo più basso): Giulia «Due mesi dopo» 1.117 px invece di 1.135.
+**Test**: sezioni aggiornate alla barra in basso (ordine, sotto-schede, «Il mio giorno», pulsanti in fondo), sezione 161 nuova
+(barra e striscia a 360 px, accesa riconoscibile, 48/44 px, tastiera, foglio sopra, memoria delle sotto-schede, tocco sulla
+sezione accesa, «‹ Oggi»; anteprime `161-barra-basso-light/dark.png`). **Per tornare indietro**: Revert della PR.
+
 ## Lista: «Prossima azione» al posto di «In lista dal …» (11 dicembre 2026, scelta A di Stefano, punto 2, app v189, database non toccato)
 
 - **Persone → Lista**, sotto il nome di chi non è chiuso, al posto di «In lista dal 5 ottobre (37 giorni)» / «In lista da oggi»:

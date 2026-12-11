@@ -1226,11 +1226,14 @@ function etichettePiega(inRicerca){
     b.setAttribute("aria-expanded", aperto);
   });
 }
+let ultimoNav = null;
 function render(){
   const app = document.getElementById("app");
   /* 072: lasciando il Gruppo si torna a questo mese */
   if(st.foto && st.vista !== "gruppo" && st.vista !== "scheda") esciFoto();
   if(st.confronto && st.vista !== "gruppo") st.confronto = null;
+  /* «‹ Oggi» vale solo per la scheda aperta da Oggi, finché resta aperta */
+  if(st.vista !== "persone" || !st.personaId) st.personaDa = null;
   /* la riga «perché» resta solo sulla scheda aperta dalla lista di Oggi o da «Prossimi 7 giorni» (vPerche) */
   if(st.perche && !(st.fase === "home" && (st.vista === "persone" && st.personaId === st.perche.id || st.vista === "scheda" && st.schedaId === st.perche.id))) st.perche = null;
   const viste = { avvio:vAvvio, config:vConfig, benvenuto:vBenvenuto, chiave_errata:vChiaveErrata,
@@ -1240,9 +1243,11 @@ function render(){
   const prima = fotoMovimento();
   prima.pagina = cambioPagina() ? fotoPagina(app) : null;
   if(html !== ultimoApp){ const f = fotoCampi(app); app.innerHTML = html; ultimoApp = html; rimettiCampi(app, f); }
-  const conAzioni = st.fase === "home" && st.vista === "io";
-  document.body.classList.toggle("con-azioni", conAzioni);
-  document.getElementById("azioni").innerHTML = conAzioni ? vAzioni() : "";
+  /* la barra in basso (e la striscia delle sotto-schede, dove ci sono) in tutte le pagine dell'app */
+  const conNav = st.fase === "home" && !!st.profilo, nav = conNav ? vNav() : "";
+  document.body.classList.toggle("con-nav", conNav);
+  document.body.classList.toggle("con-sottoschede", conNav && nav.includes("sottoschede"));
+  if(nav !== ultimoNav){ document.getElementById("azioni").innerHTML = nav; ultimoNav = nav; }
   const foglio = document.getElementById("sheet");
   if(!st.sheet) chiudiFoglioPiano(foglio);
   /* il foglio aperto si riscrive solo se è cambiato, e quello che si stava scrivendo resta */
@@ -1276,7 +1281,7 @@ function apriDaAvviso(tipo, id){
   }
   if(["contatto", "cliente", "persona"].includes(tipo) && /^[0-9a-f-]{36}$/.test(id || "")){
     const p = (st.persone || []).find(x => x.id === id && (!x.proprietario || x.proprietario === st.profilo.id));
-    if(p){ st.vista = "persone"; st.sezPersone = p.esito === "cliente" ? "clienti" : "lista"; st.personaId = p.id; return; }
+    if(p){ st.personaDa = null; st.vista = "persone"; st.sezPersone = p.esito === "cliente" ? "clienti" : "lista"; st.personaId = p.id; return; }
   }
   st.vista = "io"; st.sezIo = "giorno"; st.personaId = null; st.scorriA = ".oggi-lista";
 }
@@ -1537,13 +1542,20 @@ function vPrivacyPrimo(){
   </div>`;
 }
 
-/* Due pagine, scelte dal selettore in alto a destra: "Io" e "Gruppo". */
-/* La barra in alto resta fissa scorrendo: le pagine principali e, sotto, i pulsanti della sezione
-   (Il mio giorno · Verifica in Io; Lista · Clienti · Target in Persone). Il titolo con il nome scorre via. */
-function vBarraFissa(){
-  /* versione semplificata: la linguetta Verifica non c'è (se ci si arriva lo stesso, le linguette tornano per uscirne) */
-  const sez = st.vista === "io" ? (versioneSemplice() && st.sezIo !== "guida" ? "" : vSezioniIo()) : st.vista === "persone" && (st.sezPersone === "target" ? !st.invitoId : !st.personaId) ? vSezioniPersone() : "";
-  return `<div class="barra-fissa">${vSelettore()}${sez}</div>`;
+/* La barra in basso (11 dicembre 2026, punto 3, scelta di Stefano): Oggi · Persone · Gruppo · Obiettivo, fissa in fondo, con
+   icona e nome sempre visibili; quella accesa in pesca, con l'icona piena e il nome in grassetto (si riconosce anche senza
+   colore). Sopra, solo dove ci sono, le sotto-schede in una striscia fissa (Il mio giorno · Il mio mese; Lista · Clienti ·
+   Target), separata da una linea sottile. In alto resta solo il titolo, che scorre via. Ogni sezione ricorda l'ultima
+   sotto-scheda (st.sezIo, st.sezPersone); toccare la sezione accesa riporta in cima. Con la tastiera aperta le due barre
+   spariscono (body.tastiera); i fogli le coprono. */
+function vSottoschede(){
+  /* versione semplificata: «Il mio mese» non c'è (se ci si arriva lo stesso, le linguette tornano per uscirne) */
+  return st.vista === "io" ? (versioneSemplice() && st.sezIo !== "guida" ? "" : vSezioniIo())
+    : st.vista === "persone" && (st.sezPersone === "target" ? !st.invitoId : !st.personaId) ? vSezioniPersone() : "";
+}
+function vNav(){
+  const sotto = vSottoschede();
+  return `<nav class="nav-basso" aria-label="Sezioni">${sotto ? `<div class="sottoschede">${sotto}</div>` : ""}${vSelettore()}</nav>`;
 }
 /* La scheda partner si apre sopra la sezione da cui si parte (10 dicembre 2026, scelta di Stefano): in alto resta accesa quella
    sezione (Oggi, Obiettivo, Persone o Gruppo) e «‹ Oggi» / «‹ Obiettivo» / «‹ Il mio gruppo» in cima alla scheda, Indietro del
@@ -1556,6 +1568,14 @@ function sezioneAccesa(){ return st.vista === "scheda" ? (st.schedaDa ? st.sched
 function ricordaPartenzaScheda(){
   if(st.vista === "scheda") return;
   st.schedaDa = SEZIONI_BASE.includes(st.vista) ? statoPagina() : null;
+}
+/* La scheda di una persona della Lista o dei Clienti aperta da Oggi (11 dicembre 2026, punto 3, scelta di Stefano): in cima
+   «‹ Oggi», che riporta a Oggi allo stesso punto (come la scheda partner); aperta da Persone resta «‹ La mia lista» /
+   «‹ I miei clienti». In basso resta accesa Persone (le schede di Lista e Clienti stanno lì). Solo in memoria. */
+function daOggi(){ st.personaDa = st.vista === "io" ? "io" : null; }
+function tornaPersona(testo, act){
+  return st.personaDa === "io" ? `<button class="btn link" data-act="persona-a-oggi" style="padding:0">‹ Oggi</button>`
+    : `<button class="btn link" data-act="${act}" style="padding:0">‹ ${testo}</button>`;
 }
 function nomePartenza(){ return NOMI_SEZIONE[st.schedaDa ? st.schedaDa.vista : "gruppo"]; }
 /* chiude la scheda (e quelle aperte scendendo lungo le linee): si torna alla sezione di partenza, allo stesso punto */
@@ -1570,12 +1590,18 @@ function chiudiScheda(){
   st.schedaId = null; st.fotoSchedaCod = null;
   render(); window.scrollTo(0, f.y);
 }
+/* le icone della barra in basso: vuote, e piene per la sezione accesa */
+const ICONE_NAV = {
+  io:on => `<circle cx="12" cy="12" r="4.2"${on ? ` fill="currentColor"` : ""}/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>`,
+  persone:on => `<circle cx="9" cy="8" r="3.6"${on ? ` fill="currentColor"` : ""}/><path d="M2.5 20.5c0-3.9 2.9-6.4 6.5-6.4s6.5 2.5 6.5 6.4z"${on ? ` fill="currentColor"` : ""}/><path d="M15.6 4.8a3.4 3.4 0 0 1 0 6.5M18 14.6c2.2.8 3.5 2.9 3.5 5.9"/>`,
+  gruppo:on => `<rect x="9" y="2.8" width="6" height="5.4" rx="1.6"${on ? ` fill="currentColor"` : ""}/><rect x="2.8" y="15.8" width="6" height="5.4" rx="1.6"${on ? ` fill="currentColor"` : ""}/><rect x="15.2" y="15.8" width="6" height="5.4" rx="1.6"${on ? ` fill="currentColor"` : ""}/><path d="M12 8.2v3.8M5.8 15.8V12h12.4v3.8"/>`,
+  obiettivo:on => `<path d="M5.5 21.5V3"/><path d="M5.5 3.8h12.6l-2.6 4.3 2.6 4.3H5.5"${on ? ` fill="currentColor"` : ""}/>`
+};
+const SEZIONI_NAV = [["io", "Oggi"], ["persone", "Persone"], ["gruppo", "Gruppo"], ["obiettivo", "Obiettivo"]];
 function vSelettore(){
-  return `<div class="schede" role="tablist" aria-label="Pagina">
-    <button role="tab" aria-selected="${sezioneAccesa() === "obiettivo"}" class="${sezioneAccesa() === "obiettivo" ? "on" : ""}" data-act="vista-obiettivo">Obiettivo</button>
-    <button role="tab" aria-selected="${sezioneAccesa() === "io"}" class="${sezioneAccesa() === "io" ? "on" : ""}" data-act="vista-io">Oggi</button>
-    <button role="tab" aria-selected="${sezioneAccesa() === "persone"}" class="${sezioneAccesa() === "persone" ? "on" : ""}" data-act="vista-persone">Persone</button>
-    <button role="tab" aria-selected="${sezioneAccesa() === "gruppo"}" class="${sezioneAccesa() === "gruppo" ? "on" : ""}" data-act="vista-gruppo">Gruppo</button>
+  const acc = sezioneAccesa();
+  return `<div class="schede" role="tablist" aria-label="Sezioni">${SEZIONI_NAV.map(([k, t]) => `<button role="tab" aria-selected="${acc === k}" class="${acc === k ? "on" : ""}" data-act="vista-${k}">
+    <span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONE_NAV[k](acc === k)}</svg></span><span class="nav-t">${t}</span></button>`).join("")}
   </div>`;
 }
 
@@ -1649,7 +1675,6 @@ function vHome(){
     <div>${marchio()}<h1>${st.invitoId ? "Target" : st.personaId ? (st.sezPersone === "clienti" ? "I miei clienti" : "La mia lista") : "Persone"}</h1></div>
     ${omino()}
   </div>
-  ${vBarraFissa()}
   ${vPersone()}
   `;
   if(st.vista === "analisi") return `
@@ -1657,7 +1682,6 @@ function vHome(){
     <div>${marchio()}<h1>${st.analisiId === p.id ? "La mia analisi" : "Analisi"}</h1></div>
     ${omino()}
   </div>
-  ${vBarraFissa()}
   ${vAnalisi()}
   `;
   if(st.vista === "profilo") return `
@@ -1665,14 +1689,12 @@ function vHome(){
     <div>${marchio()}<h1>Il mio profilo</h1></div>
     ${omino()}
   </div>
-  ${vBarraFissa()}
   ${vProfilo()}`;
   if(st.vista === "obiettivo") return `
   <div class="testata">
     <div>${marchio()}<h1>Il mio obiettivo</h1></div>
     ${omino()}
   </div>
-  ${vBarraFissa()}
   ${vObiettivo()}
   `;
   return `
@@ -1684,7 +1706,6 @@ function vHome(){
         · <span class="mappa-gruppo">VP: ${esc(testoMappa(meseDi(oggi())))}</span></p>` : ""}</div>
     ${omino()}
   </div>
-  ${vBarraFissa()}
   ${st.vista === "scheda" ? (fotoAttiva() && st.fotoSchedaCod ? vSchedaFoto() : vScheda()) : gruppo && st.confronto ? vConfrontoMesi() : gruppo && fotoAttiva() ? `
   ${vFasciaFoto()}
   ${vStrutturaFoto()}` : gruppo && gruppoSemplice() ? vGruppoSemplice() : gruppo ? `
@@ -1703,10 +1724,12 @@ function vHome(){
   ${vSerie()}
   ${vMioMese()}
   ${vPromemoriaChiusura()}
-  ${vOggi()}` : `
+  ${vOggi()}
+  ${vAzioni()}` : `
   ${vStrisciaOggi()}
   ${vListaOggi()}
-  ${vInFondo()}`}
+  ${vInFondo()}
+  ${vAzioni()}`}
   `;
 }
 
@@ -4417,6 +4440,8 @@ const ICONE_AZIONI = {
   piano:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>`,
   ordine:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2"/><circle cx="10" cy="20.5" r="1.2"/><circle cx="17" cy="20.5" r="1.2"/></svg>`
 };
+/* + Contatto, + Piano, + Ordine (11 dicembre 2026, punto 3): non più fissi in basso (lì c'è la barra delle sezioni) ma in fondo a
+   «Il mio giorno», con lo stesso aspetto */
 function vAzioni(){
   return `<div class="azioni"><div class="in">
     <button class="btn primary c1" data-act="contatto-rapido"><span class="ico">${ICONE_AZIONI.contatto}+ Contatto</span><b>${num(fattoSettimana("contatto"))} questa sett.</b></button>
@@ -5985,12 +6010,12 @@ function rigaChiusura(p){
 if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { rigaChiusura, rigaPersona, mancanoPerPartner, mancanoPrima, rigaAgenda, quandoAgenda, dettagliAgenda, testoAgendaScheda });
 function vPersona(){
   const p = st.persone.find(x => x.id === st.personaId);
-  if(!p) return `<button class="btn link" data-act="torna-lista" style="padding:0">‹ La mia lista</button><p class="muted">Nome non trovato.</p>`;
+  if(!p) return `${tornaPersona("La mia lista", "torna-lista")}<p class="muted">Nome non trovato.</p>`;
   const i = indiceFase(p.fase), passi = passiDi(p.id), tel = String(p.contatto || "").replace(/[^\d+]/g, "");
   const telefono = tel.replace(/\D/g, "").length >= 6;
   /* a Partner e Cliente non si mandano le 8 domande (se l'invito Target c'è già, la sua riga resta). Dal 10 dicembre 2026
      (scelta di Stefano) qui non si invita in Growup: si invita solo dalla scheda del Gruppo, con il codice della mappa */
-  return `<button class="btn link" data-act="torna-lista" style="padding:0">‹ La mia lista</button>
+  return `${tornaPersona("La mia lista", "torna-lista")}
   ${vPerche(p.id)}
   <div class="card">
     <div class="spread"><h2><button class="nome-modifica" data-act="persona-modifica" aria-label="Modifica i dati di ${esc(p.nome)}">${esc(p.nome)} <span aria-hidden="true">✎</span></button></h2>${maiComprato(p) ? `<span class="pill g">Mai comprato</span>` : ""}${p.esito ? `<span class="pill ${p.esito === "partner" || p.esito === "cliente" ? "v" : p.esito === "no" ? "r" : "g"}">${ESITI[p.esito]}</span>` : ""}</div>
@@ -6440,7 +6465,7 @@ Object.assign(AZIONI, {
       /* il seguito: fissato il piano, quando è il piano; mostrato il piano, quando lo risenti; riordinato, l'ordine */
       const seguito = { piano_fissato:["piano", "Quando è il piano?"], piano_mostrato:["followup", "Quando lo risenti?"] }[r];
       if(seguito){ st.agendaId = p.id; st.agendaPer = seguito[0]; st.agendaTitolo = `${seguito[1]} · ${nomeSaluto(p.nome)}`; st.agendaSenzaOra = false; st.sheet = "agenda"; render(); }
-      if(r === "riordinato"){ st.vista = "persone"; st.sezPersone = "clienti"; st.invitoId = null; st.personaId = p.id; AZIONI["ordine-nuovo"](); window.scrollTo(0, 0); }
+      if(r === "riordinato"){ daOggi(); st.vista = "persone"; st.sezPersone = "clienti"; st.invitoId = null; st.personaId = p.id; AZIONI["ordine-nuovo"](); window.scrollTo(0, 0); }
     }catch(e){ st.errore = messaggio(e); render(); }
   }
 });
@@ -6851,8 +6876,10 @@ async function dopoPersone(msg){
 
 Object.assign(AZIONI, {
   "vista-persone"(){ st.vista = "persone"; st.personaId = null; st.invitoId = null; st.target = null; render(); window.scrollTo(0, 0); },
-  "apri-persona"(el){ ricordaPerche(el, el.dataset.id); st.vista = "persone"; st.sezPersone = "lista"; st.invitoId = null; st.personaId = el.dataset.id; render(); window.scrollTo(0, 0); avviaScorriPerche(); },
-  "torna-lista"(){ st.personaId = null; render(); window.scrollTo(0, 0); },
+  "apri-persona"(el){ ricordaPerche(el, el.dataset.id); daOggi(); st.vista = "persone"; st.sezPersone = "lista"; st.invitoId = null; st.personaId = el.dataset.id; render(); window.scrollTo(0, 0); avviaScorriPerche(); },
+  "torna-lista"(){ st.personaId = null; st.personaDa = null; render(); window.scrollTo(0, 0); },
+  /* «‹ Oggi»: la scheda era stata aperta da Oggi, si torna lì allo stesso punto */
+  "persona-a-oggi"(){ st.personaDa = null; nonRicordare = true; if(!tornaIndietro()){ st.vista = "io"; st.personaId = null; render(); window.scrollTo(0, 0); } },
   "filtro-lista"(el){ st.filtroLista = el.dataset.filtro; render(); },
   /* «…» nel percorso: si apre il percorso intero di quella persona (senza ridisegnare) */
   "percorso-intero"(el){ const p = el.closest(".percorso"); if(p) p.classList.add("aperto"); },
@@ -7804,7 +7831,7 @@ function vClienti(){
 
 function vCliente(){
   const p = st.persone.find(x => x.id === st.personaId);
-  const indietro = `<button class="btn link" data-act="torna-clienti" style="padding:0">‹ I miei clienti</button>`;
+  const indietro = tornaPersona("I miei clienti", "torna-clienti");
   if(!p) return `${indietro}<p class="muted">Cliente non trovato.</p>`;
   const s = statoCliente(p), sc = scaffale(p), ord = ordiniDi(p.id), v = verificaDi(p), c = compleannoDi(p);
   const tel = numeroWa(p.contatto);
@@ -8013,8 +8040,8 @@ async function dopoClienti(msg){ await caricaClienti(); await caricaPersone(); s
 function apriWa(tel, testo){ window.open(`https://wa.me/${tel || ""}?text=` + encodeURIComponent(testo), "_blank", "noopener"); }
 
 Object.assign(AZIONI, {
-  "apri-cliente"(el){ ricordaPerche(el, el.dataset.id); st.vista = "persone"; st.sezPersone = "clienti"; st.invitoId = null; st.personaId = el.dataset.id; render(); window.scrollTo(0, 0); avviaScorriPerche(); },
-  "torna-clienti"(){ st.personaId = null; render(); window.scrollTo(0, 0); },
+  "apri-cliente"(el){ ricordaPerche(el, el.dataset.id); daOggi(); st.vista = "persone"; st.sezPersone = "clienti"; st.invitoId = null; st.personaId = el.dataset.id; render(); window.scrollTo(0, 0); avviaScorriPerche(); },
+  "torna-clienti"(){ st.personaId = null; st.personaDa = null; render(); window.scrollTo(0, 0); },
   "filtro-clienti"(el){ st.filtroClienti = el.dataset.filtro; render(); },
   "cliente-nuovo"(){ st.errore = ""; st.nuovoCliente = true; st.rubricaMolti = null; st.rubricaUno = null; st.rubricaGuida = false; st.sheet = "persona-nuova"; render(); },
   "ordine-nuovo"(){ st.bozza = nuovaBozza([]); st.cercaProdotto = ""; st.sheet = "ordine-cliente"; render(); },
@@ -8678,7 +8705,7 @@ Object.assign(AZIONI, {
   "apri-dopo"(){ st.dopoAperto = !st.dopoAperto; render(); },
   /* «La prossima cosa»: Lista → la scheda con «Segna un passo» aperto; cliente → la sua scheda. «Più tardi» → nuova data */
   "prossima-fatto"(el){ const cli = el.dataset.k === "cliente";
-    st.vista = "persone"; st.sezPersone = cli ? "clienti" : "lista"; st.invitoId = null; st.personaId = el.dataset.id;
+    daOggi(); st.vista = "persone"; st.sezPersone = cli ? "clienti" : "lista"; st.invitoId = null; st.personaId = el.dataset.id;
     if(!cli){ st.passoTipo = null; st.errore = ""; st.sheet = "passo"; }
     render(); window.scrollTo(0, 0); },
   async "mio-aggiungi"(el){
@@ -8802,7 +8829,7 @@ function settimanaGiorni(spost){ const l = piuGiorni(settimana(), 7 * (spost || 
 const SETTIMANE_INDIETRO = 8;   // formazione e sponsor si possono spuntare anche nelle settimane prima (mai nel futuro)
 function vSezioniIo(){
   const b = (k, t) => `<button class="btn small${(st.sezIo || "giorno") === k ? " on" : ""}" data-act="sez-io" data-sez="${k}" aria-pressed="${(st.sezIo || "giorno") === k}">${t}</button>`;
-  return `<div class="row scelte-rapide sezioni-io" style="gap:6px">${b("giorno", "Oggi")}${b("guida", "Il mio mese")}</div>`;
+  return `<div class="row scelte-rapide sezioni-io" style="gap:6px">${b("giorno", "Il mio giorno")}${b("guida", "Il mio mese")}</div>`;
 }
 const STAB_MESI_INDIETRO = 12;
 function vGuidaStabilita(){
@@ -9275,14 +9302,18 @@ function vPerche(id){
   return `<p class="perche-scheda${x.segno ? " con-segno" : ""}">${segno}<span>${esc(x.giorno)} · ${esc(x.motivo)}</span></p>`;
 }
 /* dopo il disegno: la card del motivo sotto la barra in alto, se non si vede già tutta */
+/* l'altezza della fascia della barra di stato (iPhone): lì sopra resta il colore della testata */
+function altoSicuro(){ const d = document.createElement("div"); d.style.cssText = "position:fixed;top:0;height:env(safe-area-inset-top, 0px);visibility:hidden";
+  document.body.appendChild(d); const h = d.offsetHeight; d.remove(); return h; }
 function scorriPerche(){
   if(!st.percheScorri) return;
   if(Date.now() > st.percheScorri || !st.perche){ st.percheScorri = 0; return; }
   const q = CARD_PERCHE[st.perche.card], el = q && document.querySelector("#app " + q);
   if(!el) return;
   st.percheScorri = 0;
-  const barra = () => { const b = document.querySelector(".barra-fissa"); return b ? b.getBoundingClientRect().bottom : 0; };
-  const azioni = document.querySelector(".azioni"), sotto = azioni ? azioni.getBoundingClientRect().top : innerHeight;
+  /* in alto niente resta fisso (la fascia della barra di stato a parte); in basso la barra delle sezioni */
+  const barra = () => altoSicuro();
+  const nav = document.querySelector(".nav-basso"), sotto = nav ? nav.getBoundingClientRect().top : innerHeight;
   const r = el.getBoundingClientRect();
   if(r.top >= barra() && r.bottom <= sotto) return;
   window.scrollTo(0, Math.max(0, scrollY + r.top - barra() - 12));
@@ -9631,7 +9662,7 @@ const SOBRIA = { dur:180, ease:"cubic-bezier(.2,.7,.2,1)" };
 const SCORRE = { dur:340, ease:"cubic-bezier(.32,.72,0,1)" };
 const VIVACE = { dur:280, ease:"cubic-bezier(.34,1.56,.64,1)", salto:1.32 };
 const FESTE = { piccola:{ pezzi:130, misura:[7, 12], tempo:1900, cannoni:false }, grande:{ pezzi:240, misura:[7, 13], tempo:2600, cannoni:true } };
-const ORDINE_PAGINE = ["obiettivo", "io", "persone", "gruppo", "scheda"], ORDINE_SEZIONI = ["target", "lista", "clienti"];
+const ORDINE_PAGINE = ["io", "persone", "gruppo", "obiettivo", "scheda"], ORDINE_SEZIONI = ["target", "lista", "clienti"];
 const fermo = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 function anima(el, frame, m, opz){
   if(!el || !el.animate || fermo()) return Promise.resolve();
@@ -10034,7 +10065,7 @@ function indietroPagina(){
   const r = st.ritorni || [], f = r[r.length - 1];
   if(f && livelloDi(f) < livelloDi(st) && tornaIndietro()) return;
   if(st.vista === "persone" && st.invitoId) AZIONI["torna-target"]();
-  else if(st.vista === "persone" && st.personaId) AZIONI[st.sezPersone === "clienti" ? "torna-clienti" : "torna-lista"]();
+  else if(st.vista === "persone" && st.personaId) AZIONI[st.personaDa === "io" ? "persona-a-oggi" : st.sezPersone === "clienti" ? "torna-clienti" : "torna-lista"]();
   else if(st.vista === "scheda") AZIONI["scheda-indietro"]();
   else if(st.vista === "analisi" && st.analisiId !== st.profilo.id){ st.vista = "scheda"; render(); window.scrollTo(0, 0); }
   else { st.vista = "io"; st.sotto = null; render(); window.scrollTo(0, 0); }
@@ -10252,19 +10283,25 @@ document.addEventListener("touchend", e => {
   /* arrivato da un collegamento: si torna da dove si era partiti */
   if(dx > 0 && (st.ritorni || []).length && tornaIndietro()) return;
   if(dx < 0) st.ritorni = [];
-  /* ordine delle pagine: Obiettivo | Io | Gruppo */
-  if(dx < 0 && st.vista === "obiettivo") scorri("vista-io");
-  else if(dx < 0 && st.vista === "io") scorri("vista-persone");
+  /* ordine delle pagine, come nella barra in basso (11 dicembre 2026): Oggi | Persone | Gruppo | Obiettivo */
+  if(dx < 0 && st.vista === "io") scorri("vista-persone");
   else if(dx < 0 && st.vista === "persone" && !st.personaId && !st.invitoId) scorri("vista-gruppo");
+  else if(dx < 0 && st.vista === "gruppo") scorri("vista-obiettivo");
   else if(dx > 0 && st.vista === "persone" && st.invitoId) scorri("torna-target");
-  else if(dx > 0 && st.vista === "persone" && st.personaId) scorri(st.sezPersone === "clienti" ? "torna-clienti" : "torna-lista");
+  else if(dx > 0 && st.vista === "persone" && st.personaId) scorri(st.personaDa === "io" ? "persona-a-oggi" : st.sezPersone === "clienti" ? "torna-clienti" : "torna-lista");
   else if(dx > 0 && st.vista === "persone") scorri("vista-io");
-  else if(dx > 0 && st.vista === "io") scorri("vista-obiettivo");
+  else if(dx > 0 && st.vista === "obiettivo") scorri("vista-gruppo");
   else if(dx > 0 && st.vista === "gruppo") scorri("vista-persone");
   else if(dx > 0 && st.vista === "scheda") scorri("scheda-indietro");
   else if(dx > 0 && st.vista === "profilo") scorri("profilo-indietro");   // alla scheda di prima, o al gruppo
 }, { passive:true });
-function scorri(azione){ AZIONI[azione](); }   // il movimento della pagina lo fa render (muoviDopo)
+function scorri(azione){ AZIONI[azione](); }
+/* Con la tastiera aperta (si scrive in un campo) la barra in basso e le sotto-schede spariscono, così il campo e quello che si
+   scrive restano in vista (11 dicembre 2026, punto 3). Tornano appena si esce dal campo. */
+const CAMPO_TASTIERA = "textarea, [contenteditable], input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=file]):not([type=color]):not([type=date]):not([type=time]):not([type=month]):not([type=hidden])";
+function aggiornaTastiera(){ const a = document.activeElement; document.body.classList.toggle("tastiera", !!a && a !== document.body && !!a.matches && a.matches(CAMPO_TASTIERA)); }
+document.addEventListener("focusin", aggiornaTastiera);
+document.addEventListener("focusout", () => setTimeout(aggiornaTastiera, 0));   // il movimento della pagina lo fa render (muoviDopo)
 
 /* Tornando sull'app (da un altro dispositivo si è magari scritto qualcosa) si ricarica. */
 document.addEventListener("visibilitychange", async () => {

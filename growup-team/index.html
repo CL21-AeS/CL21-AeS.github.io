@@ -94,7 +94,11 @@ body{
   font:16px/1.5 var(--f-testo);
   -webkit-text-size-adjust:100%;
 }
-body.con-azioni{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+/* sotto le pagine lo spazio della barra in basso (e della striscia delle sotto-schede, dove c'è): niente resta coperto */
+:root{--nav-h:62px;--sotto-h:58px}
+body.con-nav{padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom))}
+body.con-nav.con-sottoschede{padding-bottom:calc(var(--nav-h) + var(--sotto-h) + env(safe-area-inset-bottom))}
+body.con-nav.tastiera{padding-bottom:0}
 .wrap{max-width:640px;margin:0 auto;padding:var(--pad)}
 h1,h2,h3{margin:0;line-height:1.25}
 h1,h2{font-family:var(--f-titoli);font-weight:700;letter-spacing:0;text-wrap:balance}
@@ -441,31 +445,42 @@ span.pallino-apri{cursor:default}
 .legenda-app .pallino-app{margin-left:0}
 .piega{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:99px;
   font:inherit;font-size:12px;font-weight:700;padding:3px 9px;min-height:30px;cursor:pointer;white-space:nowrap}
-.azioni{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--bg);border-top:1px solid var(--line);
-  padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
-.azioni .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+/* + Contatto, + Piano, + Ordine: in fondo a «Il mio giorno» (11 dicembre 2026), non più fissi */
+.azioni{margin:18px 0 4px}
+.azioni .in{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .azioni .btn{min-height:58px;flex-direction:column;gap:0;font-size:15px;font-weight:800;padding:0 6px;border:0;border-radius:16px;color:var(--ink)}
 .azioni .btn.c1,.azioni .btn.c2,.azioni .btn.c3{background:var(--card);border:1px solid var(--line);color:var(--ink);box-shadow:0 4px 12px rgba(0,0,0,.08)}
 .azioni .btn .ico{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .azioni .btn .ico svg{flex:none;width:17px;height:17px}
 .azioni .btn b{font-size:12px;font-weight:600;opacity:.85;white-space:nowrap}
+/* in alto solo il titolo, basso, che scorre via (11 dicembre 2026: le sezioni sono nella barra in basso) */
 .testata{display:flex;align-items:center;justify-content:space-between;gap:10px;
-  margin:calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0;padding:calc(18px + env(safe-area-inset-top, 0px)) var(--pad) 12px;
-  background:var(--head);color:var(--head-ink)}
-/* le due file di pulsanti restano in alto scorrendo; il titolo scorre via (sopra, la fascia della barra di stato) */
-.barra-fissa{position:sticky;top:env(safe-area-inset-top, 0px);z-index:25;background:var(--head);
-  margin:0 calc(-1 * var(--pad)) 14px;padding:0 var(--pad) 12px;border-radius:0 0 22px 22px}
-.barra-fissa>.schede{display:flex;width:100%}
-.barra-fissa>.schede button{flex:1;padding:0 6px}
-.barra-fissa .scelte-rapide{margin:10px 0 0}
-.barra-fissa .scelte-rapide .btn{flex:1;background:rgba(255,255,255,.08);border-color:rgba(217,195,160,.35);color:var(--head-ink2)}
-.barra-fissa .scelte-rapide .btn.on{background:var(--linguetta);border-color:var(--linguetta);color:var(--linguetta-ink)}
+  margin:calc(-1 * var(--pad)) calc(-1 * var(--pad)) 14px;padding:calc(10px + env(safe-area-inset-top, 0px)) var(--pad) 12px;
+  background:var(--head);color:var(--head-ink);border-radius:0 0 22px 22px}
+/* la barra in basso: Oggi · Persone · Gruppo · Obiettivo, e sopra le sotto-schede dove ci sono */
+.nav-basso{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--head);color:var(--head-ink2);
+  padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -6px 18px rgba(0,0,0,.14)}
+body.tastiera .nav-basso{display:none}
+.nav-basso .sottoschede{max-width:640px;margin:0 auto;height:var(--sotto-h);display:flex;align-items:center;padding:0 12px;
+  border-bottom:1px solid rgba(217,195,160,.28)}
+.nav-basso .sottoschede .scelte-rapide{margin:0;width:100%;flex-wrap:nowrap}
+.nav-basso .sottoschede .btn{flex:1;min-height:44px;border-radius:99px;padding:0 8px;white-space:nowrap;
+  background:rgba(255,255,255,.08);border:1px solid rgba(217,195,160,.35);color:var(--head-ink2)}
+.nav-basso .sottoschede .btn.on{background:var(--linguetta);border-color:var(--linguetta);color:var(--linguetta-ink)}
+.nav-basso>.schede{max-width:640px;margin:0 auto;height:var(--nav-h);display:grid;grid-template-columns:repeat(4,1fr);gap:0;
+  background:none;border:0;border-radius:0;padding:4px 4px 2px}
+.nav-basso>.schede button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;
+  padding:0 2px;border-radius:12px;background:none;color:var(--head-ink2);font-size:12px;font-weight:600}
+.nav-basso .nav-ico{display:grid;place-items:center;width:52px;height:30px;border-radius:99px}
+.nav-basso .nav-ico svg{width:23px;height:23px}
+.nav-basso .nav-t{white-space:nowrap;line-height:1.15}
+.nav-basso>.schede button.on{background:none;color:var(--azione);font-weight:800}
+.nav-basso>.schede button.on .nav-ico{background:rgba(240,138,75,.16)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top, 0px);z-index:26;background:var(--head)}
 .testata .eyebrow{color:var(--head-ink2)}
-/* tre pagine: le schede stanno in una riga sotto il titolo, a tutta larghezza */
-.testata{flex-wrap:wrap;row-gap:14px}
-.testata>.schede{order:2;width:100%}
-.testata>.schede button{flex:1;padding:0 6px}
+/* il titolo e l'omino sempre sulla stessa riga: un nome lungo va a capo, l'omino resta a destra */
+.testata>div:first-child{flex:1;min-width:0}
+.testata>.omino{flex:none}
 .testata h1{color:var(--head-ink)}
 .testata .small{color:var(--head-ink2)}
 .testata .btn.link{color:var(--oro)}
@@ -1049,7 +1064,7 @@ form:has(input[name=modo][value=filtri]:checked) .imp-filtri{display:block}
 .captcha-box{background:var(--card);color:var(--ink);border-radius:18px;padding:20px;max-width:360px;width:100%;text-align:center}
 .captcha-box p{margin:6px 0 14px;color:var(--ink2)}
 .captcha-widget{display:flex;justify-content:center;min-height:65px}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(100px + env(safe-area-inset-bottom));z-index:60;
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(132px + env(safe-area-inset-bottom));z-index:60;
   background:var(--ink);color:var(--bg);padding:10px 10px 10px 16px;border-radius:12px;font-size:14px;font-weight:600;
   display:flex;align-items:center;gap:12px;max-width:calc(100% - 32px);box-shadow:0 6px 24px rgba(0,0,0,.2)}
 .toast button{border:0;background:none;color:var(--bg);font:inherit;font-weight:800;text-decoration:underline;cursor:pointer;min-height:34px;padding:0 6px}
