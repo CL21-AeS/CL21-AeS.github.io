@@ -851,7 +851,6 @@ const linkAnnulla = await page.locator(".sheet .linkbox").innerText();
 const waR = decodeURIComponent((await page.locator(".sheet a.btn.wa").getAttribute("href")).replace("https://wa.me/?text=", ""));
 check(waR.startsWith("Ciao Prova! Siamo Stefano e Alessia: ti mandiamo Growup") && waR.includes("3. Installa l'app"), "invito: nome, tre passi e link");
 await page.click(".sheet button[data-act=chiudi]");
-check((await cardInvita.locator("li", { hasText:"Prova Annulla" }).innerText()).includes("Aperto fino a"), "inviti: l'invito nuovo è aperto in «I tuoi inviti»");
 /* 11 dicembre 2026 (B+, scelta di Stefano): con l'invito ancora aperto «Invitalo in Growup» fa un link nuovo al posto del vecchio */
 check(await page.locator("button[data-act=invita-partner]").isVisible(), "B+: «Invitalo in Growup» resta anche con l'invito aperto");
 await page.locator("button[data-act=invita-partner]").click();
@@ -861,6 +860,7 @@ check(linkBis !== linkAnnulla && /#invito=[0-9a-f]{32}$/.test(linkBis), "B+: con
 await page.click(".sheet button[data-act=chiudi]");
 await page.click("button[data-act=scheda-chiudi]"); await cardInvita.waitFor();
 check(await cardInvita.locator("li", { hasText:"Prova Annulla" }).count() === 1, "B+: una riga sola per la persona in «I tuoi inviti»");
+check((await cardInvita.locator("li", { hasText:"Prova Annulla" }).innerText()).includes("Aperto fino a"), "inviti: l'invito è aperto in «I tuoi inviti»");
 await sync(page);
 check(DB.invitiP.filter(i => i.codice_amway === "2111111").length === 1, "B+: nessun secondo invito per lo stesso codice");
 let ctxVecchio = await apri({}, linkAnnulla.slice(linkAnnulla.indexOf("#")));
@@ -6158,14 +6158,14 @@ for(const tema of ["light", "dark"]){
   check(!riga(l, "Ezio Senza App") && !riga(l, "Nora Nascosta"), "senza motivo, o nascosta: non compare");
   // criterio 3: negli ultimi 10 giorni del mese, con la data della mappa
   const fine = await calcola(ultimo), inizio = await calcola(meseOra() + "-01");
-  check(riga(fine, "Ivo Vicino") && riga(fine, "Ivo Vicino").criterio === 3 && /^Mancano 50 VP di gruppo per il 9% · mappa del /.test(riga(fine, "Ivo Vicino").motivo),
+  check(riga(fine, "Ivo Vicino") && riga(fine, "Ivo Vicino").criterio === 3 && /^Mancano 50 VP di gruppo per il 9% · mappa (del |dell'|del 1°)/.test(riga(fine, "Ivo Vicino").motivo),
     "criterio 3: a fine mese, mancano 50 VP per il 9%, con la data della mappa (sotto chi non usa l'app)");
   check(!riga(inizio, "Ivo Vicino"), "criterio 3: il primo del mese niente");
   check(!riga(fine, "Jole Salita") || riga(fine, "Jole Salita").criterio === 4, "criterio 3: lontano dalla percentuale successiva: niente");
   // criterio 4
-  check(riga(l, "Jole Salita").tipo === "complimento" && /^Al 9% questo mese · a \S+ 6% · mappa del /.test(riga(l, "Jole Salita").motivo),
+  check(riga(l, "Jole Salita").tipo === "complimento" && /^Al 9% questo mese · a \S+ 6% · mappa (del |dell'|del 1°)/.test(riga(l, "Jole Salita").motivo),
     "criterio 4: percentuale più alta del mese prima");
-  check(/^Primo ordine nella mappa · 60 VP · mappa del /.test(riga(l, "Katia Primo").motivo), "criterio 4: primo ordine nella mappa");
+  check(/^Primo ordine nella mappa · 60 VP · mappa (del |dell'|del 1°)/.test(riga(l, "Katia Primo").motivo), "criterio 4: primo ordine nella mappa");
   check(/^Ha completato la partenza · /.test(riga(l, "Lia Lanciata").motivo), "criterio 4: partenza completata negli ultimi 7 giorni");
   check(riga(l, "Gino Giù").anche === "Al 3% questo mese · all'ingresso 0% · " + riga(l, "Gino Giù").anche.split(" · ").pop(),
     "criterio 4: senza la mappa del mese prima, la percentuale dichiarata all'ingresso; il complimento resta accanto («anche»)");
@@ -6942,7 +6942,7 @@ for(const tema of ["light", "dark"]){
   check(await lia.locator(".pallini").getAttribute("aria-label") === "Linee nuove da 100 VP: 1 su 3" && await lia.locator(".pallini i.si").count() === 1
     && await lia.locator(".pallini i.si").textContent() === "✓", "Persona che aiuti: tre pallini, uno pieno con ✓");
   check(await lia.getByText("Il suo Path to Bronze vale almeno 400 VP nella tua linea 1").count() === 1, "Persona che aiuti: la riga dei 400 VP");
-  check(/^VP: mappa (del|dell'|del 1°) /.test((await lia.locator(".casella-mappa").textContent()).trim()), "Persona che aiuti: accanto ai VP la data della mappa");
+  check(/^VP: mappa (del |dell'|del 1°)/.test((await lia.locator(".casella-mappa").textContent()).trim()), "Persona che aiuti: accanto ai VP la data della mappa");
   const nuova = card.locator(".casella.c-nuova");
   check(await nuova.count() === 1 && await nuova.locator(".casella-nome").textContent() === "da trovare" && await nuova.locator("button.primary").count() === 1,
     "Nuova linea frontale: tratteggiata, «da trovare», «Lista ›» pesca (azione principale)");
@@ -8286,7 +8286,7 @@ for(const tema of ["light", "dark"]){
   await apriMeseIo(page);
   const riga = page.locator(".mio-mese .linee-qualificate");
   const t = (await riga.innerText()).replace(/\s+/g, " ");
-  check(/Linee qualificate mappa (del|dell') .* 3 /.test(t + " "), "Il mio mese: «Linee qualificate» con il numero (3) e la data della mappa (" + t + ")");
+  check(/Linee qualificate mappa (del |dell').* 3 /.test(t + " "), "Il mio mese: «Linee qualificate» con il numero (3) e la data della mappa (" + t + ")");
   await riga.locator("button[data-act=aiuto]").click();
   check((await riga.innerText()).includes("Una linea è qualificata quando arriva a 10.000 VP nel mese, contando tutte le persone della linea. Dall'ultima mappa importata: può cambiare fino alla chiusura del mese."),
     "il «?» delle linee qualificate");
@@ -8447,7 +8447,8 @@ async function tavola(path, ritagli, scuro){
   check(DB.persone.find(p => p.id === idChiusi(10)).fase === "lista", "solo visualizzazione: la fase di Anna resta quella calcolata (lista)");
   // Cliente: verde, «✓ Cliente dal …»
   check(await page.evaluate(([id, d]) => { const st = GROWUP_TEST.st, p = Object.assign({}, st.persone.find(x => x.id === id), { esito:"cliente" });
-    return GROWUP_TEST.rigaChiusura(p).includes(`chiusura-persona ok">✓ Cliente ${d}<`); }, [idChiusi(10), dalIt(dataPiu(0))]), "Cliente: «✓ Cliente dal …» in verde");
+    const x = document.createElement("div"); x.innerHTML = GROWUP_TEST.rigaChiusura(p);   // 11 dicembre 2026: «dall'11» ha l'apostrofo (in HTML &#39;)
+    return !!x.querySelector("p.chiusura-persona.ok") && x.textContent === `✓ Cliente ${d}`; }, [idChiusi(10), dalIt(dataPiu(0))]), "Cliente: «✓ Cliente dal …» in verde");
   // «Riapri il percorso»: torna la barra, sulla fase di prima
   await schedaChiusi(page, "Carla No");
   await page.click("button[data-act=riapri-persona]");
