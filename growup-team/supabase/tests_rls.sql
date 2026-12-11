@@ -1538,11 +1538,13 @@ begin
     n2 constant uuid := '00000000-0000-0000-0000-0000000009a2';  -- prova a riusare lo stesso invito
     n3 constant uuid := '00000000-0000-0000-0000-0000000009a3';  -- prende il posto di una persona già nella mappa
     n4 constant uuid := '00000000-0000-0000-0000-0000000009a4';  -- inviti scaduti, annullati, rigenerati
+    n5 constant uuid := '00000000-0000-0000-0000-0000000009a5';  -- un secondo telefono di chi è entrato con l'invito
     inv jsonb; inv2 jsonb; na text; n_prima int; n_dopo int; k1 text; k_vecchio text; id1 uuid; id_inv uuid; mappa uuid; z uuid;
+    k_paola text;
   begin
     execute 'reset role';
     insert into auth.users (id, aud, role) values (n1, 'authenticated', 'authenticated'), (n2, 'authenticated', 'authenticated'),
-      (n3, 'authenticated', 'authenticated'), (n4, 'authenticated', 'authenticated');
+      (n3, 'authenticated', 'authenticated'), (n4, 'authenticated', 'authenticated'), (n5, 'authenticated', 'authenticated');
     ua := (select user_id from public.accessi where partner_id = a limit 1);
     ub := (select user_id from public.accessi where partner_id = b limit 1);
     ur := (select user_id from public.accessi where partner_id = r limit 1);
@@ -1591,7 +1593,8 @@ begin
 
     -- entra: in attesa sotto chi ha invitato, vede solo sé stesso; chi ha invitato riceve l'avviso
     perform growup_test.come(n1);
-    id1 := (public.entra_con_invito(k1)->'profilo'->>'id')::uuid;
+    inv2 := public.entra_con_invito(k1);
+    id1 := (inv2->'profilo'->>'id')::uuid; k_paola := inv2->>'chiave';
     perform growup_test.ok((select count(*) from public.partners) = 1 and public.collega_profilo()->>'nome' = 'Paola Prova',
                            '041: chi entra vede solo sé stesso');
     perform growup_test.deve_fallire($q$select public.crea_invito('X', '9100005')$q$, '041: chi è in attesa non invita');
@@ -1608,6 +1611,14 @@ begin
                            '041: chi ha invitato la vede in attesa, non nella struttura');
     perform growup_test.deve_fallire('select * from public.notifiche_eventi', '041: gli avvisi li legge solo il server');
     perform growup_test.deve_fallire(format('select public.annulla_invito(%L)', inv->>'id'), '041: un invito usato non si annulla');
+    -- 11 dicembre 2026: l'invito usato resta tale (non sparisce, non si annulla) e chi è entrato continua a entrare con il suo
+    -- link personale, anche da un telefono nuovo: account, accesso e dati non dipendono più dall'invito
+    execute 'reset role';
+    perform growup_test.ok((select usato_il is not null and annullato_il is null from public.inviti where id = (inv->>'id')::uuid),
+                           'inviti: l''invito usato non diventa annullato');
+    perform growup_test.come(n5);
+    perform growup_test.ok((public.entra_con_chiave(k_paola)->>'id')::uuid = id1, 'inviti: chi è già entrato continua a entrare con il suo link');
+    perform growup_test.come(ua);
 
     -- la mappa la mette al suo posto, sotto il suo sponsor vero (B): avvisi a chi ha invitato e a B
     perform growup_test.come(ur);

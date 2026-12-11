@@ -1,8 +1,31 @@
 # Growup Team — a che punto siamo
 
-Ultimo aggiornamento: 10 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
+Ultimo aggiornamento: 11 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+
+## «I tuoi inviti»: solo gli inviti aperti (11 dicembre 2026, scelte di Stefano, punto 1, app v188, database non toccato)
+
+**Cosa succede annullando un invito** (controllato prima di cambiare): link non ancora usato → nel database resta segnato
+«annullato» e chi lo apre legge «Invito annullato», non può entrare (`entra_con_invito` → `invito_annullato`); link già usato →
+non si annulla (`annulla_invito` lo rifiuta) e chi è entrato rientra con il suo link personale, che non dipende dall'invito:
+account, accesso e dati non vengono toccati.
+- **In fondo al Gruppo, «I tuoi inviti»** (`invitiDaMostrare`): gli aperti («Aperto fino al 15 dicembre», «Nuovo link», «Annulla»);
+  gli scaduti per 7 giorni dopo la scadenza (`INVITO_SCADUTO_GIORNI`: «Scaduto l'8 dicembre», «Rigenera» e una × che lo toglie),
+  poi spariscono da soli. Annullati e usati non si vedono più (nel database restano). Uno scaduto non si vede se per la stessa
+  persona (stesso codice Amway) c'è un invito più recente. Senza inviti da mostrare il titolo «I tuoi inviti» non c'è (la card con
+  il testo e le immagini resta).
+- **Annulla**: dopo la conferma la riga sparisce subito, nome compreso (`togliInvito`); la × di uno scaduto fa lo stesso senza
+  chiedere (il link non vale già più). Tutte e due usano `annulla_invito` come prima: nessuna migrazione.
+- **«Invitalo in Growup» con un invito ancora aperto (scelta B+)**: il pulsante resta sempre nella scheda del Gruppo; se c'è già
+  un mio invito aperto per quel codice Amway (`mioInvitoAperto`), chiede «Creare un link nuovo per …? Quello vecchio smette di
+  funzionare» e rigenera quell'invito invece di farne un altro: sempre un solo link valido e una riga sola. Il nome resta quello
+  dell'invito; per correggerlo si annulla e si rifà. Annullato (o scaduto), il pulsante riapre il foglio «Invita» di sempre.
+**Test**: `sh test/db.sh` (nuovi: l'invito usato non diventa annullato, chi è entrato rientra con il suo link da un telefono nuovo);
+interfaccia: sezione 14 aggiornata (B+, annullato che sparisce e il link rifiutato, di nuovo «Invitalo in Growup»), sezione 19
+(l'invito usato di Nora non c'è più), sezione 159 nuova (aperti, scaduti da 3 giorni con «Rigenera» e ×, scaduti da più di 7 giorni,
+annullati e usati nascosti, sezione vuota, link annullato rifiutato, chi è entrato continua a entrare; anteprime
+`159-inviti-light/dark.png`). **Per tornare indietro**: Revert della PR.
 
 ## La data di iscrizione: com'è finita (10 dicembre 2026, punti 2-5 e le scelte di Stefano)
 

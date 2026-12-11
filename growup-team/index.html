@@ -133,6 +133,11 @@ small,.small{font-size:13px;color:var(--ink2)}
 .oggi.inviti li{flex-wrap:wrap;row-gap:6px}
 .oggi.inviti li>.grow{flex:1 1 170px;min-width:0}
 .oggi.inviti li>.btn{margin-left:auto}
+/* 11 dicembre 2026: nome e stato su una riga a tutta larghezza, i pulsanti sotto a destra (a 360 px niente va a capo) */
+.oggi.inviti li.riga-invito>.grow{flex-basis:100%}
+.oggi.inviti li.riga-invito .small{white-space:nowrap}
+.invito-azioni{display:flex;align-items:center;justify-content:flex-end;gap:8px;width:100%}
+.invito-azioni button.x{width:44px;height:44px}
 .grow{flex:1;min-width:0}
 .stack>*+*{margin-top:10px}
 .btn{
