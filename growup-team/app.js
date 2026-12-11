@@ -1232,6 +1232,8 @@ function render(){
   /* 072: lasciando il Gruppo si torna a questo mese */
   if(st.foto && st.vista !== "gruppo" && st.vista !== "scheda") esciFoto();
   if(st.confronto && st.vista !== "gruppo") st.confronto = null;
+  /* «‹ Oggi» vale solo per la scheda aperta da Oggi, finché resta aperta */
+  if(st.vista !== "persone" || !st.personaId) st.personaDa = null;
   /* la riga «perché» resta solo sulla scheda aperta dalla lista di Oggi o da «Prossimi 7 giorni» (vPerche) */
   if(st.perche && !(st.fase === "home" && (st.vista === "persone" && st.personaId === st.perche.id || st.vista === "scheda" && st.schedaId === st.perche.id))) st.perche = null;
   const viste = { avvio:vAvvio, config:vConfig, benvenuto:vBenvenuto, chiave_errata:vChiaveErrata,
@@ -1279,7 +1281,7 @@ function apriDaAvviso(tipo, id){
   }
   if(["contatto", "cliente", "persona"].includes(tipo) && /^[0-9a-f-]{36}$/.test(id || "")){
     const p = (st.persone || []).find(x => x.id === id && (!x.proprietario || x.proprietario === st.profilo.id));
-    if(p){ st.vista = "persone"; st.sezPersone = p.esito === "cliente" ? "clienti" : "lista"; st.personaId = p.id; return; }
+    if(p){ st.personaDa = null; st.vista = "persone"; st.sezPersone = p.esito === "cliente" ? "clienti" : "lista"; st.personaId = p.id; return; }
   }
   st.vista = "io"; st.sezIo = "giorno"; st.personaId = null; st.scorriA = ".oggi-lista";
 }
@@ -1566,6 +1568,14 @@ function sezioneAccesa(){ return st.vista === "scheda" ? (st.schedaDa ? st.sched
 function ricordaPartenzaScheda(){
   if(st.vista === "scheda") return;
   st.schedaDa = SEZIONI_BASE.includes(st.vista) ? statoPagina() : null;
+}
+/* La scheda di una persona della Lista o dei Clienti aperta da Oggi (11 dicembre 2026, punto 3, scelta di Stefano): in cima
+   «‹ Oggi», che riporta a Oggi allo stesso punto (come la scheda partner); aperta da Persone resta «‹ La mia lista» /
+   «‹ I miei clienti». In basso resta accesa Persone (le schede di Lista e Clienti stanno lì). Solo in memoria. */
+function daOggi(){ st.personaDa = st.vista === "io" ? "io" : null; }
+function tornaPersona(testo, act){
+  return st.personaDa === "io" ? `<button class="btn link" data-act="persona-a-oggi" style="padding:0">‹ Oggi</button>`
+    : `<button class="btn link" data-act="${act}" style="padding:0">‹ ${testo}</button>`;
 }
 function nomePartenza(){ return NOMI_SEZIONE[st.schedaDa ? st.schedaDa.vista : "gruppo"]; }
 /* chiude la scheda (e quelle aperte scendendo lungo le linee): si torna alla sezione di partenza, allo stesso punto */
@@ -6000,12 +6010,12 @@ function rigaChiusura(p){
 if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { rigaChiusura, rigaPersona, mancanoPerPartner, mancanoPrima, rigaAgenda, quandoAgenda, dettagliAgenda, testoAgendaScheda });
 function vPersona(){
   const p = st.persone.find(x => x.id === st.personaId);
-  if(!p) return `<button class="btn link" data-act="torna-lista" style="padding:0">‹ La mia lista</button><p class="muted">Nome non trovato.</p>`;
+  if(!p) return `${tornaPersona("La mia lista", "torna-lista")}<p class="muted">Nome non trovato.</p>`;
   const i = indiceFase(p.fase), passi = passiDi(p.id), tel = String(p.contatto || "").replace(/[^\d+]/g, "");
   const telefono = tel.replace(/\D/g, "").length >= 6;
   /* a Partner e Cliente non si mandano le 8 domande (se l'invito Target c'è già, la sua riga resta). Dal 10 dicembre 2026
      (scelta di Stefano) qui non si invita in Growup: si invita solo dalla scheda del Gruppo, con il codice della mappa */
-  return `<button class="btn link" data-act="torna-lista" style="padding:0">‹ La mia lista</button>
+  return `${tornaPersona("La mia lista", "torna-lista")}
   ${vPerche(p.id)}
   <div class="card">
     <div class="spread"><h2><button class="nome-modifica" data-act="persona-modifica" aria-label="Modifica i dati di ${esc(p.nome)}">${esc(p.nome)} <span aria-hidden="true">✎</span></button></h2>${maiComprato(p) ? `<span class="pill g">Mai comprato</span>` : ""}${p.esito ? `<span class="pill ${p.esito === "partner" || p.esito === "cliente" ? "v" : p.esito === "no" ? "r" : "g"}">${ESITI[p.esito]}</span>` : ""}</div>
@@ -6455,7 +6465,7 @@ Object.assign(AZIONI, {
       /* il seguito: fissato il piano, quando è il piano; mostrato il piano, quando lo risenti; riordinato, l'ordine */
       const seguito = { piano_fissato:["piano", "Quando è il piano?"], piano_mostrato:["followup", "Quando lo risenti?"] }[r];
       if(seguito){ st.agendaId = p.id; st.agendaPer = seguito[0]; st.agendaTitolo = `${seguito[1]} · ${nomeSaluto(p.nome)}`; st.agendaSenzaOra = false; st.sheet = "agenda"; render(); }
-      if(r === "riordinato"){ st.vista = "persone"; st.sezPersone = "clienti"; st.invitoId = null; st.personaId = p.id; AZIONI["ordine-nuovo"](); window.scrollTo(0, 0); }
+      if(r === "riordinato"){ daOggi(); st.vista = "persone"; st.sezPersone = "clienti"; st.invitoId = null; st.personaId = p.id; AZIONI["ordine-nuovo"](); window.scrollTo(0, 0); }
     }catch(e){ st.errore = messaggio(e); render(); }
   }
 });
@@ -6866,8 +6876,10 @@ async function dopoPersone(msg){
 
 Object.assign(AZIONI, {
   "vista-persone"(){ st.vista = "persone"; st.personaId = null; st.invitoId = null; st.target = null; render(); window.scrollTo(0, 0); },
-  "apri-persona"(el){ ricordaPerche(el, el.dataset.id); st.vista = "persone"; st.sezPersone = "lista"; st.invitoId = null; st.personaId = el.dataset.id; render(); window.scrollTo(0, 0); avviaScorriPerche(); },
-  "torna-lista"(){ st.personaId = null; render(); window.scrollTo(0, 0); },
+  "apri-persona"(el){ ricordaPerche(el, el.dataset.id); daOggi(); st.vista = "persone"; st.sezPersone = "lista"; st.invitoId = null; st.personaId = el.dataset.id; render(); window.scrollTo(0, 0); avviaScorriPerche(); },
+  "torna-lista"(){ st.personaId = null; st.personaDa = null; render(); window.scrollTo(0, 0); },
+  /* «‹ Oggi»: la scheda era stata aperta da Oggi, si torna lì allo stesso punto */
+  "persona-a-oggi"(){ st.personaDa = null; nonRicordare = true; if(!tornaIndietro()){ st.vista = "io"; st.personaId = null; render(); window.scrollTo(0, 0); } },
   "filtro-lista"(el){ st.filtroLista = el.dataset.filtro; render(); },
   /* «…» nel percorso: si apre il percorso intero di quella persona (senza ridisegnare) */
   "percorso-intero"(el){ const p = el.closest(".percorso"); if(p) p.classList.add("aperto"); },
@@ -7819,7 +7831,7 @@ function vClienti(){
 
 function vCliente(){
   const p = st.persone.find(x => x.id === st.personaId);
-  const indietro = `<button class="btn link" data-act="torna-clienti" style="padding:0">‹ I miei clienti</button>`;
+  const indietro = tornaPersona("I miei clienti", "torna-clienti");
   if(!p) return `${indietro}<p class="muted">Cliente non trovato.</p>`;
   const s = statoCliente(p), sc = scaffale(p), ord = ordiniDi(p.id), v = verificaDi(p), c = compleannoDi(p);
   const tel = numeroWa(p.contatto);
@@ -8028,8 +8040,8 @@ async function dopoClienti(msg){ await caricaClienti(); await caricaPersone(); s
 function apriWa(tel, testo){ window.open(`https://wa.me/${tel || ""}?text=` + encodeURIComponent(testo), "_blank", "noopener"); }
 
 Object.assign(AZIONI, {
-  "apri-cliente"(el){ ricordaPerche(el, el.dataset.id); st.vista = "persone"; st.sezPersone = "clienti"; st.invitoId = null; st.personaId = el.dataset.id; render(); window.scrollTo(0, 0); avviaScorriPerche(); },
-  "torna-clienti"(){ st.personaId = null; render(); window.scrollTo(0, 0); },
+  "apri-cliente"(el){ ricordaPerche(el, el.dataset.id); daOggi(); st.vista = "persone"; st.sezPersone = "clienti"; st.invitoId = null; st.personaId = el.dataset.id; render(); window.scrollTo(0, 0); avviaScorriPerche(); },
+  "torna-clienti"(){ st.personaId = null; st.personaDa = null; render(); window.scrollTo(0, 0); },
   "filtro-clienti"(el){ st.filtroClienti = el.dataset.filtro; render(); },
   "cliente-nuovo"(){ st.errore = ""; st.nuovoCliente = true; st.rubricaMolti = null; st.rubricaUno = null; st.rubricaGuida = false; st.sheet = "persona-nuova"; render(); },
   "ordine-nuovo"(){ st.bozza = nuovaBozza([]); st.cercaProdotto = ""; st.sheet = "ordine-cliente"; render(); },
@@ -8693,7 +8705,7 @@ Object.assign(AZIONI, {
   "apri-dopo"(){ st.dopoAperto = !st.dopoAperto; render(); },
   /* «La prossima cosa»: Lista → la scheda con «Segna un passo» aperto; cliente → la sua scheda. «Più tardi» → nuova data */
   "prossima-fatto"(el){ const cli = el.dataset.k === "cliente";
-    st.vista = "persone"; st.sezPersone = cli ? "clienti" : "lista"; st.invitoId = null; st.personaId = el.dataset.id;
+    daOggi(); st.vista = "persone"; st.sezPersone = cli ? "clienti" : "lista"; st.invitoId = null; st.personaId = el.dataset.id;
     if(!cli){ st.passoTipo = null; st.errore = ""; st.sheet = "passo"; }
     render(); window.scrollTo(0, 0); },
   async "mio-aggiungi"(el){
@@ -10053,7 +10065,7 @@ function indietroPagina(){
   const r = st.ritorni || [], f = r[r.length - 1];
   if(f && livelloDi(f) < livelloDi(st) && tornaIndietro()) return;
   if(st.vista === "persone" && st.invitoId) AZIONI["torna-target"]();
-  else if(st.vista === "persone" && st.personaId) AZIONI[st.sezPersone === "clienti" ? "torna-clienti" : "torna-lista"]();
+  else if(st.vista === "persone" && st.personaId) AZIONI[st.personaDa === "io" ? "persona-a-oggi" : st.sezPersone === "clienti" ? "torna-clienti" : "torna-lista"]();
   else if(st.vista === "scheda") AZIONI["scheda-indietro"]();
   else if(st.vista === "analisi" && st.analisiId !== st.profilo.id){ st.vista = "scheda"; render(); window.scrollTo(0, 0); }
   else { st.vista = "io"; st.sotto = null; render(); window.scrollTo(0, 0); }
@@ -10276,7 +10288,7 @@ document.addEventListener("touchend", e => {
   else if(dx < 0 && st.vista === "persone" && !st.personaId && !st.invitoId) scorri("vista-gruppo");
   else if(dx < 0 && st.vista === "gruppo") scorri("vista-obiettivo");
   else if(dx > 0 && st.vista === "persone" && st.invitoId) scorri("torna-target");
-  else if(dx > 0 && st.vista === "persone" && st.personaId) scorri(st.sezPersone === "clienti" ? "torna-clienti" : "torna-lista");
+  else if(dx > 0 && st.vista === "persone" && st.personaId) scorri(st.personaDa === "io" ? "persona-a-oggi" : st.sezPersone === "clienti" ? "torna-clienti" : "torna-lista");
   else if(dx > 0 && st.vista === "persone") scorri("vista-io");
   else if(dx > 0 && st.vista === "obiettivo") scorri("vista-gruppo");
   else if(dx > 0 && st.vista === "gruppo") scorri("vista-persone");
