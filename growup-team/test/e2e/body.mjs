@@ -5383,12 +5383,14 @@ for(const tema of ["light", "dark"]){
       check(await motivo("c82c") === "Da contattare", "contatto senza «Come lo conosci?»: lo stesso testo");
       check(await motivo("c82d") === `Domani · telefono · contatto`, "contatto in agenda: solo l'appuntamento, non da quanto è in lista (" + await motivo("c82d") + ")");
       check(await motivo("c82b") === null, "contatto già fatto (non più «In lista»): solo il nome");
-      check(await motivo("f82a") === `In ritardo dal ${it(giorno(-2))} · Follow-up`, "follow-up in ritardo: lo stesso testo della lista di oggi (" + await motivo("f82a") + ")");
+      /* 11 dicembre 2026 (punto 2f): la stessa parola della Lista («follow-up», «fissare il piano»…) e «dall'8», «dal 1°» */
+      const dal = t => (/^(8|11) /.test(t) ? "dall'" : "dal ") + t.replace(/^1 /, "1° ");
+      check(await motivo("f82a") === `In ritardo ${dal(it(giorno(-2)))} · follow-up`, "follow-up in ritardo: la stessa parola della Lista (" + await motivo("f82a") + ")");
       /* 136: un appuntamento di oggi con l'ora sta in cima o nella riga grigia, non anche in una riga della lista */
       check(!(await dfo.locator(".oggi-riga[data-id=f82b]").count())
         && /chiama Gino/i.test(await dfo.locator(".appuntamento-cima, .riga-appuntamento").first().textContent()),
         "follow-up in agenda oggi alle 18:30: in cima o nella riga grigia, non ripetuto nelle righe");
-      check(await motivo("f82c") === `${it(giorno(5))} · Chiusura`, "follow-up spostato: si vede la data di adesso (" + await motivo("f82c") + ")");
+      check(await motivo("f82c") === `${it(giorno(5))} · follow-up`, "follow-up spostato: si vede la data di adesso (" + await motivo("f82c") + ")");
       check(/^Compleanno il \d+ \w+$/.test(await motivo("k82a") || ""), "cliente: il motivo dei clienti da sentire (" + await motivo("k82a") + ")");
       check(await motivo("k82b") === null, "cliente che non è più da sentire: solo il nome");
       check((await dfo.locator(".oggi-riga[data-id=c82a] .oggi-apri[data-act=apri-persona] .oggi-nome b").innerText()).trim() === "Nora Contattodalla Listadiprova",
@@ -12493,6 +12495,18 @@ const controllaModello = async (pg, chi, vp) => {
     for(const [i, h] of [[0, 760], [760, Math.max(10, b.height - 760)]]) if(h > 10)
       ritagli[tema].push({ titolo:i ? "Lista · continua" : "Persone → Lista · «Prossima azione»", png:await page.screenshot({ clip:{ x:0, y:b.y + i, width:360, height:Math.min(760, h) }, fullPage:true }) }); }
   await tavola(S + "/e2e/160-prossima-azione-light.png", ritagli.light); await tavola(S + "/e2e/160-prossima-azione-dark.png", ritagli.dark, true);
+  /* punto 2f (11 dicembre 2026): nella scheda Oggi il motivo usa la stessa parola della Lista («piano», «fissare il piano»…, non
+     più «Invito» o «Piano», il nome del passo) e «dall'8 dicembre», non «dal 8 dicembre» */
+  await page.evaluate(() => document.querySelectorAll("body *").forEach(e => { e.style.visibility = ""; }));
+  await page.emulateMedia({ colorScheme:"light" }); await page.evaluate(() => scrollTo(0, 0));
+  await page.click("button[data-act=vista-io]"); await page.locator(".lista-oggi").waitFor(); await tutteOggi(page); await page.waitForTimeout(200);
+  const motivoI = await page.locator('.oggi-riga[data-id="p160-i"] .oggi-motivo').innerText().then(t => t.replace(/\s+/g, " ").trim()).catch(() => "");
+  check(motivoI === "In ritardo dall'8 dicembre · piano", "160: in Oggi «In ritardo dall'8 dicembre · piano» (" + motivoI + ")");
+  check(!(await page.locator(".lista-oggi").getByText(/· (Invito|Contatto|Chiusura)$|dal 8 /).count()), "160: in Oggi niente più «· Invito» né «dal 8»");
+  const ritOggi = { light:[], dark:[] };
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(100);
+    ritOggi[tema].push({ titolo:"Oggi · il motivo con la parola della Lista", png:await page.locator(".lista-oggi").first().screenshot() }); }
+  await tavola(S + "/e2e/160-oggi-motivo-light.png", ritOggi.light); await tavola(S + "/e2e/160-oggi-motivo-dark.png", ritOggi.dark, true);
   check(!err.length, "160: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
   await ctx.close();
   DB.partners = DB.partners.filter(p => p.id !== pid);

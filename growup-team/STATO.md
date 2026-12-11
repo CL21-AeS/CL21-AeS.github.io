@@ -16,8 +16,11 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
   chi è fermo da 14 giorni, «! Fermo da 16 giorni» in ambra con la barra ambra di prima (si capisce anche senza colore). Niente
   seconda riga se non c'è niente da dire. Nessuna riga va a capo (`.prossima-azione`, `.sotto-azione`: `white-space:nowrap`).
 - **Le righe chiuse non cambiano** («Chiuso senza risposta», «Non ora · 11 marzo», «No», «Sì» con il ✓).
-- **Il motivo in Oggi non è cambiato** («Oggi · Invito», «In ritardo dal 9 dic · Piano», «Da contattare» del Seguimi): allinearne
-  le parole alla stessa catena è una domanda aperta per Stefano.
+- **Il motivo in Oggi usa la stessa parola** (punto 2f, sì di Stefano, app v190): `azioneDi`, la funzione della Lista, anche nel motivo
+  della scheda Oggi («Oggi · fissare il piano», «In ritardo dall'8 dicembre · piano» al posto di «Oggi · Invito», «In ritardo dal
+  8 dicembre · Invito») e in «Prossimi 7 giorni» per chi non ha un «Per cosa» («Fissare il piano»). «dall'8», «dall'11», «dal 1°»
+  (`prepGiorno(d, "dal")`). Restano come sono «Da contattare» del Seguimi e «Segna un passo · Invito» nella scheda (lì è il nome
+  del passo da segnare).
 **Test**: sezione 82 e 64 aggiornate, sezione 160 nuova (tutte le fasi, agenda oggi / futura / in ritardo / di persona, fermo,
 chiuse, niente «In lista da», niente a capo a 360 px; anteprime `160-prossima-azione-light/dark.png`). **Per tornare indietro**:
 Revert della PR.
