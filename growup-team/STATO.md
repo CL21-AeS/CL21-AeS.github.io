@@ -4,6 +4,24 @@ Ultimo aggiornamento: 11 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## Lista: «Prossima azione» al posto di «In lista dal …» (11 dicembre 2026, scelta A di Stefano, punto 2, app v189, database non toccato)
+
+- **Persone → Lista**, sotto il nome di chi non è chiuso, al posto di «In lista dal 5 ottobre (37 giorni)» / «In lista da oggi»:
+  «Prossima azione: …» (`prossimaAzione`, usata da `rigaPersona`, quindi anche nelle liste del percorso in Oggi e in «In corso»
+  di «Il mio mese»). L'azione segue l'ultimo passo, con la stessa catena dei suggerimenti «Per cosa» (`AZIONE_DA_FASE`): nessun
+  passo → contattare; contatto → fissare il piano; invito → fare il piano; piano e follow-up → follow-up. Con un appuntamento in
+  agenda vale il suo «Per cosa» (`AZIONE_DA_PER`: contatto, fissare il piano, piano, follow-up, altro).
+- **Seconda riga, da sola** (a 360 px non c'è posto per tutto su una): il giorno dell'agenda in verde e in grassetto («Mar 15 dic,
+  18:30», «Oggi, 19:00», «Domani»; «In ritardo dal 9 dic» se è passato; «… · di persona» per «Contatto di persona»), oppure, per
+  chi è fermo da 14 giorni, «! Fermo da 16 giorni» in ambra con la barra ambra di prima (si capisce anche senza colore). Niente
+  seconda riga se non c'è niente da dire. Nessuna riga va a capo (`.prossima-azione`, `.sotto-azione`: `white-space:nowrap`).
+- **Le righe chiuse non cambiano** («Chiuso senza risposta», «Non ora · 11 marzo», «No», «Sì» con il ✓).
+- **Il motivo in Oggi non è cambiato** («Oggi · Invito», «In ritardo dal 9 dic · Piano», «Da contattare» del Seguimi): allinearne
+  le parole alla stessa catena è una domanda aperta per Stefano.
+**Test**: sezione 82 e 64 aggiornate, sezione 160 nuova (tutte le fasi, agenda oggi / futura / in ritardo / di persona, fermo,
+chiuse, niente «In lista da», niente a capo a 360 px; anteprime `160-prossima-azione-light/dark.png`). **Per tornare indietro**:
+Revert della PR.
+
 ## «I tuoi inviti»: solo gli inviti aperti (11 dicembre 2026, scelte di Stefano, punto 1, app v188, database non toccato)
 
 **Cosa succede annullando un invito** (controllato prima di cambiare): link non ancora usato → nel database resta segnato
@@ -1750,7 +1768,7 @@ Tre PR in fila, da unire in ordine; la versione del service worker sale una volt
    nell'app da tempo; Io a 360 px in chiaro e scuro, screenshot `e2e/83-io-avviato-light.png` e `-dark.png`; sezione 7:
    la radice di prova, senza data di iscrizione, trova il Seguimi acceso). Service worker v117.
 
-## Da quanto è nella Lista: data e giorni (11 novembre 2026, sera, app v116, database non toccato)
+## Da quanto è nella Lista: data e giorni (11 novembre 2026, sera, app v116, database non toccato) — dall'11 dicembre 2026 al suo posto c'è «Prossima azione» (v189)
 
 Scelte di Stefano. Per chi è ancora **«In lista»** (fase `lista`, nessun esito) si vede da quando è stato scritto nella
 Lista, con la data e i giorni (`inListaDa`, dal giorno di `creato_il` in ora italiana; tra numero e «giorni» uno spazio

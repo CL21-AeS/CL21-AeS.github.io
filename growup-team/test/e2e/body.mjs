@@ -3663,8 +3663,8 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.screenshot({ path: S + "/e2e/58-agenda.png" });
   await page.click(".sheet button.primary");
   await page.getByText("In agenda: oggi alle 21:00, telefono").waitFor();
-  check(await riga.locator(".agenda-testo").innerText().then(t => t.includes("21:00") && t.includes("fissare il piano")),
-    "agenda: la riga dice quando, come e per cosa");
+  check(await riga.locator(".agenda-testo").innerText() === "Oggi, 21:00" && await riga.locator(".prossima-azione").innerText() === "Prossima azione: fissare il piano",
+    "agenda: la riga dice quando e per cosa («Prossima azione: fissare il piano», sotto «Oggi, 21:00»)");
   check(await riga.locator("button.cal.on").count() === 1, "agenda: l'icona è accesa");
   // senza giorno non si salva
   await page.locator(".persone li", { hasText:"Agenda Seconda" }).locator("button.cal").click();
@@ -4085,8 +4085,8 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
   await page.click("button[data-act=vista-persone]");
   const riga = nome => page.locator(".persone li", { has:page.locator("button[data-act=apri-persona]", { hasText:nome }) });
-  check(await riga("Fermo Sedici").evaluate(e => e.classList.contains("fermo")) && (await riga("Fermo Sedici").innerText()).includes("fermo da 16 giorni"),
-    "Lista: il contatto avviato senza passi da 16 giorni ha la riga ambra, «fermo da 16 giorni»");
+  check(await riga("Fermo Sedici").evaluate(e => e.classList.contains("fermo")) && (await riga("Fermo Sedici").innerText()).includes("! Fermo da 16 giorni"),
+    "Lista: il contatto avviato senza passi da 16 giorni ha la riga ambra, «! Fermo da 16 giorni»");
   check(!await riga("Fresco Cinque").evaluate(e => e.classList.contains("fermo")) && !await riga("Mai Contattato").evaluate(e => e.classList.contains("fermo"))
     && !await riga("Fermo Con Agenda").evaluate(e => e.classList.contains("fermo")),
     "Lista: non sono fermi chi ha un passo recente, chi non è mai stato contattato e chi ha una data in agenda");
@@ -4118,7 +4118,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await page.getByText("Ciao Riprendi").waitFor();
   if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
   await alMese(page); await page.click("button[data-act=apri-dopo]");
-  check((await page.locator("#app").innerText()).includes("fermo da 20 giorni") && await page.locator(".persone li.fermo").count() >= 1, "in «Il mio mese» (prossimi giorni e in corso) anche il contatto fermo è in ambra");
+  check((await page.locator("#app").innerText()).includes("Fermo da 20 giorni") && await page.locator(".persone li.fermo").count() >= 1, "in «Il mio mese» (prossimi giorni e in corso) anche il contatto fermo è in ambra");
   await page.click("button[data-act=vista-persone]");
   await page.click("button[data-act=apri-persona]:has-text('Fresco Cinque')");
   await page.click(".fermo-box button[data-act=chiudi-contatto]");
@@ -5344,7 +5344,7 @@ for(const tema of ["light", "dark"]){
 
 // 82. «Da fare oggi» (Seguimi): sotto il nome di ogni azione con una persona il motivo, calcolato quando si disegna la riga
 //     (nelle azioni salvate c'è solo l'id). Contatto: solo l'azione, «Da contattare» o in agenda l'appuntamento
-//     (e nella Lista «In lista dal … (N giorni)» per chi è ancora in lista senza agenda); Follow-up: il testo
+//     (nella Lista, dall'11 dicembre 2026, «Prossima azione: …»); Follow-up: il testo
 //     della lista di oggi (in ritardo dal … · prossimo passo; in agenda il suo «per cosa»); Cliente: il motivo dei clienti da
 //     sentire. Motivo cambiato: si vede quello di adesso; senza motivo solo il nome. A 360 px il motivo va a capo nella card.
 {
@@ -5412,17 +5412,18 @@ for(const tema of ["light", "dark"]){
     await new Promise(r => setTimeout(r, 400)); await sync(page);
     await ctx.close();
   }
-  // nella Lista: chi è ancora «In lista» senza agenda mostra da quando (data e giorni); in agenda solo l'appuntamento
+  // nella Lista (11 dicembre 2026, scelta A di Stefano): «Prossima azione: …» al posto di «In lista dal … (N giorni)»; sotto, su una
+  // riga sua, l'agenda o «! Fermo da N giorni»
   ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + "a".repeat(32)));
   await page.getByText("Ciao Stefano e Alessia").waitFor();
   if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
   await page.click("button[data-act=vista-persone]"); await page.click("button[data-filtro=tutti]");
-  const sotto = async id => (await page.locator(`ul.persone button[data-act=apri-persona][data-id="${id}"] .grow > .small:last-child`).innerText()).trim();
-  check(await sotto("c82a") === `In lista dal ${it(anno + "-01-05")} (${gg(anno + "-01-05")}\u00a0giorni)`, "Lista: «In lista dal … (N giorni)» (" + await sotto("c82a") + ")");
-  check(await sotto("c82e") === "In lista da oggi", "Lista: scritto oggi, «In lista da oggi» (" + await sotto("c82e") + ")");
-  check(await sotto("c82f") === `In lista dal ${it(giorno(-1))} (1\u00a0giorno)`, "Lista: scritto ieri, «(1 giorno)» (" + await sotto("c82f") + ")");
-  check(await sotto("c82d") === `Domani · contatto`, "Lista: in agenda solo quando e per cosa, senza la fase (" + await sotto("c82d") + ")");
-  check(/^Contattato · fermo da \d+ giorni$/.test(await sotto("c82b")), "Lista: chi ha già fatto un passo ha «fermo da», non da quando è in lista (" + await sotto("c82b") + ")");
+  const sotto = async id => (await page.locator(`ul.persone button[data-act=apri-persona][data-id="${id}"] .grow > .small:not(.origine)`).allInnerTexts()).map(t => t.trim()).join(" ⏎ ");
+  check(await sotto("c82a") === "Prossima azione: contattare", "Lista: nessun passo, «Prossima azione: contattare» (" + await sotto("c82a") + ")");
+  check(await sotto("c82e") === "Prossima azione: contattare" && await sotto("c82f") === "Prossima azione: contattare",
+    "Lista: niente più «In lista dal …» né «In lista da oggi»");
+  check(await sotto("c82d") === "Prossima azione: contatto ⏎ Domani", "Lista: in agenda il suo «Per cosa» e sotto il giorno (" + await sotto("c82d") + ")");
+  check(/^Prossima azione: fissare il piano ⏎ ! Fermo da \d+ giorni$/.test(await sotto("c82b")), "Lista: fermo da 14 giorni, sotto «! Fermo da N giorni» (" + await sotto("c82b") + ")");
   check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "Lista a 360 px: niente scorrimento orizzontale");
   await page.evaluate(() => document.querySelectorAll("body *").forEach(e => { const p = getComputedStyle(e).position;
     if(p === "fixed" || p === "sticky") e.style.visibility = "hidden"; }));
@@ -8999,8 +9000,8 @@ async function tavola(path, ritagli, scuro){
 }
 
 // 117. Il testo dell'appuntamento non va a capo a 360 px (27 novembre 2026, scelta di Stefano). Nella riga della Lista, con un
-//      appuntamento, al posto della fase (si vede dai pallini) solo quando e per cosa: «Domani · 18:30 · fissare il piano»;
-//      «Oggi» e «Domani» senza la data; in ritardo «In ritardo · follow-up» (nella scheda la data, senza l'ora). «Non ora · 25 febbraio». Nella scheda, in grassetto quando e
+//      appuntamento, al posto della fase (si vede dai pallini) solo quando e per cosa: dall'11 dicembre 2026 «Prossima azione:
+//      fissare il piano» e sotto «Domani, 18:30»; «Oggi» e «Domani» senza la data; in ritardo «In ritardo dal 9 dic» (nella scheda la data, senza l'ora). «Non ora · 25 febbraio». Nella scheda, in grassetto quando e
 //      sotto, piccolo, come, per cosa e nota. Se non ci sta, i puntini. Lo stesso nei Clienti.
 {
   preparaChiusi();
@@ -9020,8 +9021,14 @@ async function tavola(path, ritagli, scuro){
       ritagli[tema].push({ titolo, png:await page.locator(loc).first().screenshot() }); } await page.emulateMedia({ colorScheme:"light" }); };
   const sotto = nome => page.locator(".persone li", { hasText:nome }).locator(".grow > .small").last();
   const tagliato = loc => loc.evaluate(e => { const x = e.querySelector(".una-riga") || e; return x.scrollWidth > x.clientWidth + 1; });
-  const attese = { "Lia Domani":"Domani · 18:30 · fissare il piano", "Max Ritardo":"In ritardo · follow-up",
+  /* dall'11 dicembre 2026 (punto 2) con un appuntamento: «Prossima azione: …» e sotto, su una riga sua, il giorno */
+  const ritardoDi = d => { const n = Number(d.slice(8)), m = ["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"][Number(d.slice(5, 7)) - 1];
+    return "In ritardo " + (n === 1 ? "dal 1° " : n === 8 || n === 11 ? "dall'" + n + " " : "dal " + n + " ") + m; };
+  const attese = { "Lia Domani":"Domani, 18:30", "Max Ritardo":ritardoDi(dataPiu(-3)),
     "Dino Nonora":"Non ora · " + risentiChiusi.replace("da risentire il ", "") };
+  check(await page.locator(".persone li", { hasText:"Lia Domani" }).locator(".prossima-azione").innerText() === "Prossima azione: fissare il piano"
+    && await page.locator(".persone li", { hasText:"Max Ritardo" }).locator(".prossima-azione").innerText() === "Prossima azione: follow-up",
+    "117: con l'appuntamento «Prossima azione:» dice il suo «per cosa»");
   for(const [nome, t] of Object.entries(attese)){
     check((await sotto(nome).innerText()).trim() === t, `117: riga di ${nome}: «${t}» (${(await sotto(nome).innerText()).trim()})`);
     check(!(await aCapoIn(page.locator(".persone li", { hasText:nome }), ".grow > .small")).length && !(await tagliato(sotto(nome))), `117: riga di ${nome}: una riga, senza puntini`);
@@ -12414,6 +12421,82 @@ const controllaModello = async (pg, chi, vp) => {
   await ctx.close();
   DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1590000"));
   DB.invitiP = DB.invitiP.filter(i => i.creato_da !== pid);
+}
+
+// 160. Persone → Lista: «Prossima azione» al posto di «In lista dal …» (11 dicembre 2026, scelta A di Stefano). Per chi non è chiuso
+//      la riga «Prossima azione: …» con la catena dei suggerimenti di «Per cosa» (nessun passo → contattare; contatto → fissare il
+//      piano; invito → fare il piano; piano → follow-up; follow-up → follow-up); in agenda il suo «Per cosa» e sotto il giorno
+//      («Mar 15 dic, 18:30»); in ritardo «In ritardo dal 9 dic», «dall'8 dic»; fermo da 14 giorni «! Fermo da N giorni» in ambra. I chiusi come
+//      prima. A 360 px niente va a capo. Anteprime in chiaro e scuro. Nomi inventati. Il telefono è all'11 dicembre 2026 (venerdì).
+{
+  const ora = "2026-12-11T08:00:00.000Z", chiave = "e3".repeat(16), pid = "a1600000-0000-4000-8000-000000000001";
+  DB.partners = DB.partners.filter(p => p.id !== pid);
+  DB.partners.push({ id:pid, nome:"Lea Lista", sponsor_id:"R", stato:"attivo", codice_invito:"LL160X", codice_amway:"7960001", chiave,
+    privacy_accettata_il:"2025-01-01T10:00:00.000Z", confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-01T10:00:00.000Z",
+    ultimo_aggiornamento:ora, data_iscrizione:"2024-01-10", percentuale_iniziale:9 });
+  const n = 0, pp = (id, nome, extra) => Object.assign({ id:"p160-" + id, proprietario:pid, nome, fase:"lista", esito:null, creato_il:"2026-12-0" + (9 - (n)) + "T10:00:00Z" }, extra);
+  const passo = (id, tipo, data, extra) => Object.assign({ id:"s160-" + id + tipo, proprietario:pid, persona_id:"p160-" + id, tipo, data, creato_il:data + "T10:00:00Z" }, extra);
+  DB.persone = (DB.persone || []).filter(x => x.proprietario !== pid).concat([
+    pp("a", "Alba Senzapassi", { creato_il:"2026-11-02T10:00:00Z" }),
+    pp("b", "Bruno Contattato", { fase:"contattato", creato_il:"2026-12-01T10:00:00Z" }),
+    pp("c", "Carla Invitata", { fase:"invitato", creato_il:"2026-12-01T10:00:00Z" }),
+    pp("d", "Dino Pianofatto", { fase:"piano", creato_il:"2026-12-01T10:00:00Z" }),
+    pp("e", "Elsa Followup", { fase:"followup", creato_il:"2026-12-01T10:00:00Z" }),
+    pp("f", "Massimiliano Bartolomeo Castellani", { fase:"invitato", creato_il:"2026-12-01T10:00:00Z", origine:"corso di cucina",
+      prossima_data:"2026-12-15", prossima_ora:"18:30", prossima_per:"piano", prossima_come:"persona" }),
+    pp("g", "Gea Dipersona", { creato_il:"2026-12-01T10:00:00Z", prossima_data:"2026-12-14", prossima_ora:"18:30", prossima_per:"contatto_persona" }),
+    pp("h", "Ugo Oggi", { fase:"contattato", creato_il:"2026-12-01T10:00:00Z", prossima_data:"2026-12-11", prossima_ora:"19:00", prossima_per:"fissare_piano" }),
+    pp("i", "Ivo Ritardo", { fase:"invitato", creato_il:"2026-12-01T10:00:00Z", prossima_data:"2026-12-08", prossima_per:"piano" }),
+    pp("j", "Jole Ferma", { fase:"piano", creato_il:"2026-10-01T10:00:00Z" }),
+    pp("k", "Kiko Senzarisposta", { fase:"piano", esito:"senza_risposta", creato_il:"2026-10-01T10:00:00Z" }),
+    pp("l", "Lino Nonora", { fase:"piano", esito:"non_ora", creato_il:"2026-10-01T10:00:00Z", prossima_data:"2027-03-11", prossima_nota:"da risentire il 11 marzo" }),
+    pp("m", "Mia No", { fase:"contattato", esito:"no", creato_il:"2026-10-01T10:00:00Z" })]);
+  DB.passi = (DB.passi || []).filter(x => x.proprietario !== pid).concat([
+    passo("b", "contatto", "2026-12-08"), passo("c", "contatto", "2026-12-05"), passo("c", "invito", "2026-12-08"),
+    passo("d", "contatto", "2026-12-01"), passo("d", "invito", "2026-12-03"), passo("d", "piano", "2026-12-07"),
+    passo("e", "contatto", "2026-12-01"), passo("e", "invito", "2026-12-02"), passo("e", "piano", "2026-12-04"), passo("e", "followup", "2026-12-09"),
+    passo("f", "contatto", "2026-12-02"), passo("f", "invito", "2026-12-09"), passo("h", "contatto", "2026-12-10"),
+    passo("i", "contatto", "2026-12-03"), passo("i", "invito", "2026-12-05"),
+    passo("j", "contatto", "2026-11-01"), passo("j", "invito", "2026-11-10"), passo("j", "piano", "2026-11-25"),
+    passo("k", "chiusura", "2026-12-02", { esito:"senza_risposta" }), passo("l", "chiusura", "2026-12-03", { esito:"non_ora" }), passo("m", "chiusura", "2026-12-04", { esito:"no" })]);
+  const err = [];
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio:new Date("2026-12-11T10:00:00+01:00") }, "#chiave=" + chiave));
+  page.on("pageerror", e => err.push(String(e)));
+  await page.locator(".testata h1").waitFor(); await page.waitForTimeout(300);
+  if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]");
+  await page.click("button[data-act=vista-persone]"); await page.click("button[data-filtro=tutti]"); await page.waitForTimeout(200);
+  const riga = id => page.locator(`ul.persone button[data-act=apri-persona][data-id="p160-${id}"]`);
+  const sotto = async id => (await riga(id).locator(".grow > .small:not(.origine)").allInnerTexts()).map(t => t.trim()).join(" ⏎ ");
+  const atteso = { a:"Prossima azione: contattare", b:"Prossima azione: fissare il piano", c:"Prossima azione: fare il piano",
+    d:"Prossima azione: follow-up", e:"Prossima azione: follow-up", f:"Prossima azione: piano ⏎ Mar 15 dic, 18:30",
+    g:"Prossima azione: contatto ⏎ Lun 14 dic, 18:30 · di persona", h:"Prossima azione: fissare il piano ⏎ Oggi, 19:00",
+    i:"Prossima azione: piano ⏎ In ritardo dall'8 dic", j:"Prossima azione: follow-up ⏎ ! Fermo da 16 giorni",
+    k:"Chiuso senza risposta", l:"Non ora · 11 marzo", m:"No" };
+  for(const [id, t] of Object.entries(atteso)) check(await sotto(id) === t, `160: ${id}: «${t.replace(/ ⏎ /g, " / ")}» (${await sotto(id)})`);
+  check(!(await page.locator("ul.persone").getByText(/In lista da/).count()), "160: niente più «In lista dal …» né «In lista da oggi»");
+  check(await riga("f").locator(".sotto-azione.agenda-testo").count() === 1 && await riga("i").locator(".sotto-azione.agenda-testo").count() === 1,
+    "160: il giorno dell'agenda (anche in ritardo) in verde, come prima");
+  const lij = riga("j").locator("xpath=..");
+  check(await lij.evaluate(e => e.classList.contains("fermo")) && await riga("j").locator(".sotto-azione.fermo-testo").innerText() === "! Fermo da 16 giorni",
+    "160: fermo da 14 giorni: riga ambra e «! Fermo da 16 giorni» (si capisce anche senza colore)");
+  let chiusi = 0; for(const id of ["k", "l", "m"]) chiusi += await riga(id).locator(".prossima-azione").count();
+  check(chiusi === 0, "160: i chiusi restano come sono (Chiuso senza risposta, Non ora con la data, No), senza «Prossima azione»");
+  const capo = await page.evaluate(() => [...document.querySelectorAll("ul.persone .persona .grow > .small, ul.persone .persona .grow > b")]
+    .filter(e => e.getClientRects().length > 1 && !e.matches(".grow > b")).map(e => e.textContent));
+  check(!capo.length, "160: a 360 px niente va a capo (" + capo.join(" | ") + ")");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "160: a 360 px niente esce di lato");
+  const ritagli = { light:[], dark:[] };
+  await page.evaluate(() => document.querySelectorAll("body *").forEach(e => { const p = getComputedStyle(e).position;
+    if(p === "fixed" || p === "sticky") e.style.visibility = "hidden"; }));
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(100);
+    const l = page.locator("ul.persone").first(); const b = await l.boundingBox();
+    for(const [i, h] of [[0, 760], [760, Math.max(10, b.height - 760)]]) if(h > 10)
+      ritagli[tema].push({ titolo:i ? "Lista · continua" : "Persone → Lista · «Prossima azione»", png:await page.screenshot({ clip:{ x:0, y:b.y + i, width:360, height:Math.min(760, h) }, fullPage:true }) }); }
+  await tavola(S + "/e2e/160-prossima-azione-light.png", ritagli.light); await tavola(S + "/e2e/160-prossima-azione-dark.png", ritagli.dark, true);
+  check(!err.length, "160: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await ctx.close();
+  DB.partners = DB.partners.filter(p => p.id !== pid);
+  DB.persone = DB.persone.filter(x => x.proprietario !== pid); DB.passi = DB.passi.filter(x => x.proprietario !== pid);
 }
 
 await browser.close();
