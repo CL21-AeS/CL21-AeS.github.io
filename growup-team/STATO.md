@@ -4,6 +4,19 @@ Ultimo aggiornamento: 12 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## Il motivo dell'appuntamento si legge tutto (12 dicembre 2026, punto 6 di Stefano, app v196)
+
+**Il problema**: nella scheda di una persona in Lista il riquadro «In agenda» tagliava il motivo con «…» («WhatsApp · fissare il
+piano · Per definire se v…»); lo stesso nelle righe di Oggi e in «Prossimi 7 giorni».
+**Ora** (decisione E, come il «motivo sempre leggibile» del 9 dicembre): ovunque compare un appuntamento sulla prima riga tipo e scopo,
+sotto la nota intera, che va a capo su più righe: in cima a Oggi («Per fissare il piano» e sotto la nota), nelle righe di Oggi
+(«Oggi · whatsapp · fissare il piano» e sotto la nota), in «Prossimi 7 giorni» («WhatsApp · fissare il piano» e sotto la nota),
+nel riquadro «In agenda» della scheda (il quando in grassetto, sotto tipo e scopo, sotto la nota). Nome, etichetta e «Fatto»
+restano su una riga. In più il motivo del cliente in ritardo nelle righe di Oggi ora passa per l'escape come gli altri.
+**Test**: sezione 166 nuova (le quattro posizioni a 360 px con una nota lunga: nota intera, su più righe, niente «…», niente che
+esce di lato), 117 e 118 aggiornate. Anteprime `166-motivo-oggi`, `166-motivo-sette`, `166-motivo-scheda` (chiaro e scuro).
+**Per tornare indietro**: Revert della PR (nessuna modifica al database).
+
 ## I «Fatto» della scheda Oggi nel database (12 dicembre 2026, punto 4 di Stefano, app v195, migrazione 085)
 
 **Il concetto** (decisioni B e C): il «Fatto» sui motivi della scheda Oggi (Da seguire oggi, «La aiuti», «! Vicina») e il giorno in
