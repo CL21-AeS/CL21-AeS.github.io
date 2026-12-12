@@ -118,6 +118,10 @@
   segno l'esito è «pagata» (`esitoPrimoOrdine`, `primo_ordine_esito`) e sparisce tutto quello che riguarda i 30 giorni
   (giorni, VP / 50, ambra, «!», preavviso, «non fatto», «sotto i 50», complimenti): la tappa e la fase 3 restano aperte
   finché la mappa non porta il primo ordine (`TESTO_PAGATA`). Annullato il segno, tutto torna come prima secondo la mappa.
+- **Il perché** (12 dicembre 2026, decisione D di Stefano, 084): il perché di una persona lo vede solo lei. Per chi non usa l'app,
+  chi la segue in «I miei nuovi» segna nel suo percorso «Ne avete parlato» con la data e, se vuole, una nota (al massimo 300
+  caratteri) con il perché: la vede solo chi l'ha scritta (è nella sua riga di `nuovi_seguiti`), non va nella copia dei dati né
+  negli avvisi; il passo conta come fatto in «I miei nuovi». Quando la persona entra nell'app scrive il suo perché.
 - **Le mappe dei mesi chiusi** (4 dicembre 2026): Amway non le cambia più, quindi il mese di una mappa lo decide solo il report
   («Mese di competenza») e **non esiste nessun termine del giorno 5**: niente testi, scadenze o conti alla rovescia sul giorno 5.
   La mappa di chiusura (di quel mese, scaricata dal 1° del mese dopo) si importa in qualsiasi giorno; se c'è già, un nuovo import

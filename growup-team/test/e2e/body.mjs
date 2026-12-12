@@ -12283,7 +12283,8 @@ const controllaModello = async (pg, chi, vp) => {
   await riga("Massimiliano").locator("button[data-act=apri-scheda]").click();
   const pc = page.locator(".card.percorso-nuovo"); await pc.waitFor();
   check((await pc.innerText()).toLowerCase().includes("fase 1 di 5") && await pc.locator(".passi-nuovo li").count() === 6, "158: nella scheda «Il suo percorso», 6 righe, fase 1 di 5");
-  await pc.locator("button[data-act=passo-nuovo][data-k=perche]").click();
+  await pc.locator("button[data-act=perche-nuovo]").click(); await page.locator(".sheet form[data-form=perche-nuovo]").waitFor();
+  await page.click(".sheet button.primary");
   await pc.locator("li.fatto", { hasText:"Il suo perché" }).waitFor();
   await pc.locator("button[data-act=incontro-nuovo]").click();
   await page.locator(".sheet h2", { hasText:"Incontro con Massimiliano" }).waitFor();
@@ -12711,7 +12712,8 @@ const controllaModello = async (pg, chi, vp) => {
   // i passi fino al primo ordine: «Manca: primo ordine»
   await gruppo(); await rn.locator("button[data-act=apri-scheda]").click();
   const pc = page.locator(".card.percorso-nuovo"); await pc.waitFor();
-  await pc.locator("button[data-act=passo-nuovo][data-k=perche]").click(); await page.waitForTimeout(200);
+  await pc.locator("button[data-act=perche-nuovo]").click(); await page.locator(".sheet form[data-form=perche-nuovo]").waitFor();
+  await page.click(".sheet button.primary"); await page.waitForTimeout(300);
   await pc.locator("button[data-act=incontro-nuovo]").click(); await page.locator(".sheet input[name=data]").waitFor();
   await page.fill(".sheet input[name=data]", "2026-12-04"); await page.click(".sheet button.primary"); await page.waitForTimeout(300);
   await pc.locator("button[data-act=passo-nuovo][data-k=lista]").click(); await page.waitForTimeout(200);
@@ -12913,6 +12915,109 @@ const controllaModello = async (pg, chi, vp) => {
   await conRidisegno("La tua struttura reale", "#app .struttura-riga");
   check(!err.length, "163: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
   await c.close();
+}
+
+// 164. «Il suo perché» per chi non usa l'app (12 dicembre 2026, punto 3 di Stefano, decisione D, 084). Nella scheda di una
+//      persona nuova che seguo e non usa l'app, in «Il suo percorso», il passo «Il suo perché» si segna con «Ne avete parlato»:
+//      un foglio con la data (oggi o prima) e una nota facoltativa di al massimo 300 caratteri, con sotto «La vedi solo tu.».
+//      Segnato: «✓ Il suo perché», «Ne avete parlato il …», la nota (scritta così com'è) e «La vedi solo tu.»; in «I miei nuovi»
+//      il passo conta come fatto. La nota la vede solo chi l'ha scritta: l'upline che apre la stessa scheda non la vede.
+//      «Togli il segno» toglie anche la nota. Nell'informativa la riga «Il perché di chi segui». Anteprime a 360 px, chiaro e
+//      scuro. Nomi inventati. Il telefono è al 4 dicembre 2026.
+{
+  const id = n => "a1640000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const ora = "2026-12-04T08:00:00.000Z", chiave = "e4".repeat(16), pid = id(1);
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1640000"));
+  DB.partners.push({ id:pid, nome:"Nadia Perché", sponsor_id:"R", stato:"attivo", codice_invito:"NP164X", codice_amway:"7964001", chiave,
+    privacy_accettata_il:"2025-01-01T10:00:00.000Z", confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-01T10:00:00.000Z",
+    ultimo_aggiornamento:ora, data_iscrizione:"2024-01-10", percentuale_iniziale:9 });
+  DB.partners.push({ id:id(11), nome:"Massimiliano Bartolomeo Castellani", sponsor_id:pid, stato:"gestito", gestore_id:pid,
+    codice_amway:"7964011", mappa_mese:"2026-12-01", creato_il:"2026-11-28T10:00:00.000Z", data_iscrizione:"2026-11-29" });
+  DB.nuoviSeguiti = (DB.nuoviSeguiti || []).filter(r => r.seguito_da !== pid);
+  const NOTA = "Vuole più tempo per la famiglia <b>e</b> un viaggio";
+  const err = [];
+  const entra = async ch => { ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio:new Date("2026-12-04T10:00:00+01:00") }, "#chiave=" + ch));
+    page.on("pageerror", e => err.push(String(e)));
+    await page.locator(".testata h1").waitFor(); await page.waitForTimeout(300);
+    if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]").catch(() => {}); };
+  const scheda = async () => { await page.click("button[data-act=vista-gruppo]"); await page.locator(".albero.struttura").first().waitFor(); await page.waitForTimeout(200);
+    await page.locator(".albero.struttura li", { hasText:"Massimiliano" }).locator("button[data-act=apri-scheda]").first().click();
+    await page.locator(".testata h1", { hasText:"Scheda partner" }).waitFor(); await page.waitForTimeout(200); };
+  await entra(chiave);
+  // seguirlo come nuovo (è nella mia prima linea: entra da solo in «I miei nuovi»)
+  const nuovi = page.locator(".card.nuovi-partenza");
+  await page.click("button[data-act=vista-gruppo]"); await nuovi.waitFor();
+  check(await nuovi.locator(".partenze-l li", { hasText:"Massimiliano" }).count() === 1, "164: Massimiliano è in «I miei nuovi»");
+  const manca = async () => (await nuovi.locator(".partenze-l li", { hasText:"Massimiliano" }).innerText()).replace(/\s+/g, " ");
+  check((await manca()).includes("Manca: il suo perché"), "164: prima del segno «Manca: il suo perché» (" + await manca() + ")");
+  await nuovi.locator(".partenze-l li", { hasText:"Massimiliano" }).locator("button[data-act=apri-scheda]").click();
+  const pc = page.locator(".card.percorso-nuovo"); await pc.waitFor();
+  const rigaP = pc.locator(".passi-nuovo li", { hasText:"Il suo perché" });
+  check((await rigaP.innerText()).includes("da fare") && (await rigaP.locator("button[data-act=perche-nuovo]").innerText()).trim() === "Ne avete parlato",
+    "164: «Il suo perché» da fare, con il pulsante «Ne avete parlato»");
+  const unaRiga = await rigaP.locator("button").evaluate(b => b.getBoundingClientRect().height < 44 && b.scrollWidth <= b.clientWidth + 1);
+  check(unaRiga, "164: a 360 px «Ne avete parlato» sta su una riga");
+  // il foglio
+  await rigaP.locator("button[data-act=perche-nuovo]").click();
+  const f = page.locator(".sheet form[data-form=perche-nuovo]"); await f.waitFor();
+  check(await f.locator("input[name=data]").inputValue() === "2026-12-04" && await f.locator("input[name=data]").getAttribute("max") === "2026-12-04",
+    "164: la data è oggi, e non si va oltre oggi");
+  check(await f.locator("textarea[name=nota]").getAttribute("maxlength") === "300", "164: la nota ha al massimo 300 caratteri");
+  const sotto = (await f.locator("label.field", { has:page.locator("textarea") }).innerText()).replace(/\s+/g, " ");
+  check(sotto.includes("La vedi solo tu."), "164: sotto il campo «La vedi solo tu.» (" + sotto + ")");
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(150);
+    await page.screenshot({ path:S + `/e2e/164-perche-foglio-${tema}.png` }); }
+  await page.emulateMedia({ colorScheme:"light" });
+  // nel futuro no; oltre 300 caratteri no (anche se il campo lo lasciasse passare)
+  await f.locator("input[name=data]").fill("2026-12-06"); await page.click(".sheet button.primary"); await page.waitForTimeout(250);
+  check(/oggi o prima/.test(await page.locator(".sheet .errore").innerText().catch(() => "")), "164: un giorno nel futuro non va");
+  await f.locator("input[name=data]").fill("2026-12-02");
+  await f.locator("textarea[name=nota]").evaluate(t => { t.removeAttribute("maxlength"); t.value = "x".repeat(301); });
+  await page.click(".sheet button.primary"); await page.waitForTimeout(250);
+  check(/al massimo 300/.test(await page.locator(".sheet .errore").innerText().catch(() => "")), "164: oltre 300 caratteri non va");
+  await f.locator("textarea[name=nota]").fill(NOTA);
+  await page.click(".sheet button.primary"); await page.waitForTimeout(400);
+  check(!(await page.locator(".sheet").count()), "164: «Ne avete parlato» salva e chiude il foglio");
+  const testo = (await rigaP.innerText()).replace(/\s+/g, " ");
+  check(await rigaP.evaluate(li => li.classList.contains("fatto")) && testo.includes("✓ Il suo perché") && testo.includes("Ne avete parlato il 2 dicembre"),
+    "164: segnato «✓ Il suo perché · Ne avete parlato il 2 dicembre» (" + testo + ")");
+  check(await rigaP.locator(".perche-nota").innerText() === NOTA && !(await rigaP.locator(".perche-nota b").count()) && testo.includes("La vedi solo tu."),
+    "164: sotto la nota, scritta così com'è (niente HTML), e «La vedi solo tu.»");
+  check((await pc.innerText()).toLowerCase().includes("fase 2 di 5"), "164: il passo conta: fase 2 di 5");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "164: a 360 px niente esce di lato");
+  await page.waitForTimeout(3500);   // il messaggio in basso sparisce, per l'anteprima
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema });
+    await pc.evaluate(e => e.scrollIntoView({ block:"start" })); await page.waitForTimeout(150);
+    await page.screenshot({ path:S + `/e2e/164-perche-segnato-${tema}.png` }); }
+  await page.emulateMedia({ colorScheme:"light" });
+  await page.click("button[data-act=scheda-chiudi]"); await nuovi.waitFor();
+  check(!(await manca()).includes("il suo perché"), "164: in «I miei nuovi» il perché non manca più (" + await manca() + ")");
+  // la riga di chi segue, nel database finto: data e nota; chi è la persona non la vede (non è sua)
+  const db = await page.evaluate(() => window.__DB.nuoviSeguiti.filter(r => r.partner_id === "a1640000-0000-4000-8000-000000000011"));
+  check(db.length === 1 && db[0].seguito_da === pid && db[0].perche === "2026-12-02" && db[0].perche_nota === NOTA, "164: salvata nella riga di chi segue, con la data e la nota");
+  DB.nuoviSeguiti = await page.evaluate(() => window.__DB.nuoviSeguiti);
+  await ctx.close();
+  // l'upline (R) apre la stessa scheda: la nota non c'è
+  await entra("a".repeat(32)); await apriTappa(page);
+  await scheda();
+  check(!(await page.locator("#app").innerText()).includes("famiglia"), "164: l'upline che apre la stessa scheda non vede la nota");
+  await ctx.close();
+  // «Togli il segno» toglie anche la nota
+  await entra(chiave); await scheda();
+  await page.locator(".card.percorso-nuovo button[data-act=perche-nuovo]").click(); await page.locator(".sheet form[data-form=perche-nuovo]").waitFor();
+  check(await page.locator(".sheet textarea[name=nota]").inputValue() === NOTA, "164: «Cambia» riapre il foglio con la nota");
+  await page.click(".sheet button[data-act=perche-nuovo-togli]"); await page.waitForTimeout(300);
+  const dopo = await page.evaluate(() => window.__DB.nuoviSeguiti.find(r => r.partner_id === "a1640000-0000-4000-8000-000000000011"));
+  check((await page.locator(".card.percorso-nuovo .passi-nuovo li", { hasText:"Il suo perché" }).innerText()).includes("da fare") && dopo.perche == null && dopo.perche_nota == null,
+    "164: «Togli il segno» toglie il segno e la nota");
+  // l'informativa
+  await page.click("button[data-act=scheda-chiudi]"); await page.waitForTimeout(200);
+  await page.click("button[data-act=vista-profilo]"); await page.locator(".voci-profilo").waitFor();
+  await page.locator(".voci-profilo [data-act=privacy]").click(); await page.locator(".sheet h2", { hasText:"Informativa privacy" }).waitFor();
+  const inf = (await page.locator(".sheet").innerText()).replace(/\s+/g, " ");
+  check(inf.includes("Il perché di chi segui.") && inf.includes("la vedi solo tu"), "164: nell'informativa la riga «Il perché di chi segui»");
+  await ctx.close();
+  check(!err.length, "164: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
 }
 
 await browser.close();

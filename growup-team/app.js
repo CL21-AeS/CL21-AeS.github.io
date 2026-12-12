@@ -198,7 +198,7 @@ function creaApi(){
     togliPartenza: (nuovo_id, fase) => q(sb.from("partenza_tolti").upsert({ nuovo_id, fase }, { onConflict:"partner_id,nuovo_id" })),
     rimettiPartenza: nuovo_id => q(sb.from("partenza_tolti").delete().eq("nuovo_id", nuovo_id)),
     /* 082: «I miei nuovi» (righe solo mie: chi seguo come nuovo e i passi che segno a mano per chi non ha l'app) */
-    nuoviSeguiti: () => q(sb.from("nuovi_seguiti").select("partner_id,dal,tolto_il,perche,incontro,lista,piano,cliente")),
+    nuoviSeguiti: () => q(sb.from("nuovi_seguiti").select("partner_id,dal,tolto_il,perche,perche_nota,incontro,lista,piano,cliente")),
     seguiNuovo: partner_id => q(sb.from("nuovi_seguiti").insert({ partner_id })),
     aggiornaNuovo: (partner_id, campi) => q(sb.from("nuovi_seguiti").update(campi).eq("partner_id", partner_id)),
     /* 083: «Ha pagato l'iscrizione»: la vedono la persona, lo sponsor e l'upline; la segnano e la tolgono solo sponsor e upline */
@@ -1567,6 +1567,9 @@ function testoPrivacy(){
         loro ordini) li vedi <b>solo tu</b>: né la tua upline né Stefano e Alessia. A chi ti segue arrivano soltanto i numeri
         (quanti in lista, piani, sì, clienti). Inserisci solo persone
         che conosci, con i dati che servono a ricontattarle; le togli quando vuoi.</p>
+      <p><b>Il perché di chi segui.</b> Se segui una persona nuova che non usa l'app, puoi scrivere una nota con il suo perché:
+        la vedi solo tu (né la persona, né la sua upline), non va nella copia dei dati e si cancella quando togli il segno o
+        quando la persona esce dal gruppo.</p>
       <p><b>Se scegli di condividere.</b> Se lo scegli tu, dal Profilo, il tuo sponsor e la tua upline vedono anche i numeri
         del Seguimi, i numeri che scrivi a mano (app CumLaude21, Training Day, Convention) e le tue abitudini. Mai i nomi.
         Lo spegni quando vuoi.</p>
@@ -3526,7 +3529,7 @@ function vPercorsoManuale(p){
     <span class="eyebrow">Il suo percorso · ${z.completata ? "partenza completata" : `fase ${z.fase} di ${z.tot}`}</span>
     <p class="small" style="margin:4px 0 0">Non usa Growup: i passi li segni tu. Il primo ordine arriva dalla mappa.</p>
     <ul class="passi-nuovo">
-      ${riga("perche", "Il suo perché", !!r.perche, r.perche ? `fatto il ${dataIt(r.perche)}` : "")}
+      ${vPercheNuovo(p, r)}
       <li class="${z.incFatto ? "fatto" : ""}"><span class="grow"><b>${z.incFatto ? `<span class="segno" aria-hidden="true">✓ </span>` : ""}Incontro «Partenza con te»</b><br><span class="small">${esc(!z.inc ? "data da fissare" : z.incFatto ? `fatto il ${dataIt(z.inc)}` : `fissato per ${riassuntoAgenda(z.inc)}`)}</span></span>
         <button class="btn small" data-act="incontro-nuovo" data-id="${esc(p.id)}">${z.inc ? "Cambia" : "Fissa"}</button></li>
       ${riga("lista", `La sua Lista da ${NOMI_PARTENZA} nomi`, !!r.lista, r.lista ? `fatta il ${dataIt(r.lista)}` : "")}
@@ -3536,6 +3539,18 @@ function vPercorsoManuale(p){
     </ul>
   </div>`;
 }
+/* 084 (12 dicembre 2026, punto 3 di Stefano, decisione D): «Il suo perché» di chi non usa l'app. Chi lo segue segna
+   «Ne avete parlato» con la data e, se vuole, una nota (al massimo 300 caratteri) con il perché che la persona gli ha detto.
+   La nota sta nella sua riga di «I miei nuovi»: la vede solo lui (né la persona, né l'upline, né gli altri che la seguono);
+   non va nella copia dei dati né negli avvisi. Quando la persona entra nell'app, il suo perché lo scrive lei. */
+function vPercheNuovo(p, r){
+  const fatto = !!r.perche;
+  return `<li class="${fatto ? "fatto" : ""}"><span class="grow"><b>${fatto ? `<span class="segno" aria-hidden="true">✓ </span>` : ""}Il suo perché</b>
+      <br><span class="small">${fatto ? `Ne avete parlato il ${esc(dataIt(r.perche))}` : "da fare"}</span>
+      ${fatto && r.perche_nota ? `<span class="perche-nota small">${esc(r.perche_nota)}</span><span class="small vedi-solo">La vedi solo tu.</span>` : ""}</span>
+    <button class="btn small${fatto ? " ghost" : ""}" data-act="perche-nuovo" data-id="${esc(p.id)}">${fatto ? "Cambia" : "Ne avete parlato"}</button></li>`;
+}
+const PERCHE_NOTA_MAX = 300;
 /* Azioni della scheda: «Seguilo come nuovo» / «Non seguirlo più come nuovo» (persone della mia struttura, mai io) */
 function vSeguiNuovo(p){
   if(!st.seguitiOk || !p || p.id === st.profilo.id || p.fuori_report_dal || fotoAttiva()) return "";
@@ -4999,6 +5014,20 @@ function vSheet(){
       ${piede}${err}
     </form>`;
   if(s === "storico") return vStorico();
+  if(s === "perche-nuovo"){
+    const p = st.struttura.find(y => y.id === st.percheNuovo), r = p && seguito(p.id);
+    if(!r) return "";
+    return `<h2>Il suo perché · ${esc(nomeSaluto(p.nome))}</h2>
+    <p class="small">Non usa Growup: segna che ne avete parlato. Quando entrerà nell'app, scriverà il suo perché.</p>
+    <form data-form="perche-nuovo" novalidate>
+      <label class="field"><span>Quando ne avete parlato</span><input name="data" type="date" max="${oggi()}" value="${esc(r.perche || oggi())}"></label>
+      <label class="field"><span>Il suo perché (se vuoi)</span><textarea name="nota" rows="3" maxlength="${PERCHE_NOTA_MAX}">${esc(r.perche_nota || "")}</textarea>
+        <span class="small">La vedi solo tu.</span></label>
+      <div class="row" style="margin-top:16px"><button type="button" class="btn ghost grow" data-act="chiudi">Annulla</button>
+        <button class="btn primary grow">Ne avete parlato</button></div>
+      ${r.perche ? `<button type="button" class="btn link small" style="margin-top:10px" data-act="perche-nuovo-togli">Togli il segno</button>` : ""}${err}
+    </form>`;
+  }
   if(s === "incontro-nuovo"){
     const p = st.struttura.find(y => y.id === st.incontroNuovo), r = p && seguito(p.id);
     if(!r) return "";
@@ -5537,6 +5566,15 @@ const AZIONI = {
 function focusSheet(){ const i = document.querySelector(".sheet input"); if(i) setTimeout(() => i.focus(), 30); }
 
 const MODULI = {
+  async "perche-nuovo"(f){
+    const id = st.percheNuovo, r = seguito(id), d = f.data.value, nota = f.nota.value.trim();
+    if(!r) return;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > oggi()){ st.errore = "Scegli il giorno in cui ne avete parlato (oggi o prima)."; render(); return; }
+    if(nota.length > PERCHE_NOTA_MAX){ st.errore = `La nota può avere al massimo ${PERCHE_NOTA_MAX} caratteri.`; render(); return; }
+    try{ await api.aggiornaNuovo(id, { perche:d, perche_nota:nota || null }); r.perche = d; r.perche_nota = nota || null; st.sheet = null; render();
+      toast("Il suo perché: ne avete parlato"); }
+    catch(e){ st.errore = messaggio(e); render(); }
+  },
   async "incontro-nuovo"(f){
     const id = st.incontroNuovo, r = seguito(id), d = f.data.value;
     if(!r) return;
@@ -6480,9 +6518,16 @@ Object.assign(AZIONI, {
     try{ await api.annullaIscrizione(id); st.iscrizioniPagate.delete(id); render(); toast("Iscrizione pagata annullata"); }
     catch(e){ toast(messaggio(e)); }
   },
+  "perche-nuovo"(el){ st.percheNuovo = el.dataset.id; st.errore = ""; st.sheet = "perche-nuovo"; render(); focusSheet(); },
+  async "perche-nuovo-togli"(){
+    const id = st.percheNuovo, r = seguito(id);
+    if(!r) return;
+    try{ await api.aggiornaNuovo(id, { perche:null, perche_nota:null }); r.perche = null; r.perche_nota = null; st.sheet = null; render(); toast("Segno tolto"); }
+    catch(e){ toast(messaggio(e)); }
+  },
   async "passo-nuovo"(el){
     const id = el.dataset.id, k = el.dataset.k, r = seguito(id);
-    if(!r || !["perche", "lista", "piano", "cliente"].includes(k)) return;
+    if(!r || !["lista", "piano", "cliente"].includes(k)) return;
     const prima = r[k], dopo = prima ? null : oggi();
     r[k] = dopo; render();
     try{ await api.aggiornaNuovo(id, { [k]:dopo }); }catch(e){ r[k] = prima; render(); toast(messaggio(e)); }

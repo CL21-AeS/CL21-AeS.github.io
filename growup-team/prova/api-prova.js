@@ -708,10 +708,13 @@
       if(!p || p.id === io.id || !(vedo(io, p) || p.invitato_da === io.id)) throw new Error("non_autorizzato");
       if((db.nuoviSeguiti || []).some(x => x.seguito_da === io.id && x.partner_id === partner_id)) throw new Error("duplicate key");
       db.nuoviSeguiti = (db.nuoviSeguiti || []).concat([{ seguito_da:io.id, partner_id, dal:new Date().toISOString(), tolto_il:null,
-        perche:null, incontro:null, lista:null, piano:null, cliente:null }]); salva(); },
+        perche:null, perche_nota:null, incontro:null, lista:null, piano:null, cliente:null }]); salva(); },
     aggiornaNuovo: async (partner_id, campi) => { const io = mio(); if(!io) throw new Error("non_autenticato");
       const r = (db.nuoviSeguiti || []).find(x => x.seguito_da === io.id && x.partner_id === partner_id);
-      if(r) Object.keys(campi).filter(k => ["tolto_il", "perche", "incontro", "lista", "piano", "cliente"].includes(k)).forEach(k => { r[k] = campi[k]; });
+      /* 084: la nota del perché, al massimo 300 caratteri e solo con il segno */
+      if("perche_nota" in campi && campi.perche_nota != null && String(campi.perche_nota).length > 300) throw new Error("check constraint");
+      if(r && ("perche" in campi ? campi.perche : r.perche) == null && ("perche_nota" in campi ? campi.perche_nota : r.perche_nota) != null) throw new Error("check constraint");
+      if(r) Object.keys(campi).filter(k => ["tolto_il", "perche", "perche_nota", "incontro", "lista", "piano", "cliente"].includes(k)).forEach(k => { r[k] = campi[k]; });
       salva(); },
     /* 083: «Ha pagato l'iscrizione»: la vedono la persona, lo sponsor e l'upline (vedo); la segnano e la tolgono solo sponsor e
        upline (vedo, mai sé stessi); chi e quando li mette il database */

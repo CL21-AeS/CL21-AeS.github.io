@@ -3297,6 +3297,44 @@ begin
     execute 'reset role';
   end;
 
+  -- ---- 084: «Il suo perché» per chi non usa l'app (la nota la vede solo chi l'ha scritta) ----
+  declare
+    g84 uuid;
+  begin
+    execute 'reset role';
+    insert into public.partners (nome, sponsor_id, stato, gestore_id, creato_da, codice_amway, mappa_mese, data_iscrizione, confermato_il)
+      values ('Nuovo Perche', a, 'gestito', a, a, '8800841', date_trunc('month', current_date)::date, current_date - 3, now()) returning id into g84;
+    perform growup_test.come(u2);   -- A, lo sponsor, lo segue
+    insert into public.nuovi_seguiti (partner_id) values (g84);
+    update public.nuovi_seguiti set perche = current_date - 1, perche_nota = 'Nota di prova sul suo perche' where partner_id = g84;
+    perform growup_test.ok((select perche = current_date - 1 and perche_nota = 'Nota di prova sul suo perche' from public.nuovi_seguiti where partner_id = g84),
+                           '084: chi segue segna «Ne avete parlato» con la data e la nota');
+    perform growup_test.deve_fallire(format('update public.nuovi_seguiti set perche_nota = %L where partner_id = %L', repeat('x', 301), g84),
+                                     '084: la nota ha al massimo 300 caratteri');
+    update public.nuovi_seguiti set perche_nota = repeat('y', 300) where partner_id = g84;
+    perform growup_test.ok((select char_length(perche_nota) = 300 from public.nuovi_seguiti where partner_id = g84), '084: 300 caratteri vanno bene');
+    perform growup_test.deve_fallire(format('update public.nuovi_seguiti set perche = null where partner_id = %L', g84),
+                                     '084: senza il segno la nota non resta (si toglie insieme)');
+    update public.nuovi_seguiti set perche = null, perche_nota = null where partner_id = g84;
+    perform growup_test.ok((select perche is null and perche_nota is null from public.nuovi_seguiti where partner_id = g84), '084: togliendo il segno si toglie anche la nota');
+    update public.nuovi_seguiti set perche = current_date, perche_nota = 'Nota di prova sul suo perche' where partner_id = g84;
+    perform growup_test.come(u1);   -- R, upline di A (e admin)
+    perform growup_test.ok(not exists (select 1 from public.nuovi_seguiti where perche_nota is not null), '084: l''upline non vede la nota');
+    insert into public.nuovi_seguiti (partner_id) values (g84);
+    perform growup_test.ok((select perche_nota from public.nuovi_seguiti where partner_id = g84) is null,
+                           '084: un altro che segue la stessa persona non vede la nota (ha la sua riga, vuota)');
+    perform growup_test.ok(position('Nota di prova' in public.copia_dati()::text) = 0, '084: la nota non va nella copia dei dati');
+    perform growup_test.come(u3);   -- B, nella downline di A
+    perform growup_test.ok(not exists (select 1 from public.nuovi_seguiti where perche_nota is not null), '084: la downline non vede la nota');
+    perform growup_test.come(null);
+    perform growup_test.deve_fallire('select perche_nota from public.nuovi_seguiti', '084: anon non legge');
+    execute 'reset role';
+    perform growup_test.ok(not exists (select 1 from public.notifiche_eventi where position('Nota di prova' in coalesce(titolo, '') || coalesce(corpo, '')) > 0),
+                           '084: la nota non va negli avvisi');
+    delete from public.partners where id = g84;
+    perform growup_test.ok(not exists (select 1 from public.nuovi_seguiti where partner_id = g84), '084: se la persona esce dall''app la nota si cancella con lei');
+  end;
+
   -- ---- Nessuna tabella senza RLS ----
   execute 'reset role';
   perform growup_test.ok(not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity),
