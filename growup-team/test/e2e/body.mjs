@@ -12801,6 +12801,120 @@ const controllaModello = async (pg, chi, vp) => {
   delete DB.traguardiAperti;
 }
 
+// 163. Lo scorrimento di lato funziona sempre nei due sensi (12 dicembre 2026, punto 2 di Stefano). Nell'analisi del partner
+//      (scheda → analisi), dopo uno scorrimento all'inizio, lo scorrimento verso destra si fermava: la causa era il ridisegno
+//      della pagina quando arrivano i dati della linea più forte (i report degli ultimi 24 mesi, lenti sul telefono), che
+//      sostituiva la tabella sotto il dito (tornava all'inizio e il resto del gesto non faceva niente). Ora la pagina non si
+//      ridisegna con un dito sullo schermo, e ridisegnando la stessa pagina le righe che scorrono di lato restano dove erano.
+//      Con i tocchi veri di Chrome a 360 px: l'analisi (le due tabelle), «Come arrivarci» nella scheda, «La tua struttura
+//      reale»; ogni volta fino ai due bordi e oltre, poi nell'altro senso; un ridisegno a metà gesto e uno dopo.
+{
+  const c = await browser.newContext({ viewport:{ width:360, height:780 }, deviceScaleFactor:2, locale:"it-IT", timezoneId:"Europe/Rome",
+    reducedMotion:"reduce", hasTouch:true, isMobile:true });
+  const pg = await c.newPage(); const err = [];
+  pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
+  await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });
+  await pg.addInitScript(() => { window.GROWUP_TEST = {}; });
+  await pg.goto(BASE + "prova/"); await pg.locator(".prova-scelta").waitFor();
+  await pg.click("[data-prova=come][data-k=valenti]");
+  await pg.locator(".testata h1").waitFor(); await pg.waitForTimeout(500);
+  const cdp = await c.newCDPSession(pg);
+  const titolo = () => pg.locator(".testata h1").innerText();
+  /* un gesto vero del dito (CDP) sull'elemento sel (l'i-esimo): da un punto dentro, dx pixel in orizzontale, in n passi da 16 ms;
+     a metà, se serve, una funzione (il ridisegno). Torna lo scrollLeft alla fine. */
+  const sl = (sel, i) => pg.evaluate(([sel, i]) => document.querySelectorAll(sel)[i].scrollLeft, [sel, i]);
+  const gesto = async (sel, dx, i = 0, aMeta) => {
+    const r = await pg.evaluate(([sel, i]) => { const el = document.querySelectorAll(sel)[i]; el.scrollIntoView({ block:"center" });
+      const b = el.getBoundingClientRect(); return { l:b.left, r:b.right, y:b.top + Math.min(b.height / 2, 60) }; }, [sel, i]);
+    await pg.waitForTimeout(60);
+    const x0 = dx < 0 ? r.r - 20 : r.l + 20, n = 12;
+    await cdp.send("Input.dispatchTouchEvent", { type:"touchStart", touchPoints:[{ x:x0, y:r.y }] });
+    for(let k = 1; k <= n; k++){
+      await cdp.send("Input.dispatchTouchEvent", { type:"touchMove", touchPoints:[{ x:x0 + dx * k / n, y:r.y }] }); await pg.waitForTimeout(16);
+      if(k === n / 2 && aMeta) await aMeta();
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type:"touchEnd", touchPoints:[] }); await pg.waitForTimeout(450);
+    return sl(sel, i);
+  };
+  /* fino al bordo sinistro e oltre, poi verso destra fino al bordo e oltre, poi di nuovo verso sinistra */
+  const dueSensi = async (chi, sel, i = 0, vista) => {
+    await pg.evaluate(([sel, i]) => { document.querySelectorAll(sel)[i].scrollLeft = 0; }, [sel, i]);
+    const max = await pg.evaluate(([sel, i]) => { const e = document.querySelectorAll(sel)[i]; return e.scrollWidth - e.clientWidth; }, [sel, i]);
+    check(max > 20, `163 ${chi}: a 360 px scorre di lato (${max} px in più)`);
+    const a = await gesto(sel, 120, i), b = await gesto(sel, 120, i);
+    const c1 = await gesto(sel, -140, i);
+    check(a === 0 && b === 0 && c1 > 20, `163 ${chi}: all'inizio, oltre il bordo sinistro due volte, poi verso destra scorre (${a}, ${b}, ${c1})`);
+    let x = c1; for(let k = 0; k < 8 && x < max - 1; k++) x = await gesto(sel, -200, i);
+    const oltre = await gesto(sel, -200, i);
+    check(x >= max - 1 && oltre >= max - 1, `163 ${chi}: verso destra fino al bordo e oltre (${x}, ${oltre} su ${max})`);
+    const d = await gesto(sel, 140, i);
+    check(d < max - 20, `163 ${chi}: dal bordo destro torna verso sinistra (${d})`);
+    let y = d; for(let k = 0; k < 8 && y > 0; k++) y = await gesto(sel, 200, i);
+    const e2 = await gesto(sel, -140, i);
+    check(y === 0 && e2 > 20, `163 ${chi}: di nuovo all'inizio, poi ancora verso destra (${y}, ${e2})`);
+    if(vista) check(await titolo() === vista, `163 ${chi}: la pagina resta la stessa (${await titolo()})`);
+  };
+  /* un ridisegno da capo a metà gesto: il gesto continua, la riga resta dove era; poi un ridisegno con il dito alzato */
+  const conRidisegno = async (chi, sel, i = 0) => {
+    await pg.evaluate(([sel, i]) => { document.querySelectorAll(sel)[i].scrollLeft = 0; }, [sel, i]);
+    let meta = null;
+    const fine = await gesto(sel, -150, i, async () => { meta = await sl(sel, i); await pg.evaluate(() => window.GROWUP_TEST.ridisegna()); });
+    check(meta > 0 && fine > meta, `163 ${chi}: un ridisegno a metà gesto non ferma lo scorrimento (${meta} → ${fine})`);
+    await pg.evaluate(() => window.GROWUP_TEST.ridisegna()); await pg.waitForTimeout(100);
+    check(Math.abs(await sl(sel, i) - fine) <= 1, `163 ${chi}: ridisegnando la stessa pagina resta dove era (${await sl(sel, i)})`);
+  };
+
+  // la scheda di una persona «La aiuti» (Oggi): «Come arrivarci» e l'analisi
+  await pg.click("button[data-act=vista-io]"); await pg.locator(".lista-oggi").waitFor();
+  const aiuti = pg.locator(".lista-oggi .oggi-riga", { has:pg.locator(".pill", { hasText:"La aiuti" }) }).first();
+  await aiuti.locator("button.oggi-apri").click(); await pg.locator(".testata h1", { hasText:"Scheda partner" }).waitFor();
+  const consigli = pg.locator("#app details.consigli").first();
+  if(await consigli.count() && !(await consigli.evaluate(d => d.open))) await consigli.locator("summary").click();
+  await dueSensi("Come arrivarci", "#app details.consigli .tab-consigli", 0, "Scheda partner");
+  await conRidisegno("Come arrivarci", "#app details.consigli .tab-consigli");
+
+  // l'analisi del partner, con la linea più forte che arriva dopo 2,5 secondi (come sul telefono)
+  await pg.evaluate(() => { const A = window.GROWUP_API, v = A.mioReport; A.mioReport = async (...a) => { await new Promise(r => setTimeout(r, 2500)); return v(...a); }; });
+  await pg.locator("button[data-act=apri-analisi]").first().click(); await pg.locator(".analisi-linee .tab-consigli").waitFor();
+  const TAB = "#app .analisi-linee .tab-consigli";
+  /* il gesto di Stefano: all'inizio verso sinistra, poi verso destra lento, mentre arriva la linea più forte */
+  check(await pg.locator("#app .linea-forte").innerText().then(t => t.includes("…")), "163 analisi: la linea più forte non è ancora arrivata");
+  await gesto(TAB, 120);
+  const r = await pg.evaluate(s => { const el = document.querySelector(s); el.scrollIntoView({ block:"center" }); const b = el.getBoundingClientRect(); return { x:b.right - 20, y:b.top + 60 }; }, TAB);
+  await pg.waitForTimeout(60);
+  const passi = [];
+  await cdp.send("Input.dispatchTouchEvent", { type:"touchStart", touchPoints:[{ x:r.x, y:r.y }] });
+  for(let k = 1; k <= 70; k++){ await cdp.send("Input.dispatchTouchEvent", { type:"touchMove", touchPoints:[{ x:r.x - 2.5 * k, y:r.y }] }); await pg.waitForTimeout(40);
+    if(k % 10 === 0) passi.push(await sl(TAB, 0)); }
+  await cdp.send("Input.dispatchTouchEvent", { type:"touchEnd", touchPoints:[] }); await pg.waitForTimeout(500);
+  const arrivata = !(await pg.locator("#app .linea-forte").innerText()).includes("…");
+  check(arrivata, "163 analisi: durante il gesto è arrivata la linea più forte");
+  check(passi.every((x, k) => !k || x >= passi[k - 1]) && passi[passi.length - 1] > passi[0], "163 analisi: il gesto lento verso destra non si ferma e non torna indietro quando arriva la linea più forte (" + passi.join(", ") + ")");
+  check(await sl(TAB, 0) >= passi[passi.length - 1], "163 analisi: dopo il gesto la tabella resta dove era (" + await sl(TAB, 0) + ")");
+  await dueSensi("analisi, andamento delle linee", TAB, 0, "Analisi");
+  /* la tabella della stabilità scorre solo se i mesi non stanno nello schermo */
+  if(await pg.locator("#app .analisi-stabilita .tab-consigli").evaluate(e => e.scrollWidth > e.clientWidth + 20))
+    await dueSensi("analisi, stabilità", "#app .analisi-stabilita .tab-consigli", 0, "Analisi");
+  await conRidisegno("analisi", TAB);
+  /* anteprime: la tabella dell'analisi scorsa a metà */
+  for(const tema of ["light", "dark"]){
+    await pg.emulateMedia({ colorScheme:tema });
+    await pg.evaluate(s => { const el = document.querySelector(s); el.closest(".card").scrollIntoView({ block:"start" }); el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2; }, TAB);
+    await pg.waitForTimeout(150); await pg.screenshot({ path:S + `/e2e/163-analisi-scorre-${tema}.png` });
+  }
+  await pg.emulateMedia({ colorScheme:"light" });
+
+  // «La tua struttura reale» nella scheda Obiettivo
+  await pg.click("button[data-act=analisi-indietro]"); await pg.locator(".testata h1", { hasText:"Scheda partner" }).waitFor();
+  await pg.click("button[data-act=scheda-chiudi]"); await pg.locator(".lista-oggi").waitFor();
+  await alObiettivo(pg); await pg.locator("#app .card.struttura-reale").waitFor();
+  const titoloOb = await titolo();
+  await dueSensi("La tua struttura reale", "#app .struttura-riga", 0, titoloOb);
+  await conRidisegno("La tua struttura reale", "#app .struttura-riga");
+  check(!err.length, "163: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  await c.close();
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }

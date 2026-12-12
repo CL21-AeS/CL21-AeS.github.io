@@ -1248,8 +1248,43 @@ function etichettePiega(inRicerca){
   });
 }
 let ultimoNav = null;
+/* Un dito sullo schermo: la pagina non si ridisegna sotto il dito (12 dicembre 2026, punto 2 di Stefano). Un ridisegno che
+   arriva da solo (i dati caricati dopo, come la linea più forte nell'analisi) sostituiva la tabella che si stava scorrendo:
+   tornava all'inizio e il resto del gesto non faceva più niente. Ora aspetta che il dito si alzi (al massimo 4 secondi). */
+let ditiGiu = 0, ditoDa = 0, renderDopoDito = false;
+window.addEventListener("touchstart", e => { ditiGiu = e.touches.length; ditoDa = Date.now(); }, { capture:true, passive:true });
+function ditoSu(e){
+  ditiGiu = e && e.touches ? e.touches.length : 0;
+  if(!ditiGiu && renderDopoDito){ renderDopoDito = false; setTimeout(render, 0); }
+}
+window.addEventListener("touchend", ditoSu, { capture:true, passive:true });
+window.addEventListener("touchcancel", ditoSu, { capture:true, passive:true });
+function ditoSulloSchermo(){ return ditiGiu > 0 && Date.now() - ditoDa < 4000; }
+/* ridisegnando la stessa pagina, le tabelle e le righe che scorrono di lato restano dove erano (prima tornavano all'inizio) */
+const SCORRONO_DI_LATO = "#app .tab-consigli, #app .struttura-riga";
+function chiavePagina(){ return [st.fase, st.vista, st.sezPersone, st.sezIo, st.personaId, st.schedaId, st.invitoId, st.analisiId].join("|"); }
+function fotoLato(){
+  const f = new Map(), conta = new Map();
+  document.querySelectorAll(SCORRONO_DI_LATO).forEach(el => { const n = conta.get(el.className.split(" ")[0]) || 0;
+    conta.set(el.className.split(" ")[0], n + 1); if(el.scrollLeft > 0) f.set(el.className.split(" ")[0] + "#" + n, el.scrollLeft); });
+  return f;
+}
+function rimettiLato(f){
+  if(!f.size) return;
+  const conta = new Map();
+  document.querySelectorAll(SCORRONO_DI_LATO).forEach(el => { const c = el.className.split(" ")[0], n = conta.get(c) || 0;
+    conta.set(c, n + 1); const x = f.get(c + "#" + n); if(x) el.scrollLeft = x; });
+}
+let paginaDisegnata = null;
+/* solo nei test: ridisegnare la pagina da capo, come quando arrivano dati nuovi */
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { ridisegna(){ ultimoApp = null; render(); } });
 function render(){
   const app = document.getElementById("app");
+  if(st.fase === "home" && ditoSulloSchermo()){
+    if(!renderDopoDito){ renderDopoDito = true; setTimeout(() => { if(renderDopoDito){ renderDopoDito = false; render(); } }, 4100); }
+    return;
+  }
+  renderDopoDito = false;
   /* 072: lasciando il Gruppo si torna a questo mese */
   if(st.foto && st.vista !== "gruppo" && st.vista !== "scheda") esciFoto();
   if(st.confronto && st.vista !== "gruppo") st.confronto = null;
@@ -1263,7 +1298,9 @@ function render(){
   const html = (viste[st.fase] || vAvvio)();
   const prima = fotoMovimento();
   prima.pagina = cambioPagina() ? fotoPagina(app) : null;
-  if(html !== ultimoApp){ const f = fotoCampi(app); app.innerHTML = html; ultimoApp = html; rimettiCampi(app, f); }
+  if(html !== ultimoApp){ const f = fotoCampi(app), lato = paginaDisegnata === chiavePagina() ? fotoLato() : new Map();
+    app.innerHTML = html; ultimoApp = html; rimettiCampi(app, f); rimettiLato(lato); }
+  paginaDisegnata = chiavePagina();
   /* la barra in basso (e la striscia delle sotto-schede, dove ci sono) in tutte le pagine dell'app */
   const conNav = st.fase === "home" && !!st.profilo, nav = conNav ? vNav() : "";
   document.body.classList.toggle("con-nav", conNav);
