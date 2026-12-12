@@ -205,6 +205,11 @@ function creaApi(){
     iscrizioniPagate: () => q(sb.from("iscrizioni_pagate").select("partner_id,segnata_da,segnata_il")),
     segnaIscrizione: partner_id => q(sb.from("iscrizioni_pagate").insert({ partner_id })),
     annullaIscrizione: partner_id => q(sb.from("iscrizioni_pagate").delete().eq("partner_id", partner_id)),
+    /* 085: i «Fatto» della scheda Oggi (righe solo mie: la persona, il tipo di motivo, «fatto» o «visto» e il giorno) */
+    oggiFatti: () => q(sb.from("oggi_fatti").select("partner_id,motivo,cosa,giorno")),
+    segnaOggiFatto: r => q(sb.from("oggi_fatti").insert({ partner_id:r.partner_id, motivo:r.motivo, cosa:r.cosa, giorno:r.giorno })),
+    cambiaOggiFatto: r => q(sb.from("oggi_fatti").update({ giorno:r.giorno }).match({ partner_id:r.partner_id, motivo:r.motivo, cosa:r.cosa })),
+    togliOggiFatto: r => q(sb.from("oggi_fatti").delete().match({ partner_id:r.partner_id, motivo:r.motivo, cosa:r.cosa })),
     contattiInScadenza: () => q(sb.rpc("contatti_in_scadenza")),
     mostraTanti:  (io, ids) => q(sb.from("nascosti").delete().eq("partner_id", io).in("nascosto_id", ids)),
     stages:       () => q(sb.from("stage_requirements").select("*").order("ordine")),
@@ -253,6 +258,8 @@ const st = {
   seguiti: new Map(), seguitiOk: false,   // 082: «I miei nuovi» (partner_id → riga); false se la 082 non c'è ancora
   ordiniAttesa: new Set(),   // 064: i nuovi con il primo ordine confermato in attesa della mappa
   primiOrdini: new Map(),    // 073: il primo ordine salvato di ognuno (la prima mappa con VP), per id
+  oggiFatti: new Map(),          // 085: i miei «Fatto» della scheda Oggi e i giorni dei complimenti: "id|motivo|cosa" → giorno
+  oggiFattiOk: false,            // 085: caricati dal database (senza, si segna solo in memoria fino alla prossima apertura)
   iscrizioniPagate: new Map(),   // 083: chi ha pagato i 40 € di iscrizione (segno a mano di sponsor e upline), per id
   linkGestito: null,      // { nome, chiave }: nuovo link personale creato dall'admin per chi l'ha perso
   nascosti: new Set(),    // persone nascoste dalla mia struttura (solo loro: chi sta sotto resta)
@@ -945,6 +952,7 @@ async function caricaTutto(){
   await caricaListino();
   await caricaOrdiniMiei();
   await caricaGuida();
+  await caricaOggiFatti();
 
   /* nuova settimana / nuovo mese: si riparte dall'ultimo obiettivo scelto */
   const g = (goals || [])[0];
@@ -1570,6 +1578,8 @@ function testoPrivacy(){
       <p><b>Il perché di chi segui.</b> Se segui una persona nuova che non usa l'app, puoi scrivere una nota con il suo perché:
         la vedi solo tu (né la persona, né la sua upline), non va nella copia dei dati e si cancella quando togli il segno o
         quando la persona esce dal gruppo.</p>
+      <p><b>I «Fatto» della scheda Oggi.</b> Quando tocchi Fatto su una persona che segui si salvano solo il tipo di motivo e il
+        giorno (mai testi): li vedi solo tu, da ogni telefono, e si cancellano con te o con la persona.</p>
       <p><b>Se scegli di condividere.</b> Se lo scegli tu, dal Profilo, il tuo sponsor e la tua upline vedono anche i numeri
         del Seguimi, i numeri che scrivi a mano (app CumLaude21, Training Day, Convention) e le tue abitudini. Mai i nomi.
         Lo spegni quando vuoi.</p>
@@ -3716,22 +3726,126 @@ function etichettaDi(p){
      se la mappa è del mese prima), percentuale più alta del mese prima (senza la mappa del mese prima: di quella dichiarata
      all'ingresso), negli ultimi 7 giorni.
    Una riga per persona, con il motivo più importante; un complimento della stessa persona resta accanto («anche»).
-   Su questo telefono (try/catch, mai nel database) si ricordano «Fatto» (la persona non torna per 7 giorni, salvo un motivo
-   che allora non c'era) e il giorno in cui l'app ha visto un complimento la prima volta (la mappa non dice quando). ---- */
-const DA_SEGUIRE = { giorniFermo:3, giorniOrdine:7, giorniFineMese:10, quotaTraguardo:0.1, giorniFatto:7, giorniComplimento:7, giorniMemoria:62 };
-const chiaveDaSeguire = () => "growup-team.da-seguire." + st.profilo.id;
-function memoriaDaSeguire(){
-  try{ const m = JSON.parse(leggiLocale(chiaveDaSeguire()) || "null");
-    if(m && typeof m === "object") return { fatti:m.fatti && typeof m.fatti === "object" ? m.fatti : {}, visti:m.visti && typeof m.visti === "object" ? m.visti : {} }; }
-  catch(e){}
-  return { fatti:{}, visti:{} };
+   «Fatto» e il giorno in cui l'app ha visto un complimento la prima volta (la mappa non dice quando) stanno nel database
+   (085, `oggi_fatti`: righe solo di chi segna, con la persona, il tipo di motivo e il giorno; niente nomi né testi), così
+   valgono su ogni telefono (decisione B di Stefano, 12 dicembre 2026; prima restavano solo sul telefono). ---- */
+const DA_SEGUIRE = { giorniFermo:3, giorniOrdine:7, giorniFineMese:10, quotaTraguardo:0.1, giorniFatto:7, giorniComplimento:7 };
+/* ---- Quando torna un motivo dopo «Fatto» (12 dicembre 2026, punto 4b di Stefano) ----
+   - «mai»: i fatti già accaduti (tutti i complimenti, «sotto i 50», «non fatto nei 30 giorni»): con Fatto spariscono per
+     sempre per quella persona e quel fatto (una percentuale più alta in un altro mese è un fatto nuovo: il mese è nella
+     chiave). Messaggio: «Fatto.»;
+   - «scadenza»: i motivi con un ultimo giorno (il primo ordine nei 30 giorni, l'incontro di oggi, e negli ultimi 10 giorni
+     del mese «vicino alla soglia»: la percentuale successiva e le linee «! Vicina», fino all'ultimo del mese): tornano
+     l'ultimo giorno, o prima se una mappa nuova cambia l'esito (allora è un motivo diverso, che non è segnato); Fatto
+     l'ultimo giorno non torna più; dopo l'ultimo giorno il motivo non c'è più. Messaggio con la data vera;
+   - «giorni»: i motivi che durano («Non aggiorna», obiettivo non scritto, incontro non ancora fissato): come prima, 7
+     giorni, salvo una novità;
+   - «domani»: «La aiuti» (le persone che aiuti nella strategia): per oggi. ---- */
+const MOTIVI_FATTO = /^(obiettivo|incontro|incontro-oggi|pn-incontro|pn-incontro-oggi|ordine|ordine-non-fatto|ordine-sotto|primo-ordine|primo-ordine-sotto|fermo|partenza|aiuta|traguardo-[0-9]{1,2}-[0-9]{4}-[0-9]{2}|percentuale-[0-9]{1,2}-[0-9]{4}-[0-9]{2}|linea-[0-9]{4}-[0-9]{2})$/;   // lo stesso elenco del database (085)
+function ritornoFatto(k){
+  if(/^(partenza|primo-ordine|primo-ordine-sotto|ordine-sotto|ordine-non-fatto|percentuale-.+)$/.test(k)) return "mai";
+  if(/^(ordine|incontro-oggi|pn-incontro-oggi|traguardo-.+|linea-.+)$/.test(k)) return "scadenza";
+  if(k === "aiuta") return "domani";
+  return "giorni";
 }
-function salvaMemoriaDaSeguire(m){ try{ salvaLocale(chiaveDaSeguire(), JSON.stringify(m)); }catch(e){} }
-/* «Fatto»: si segnano tutti i motivi che la persona ha oggi; torna prima dei 7 giorni solo con un motivo nuovo */
+function ultimoDelMese(giorno){ return piuGiorni(spostaMese(meseDi(giorno), 1) + "-01", -1); }
+const chiaveFatto = (pid, k, cosa) => pid + "|" + k + "|" + (cosa || "fatto");
+function giornoOggiFatto(pid, k, cosa){ return (st.oggiFatti && st.oggiFatti.get(chiaveFatto(pid, k, cosa))) || null; }
+/* il motivo k della persona è nascosto da un Fatto? scade: l'ultimo giorno dei motivi «scadenza» */
+function nascostoDaFatto(pid, k, scade, giorno){
+  const f = giornoOggiFatto(pid, k);
+  if(!f) return false;
+  const t = ritornoFatto(k);
+  if(t === "mai") return true;
+  if(t === "scadenza") return !scade || giorno < scade || f >= scade;
+  if(t === "domani") return f === giorno;
+  const g = giorniTra(f, giorno);
+  return g >= 0 && g < DA_SEGUIRE.giorniFatto;
+}
+/* il giorno in cui torna (null: non torna più), per il messaggio di Fatto */
+function quandoTorna(m, giorno){
+  const t = ritornoFatto(m.k);
+  if(t === "mai") return null;
+  if(t === "scadenza") return m.scade && giorno < m.scade ? m.scade : null;
+  return piuGiorni(giorno, t === "domani" ? 1 : DA_SEGUIRE.giorniFatto);
+}
+/* il messaggio di Fatto: quando torna il primo dei motivi segnati */
+function testoFatto(motivi, giorno){
+  const l = motivi.map(m => ({ m, d:quandoTorna(m, giorno) })).filter(x => x.d).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+  if(!l.length) return "Fatto.";
+  const { m, d } = l[0], t = ritornoFatto(m.k);
+  if(t === "domani") return "Fatto per oggi.";
+  if(t === "giorni") return "Fatto. Torna tra 7 giorni, o prima se c'è una novità.";
+  return `Fatto. Te lo ricordo l'ultimo giorno${/^(traguardo|linea)-/.test(m.k) ? " del mese" : ""}, il ${dataIt(d)}, o prima se arriva una mappa nuova.`;
+}
+/* scrive una riga di oggi_fatti (nuova, o con il giorno cambiato); senza la tabella resta solo in memoria fino alla prossima
+   apertura. Se un altro telefono l'ha già scritta, si cambia il giorno. */
+async function scriviFatto(pid, k, cosa, giorno){
+  const c = chiaveFatto(pid, k, cosa), cera = st.oggiFatti.has(c);
+  st.oggiFatti.set(c, giorno);
+  if(!st.oggiFattiOk || !MOTIVI_FATTO.test(k)) return;
+  const r = { partner_id:pid, motivo:k, cosa:cosa || "fatto", giorno };
+  if(cera) return api.cambiaOggiFatto(r);
+  try{ await api.segnaOggiFatto(r); }catch(e){ await api.cambiaOggiFatto(r); }
+}
+async function togliFatto(pid, k, cosa){
+  st.oggiFatti.delete(chiaveFatto(pid, k, cosa));
+  if(st.oggiFattiOk && MOTIVI_FATTO.test(k)) await api.togliOggiFatto({ partner_id:pid, motivo:k, cosa:cosa || "fatto" });
+}
+/* «Fatto» su una riga: si segnano tutti i motivi che la persona ha oggi in vista (motivi: [{ k, scade }]). Restituisce
+   com'era prima (per Annulla), la scrittura nel database e il messaggio. */
+function segnaFatto(pid, motivi, giorno){
+  giorno = giorno || oggi();
+  const prima = motivi.map(m => ({ k:m.k, d:giornoOggiFatto(pid, m.k) }));
+  const scritti = Promise.all(motivi.map(m => scriviFatto(pid, m.k, "fatto", giorno)));
+  return { prima, scritti, testo:testoFatto(motivi, giorno) };
+}
 function segnaFattoDaSeguire(riga, giorno){
-  const m = memoriaDaSeguire();
-  m.fatti[riga.id] = { il:giorno || oggi(), chiavi:(riga.chiavi || [riga.k]).slice() };
-  salvaMemoriaDaSeguire(m);
+  return segnaFatto(riga.id, riga.fatti || (riga.chiavi || [riga.k]).map(k => ({ k, scade:null })), giorno);
+}
+/* Fatto dalla lista di Oggi: la riga sparisce subito; Annulla la rimette; se il database non risponde torna com'era */
+function fattoConAnnulla(pid, motivi){
+  const f = segnaFatto(pid, motivi), com = () => { for(const x of f.prima){ const c = chiaveFatto(pid, x.k); if(x.d) st.oggiFatti.set(c, x.d); else st.oggiFatti.delete(c); } };
+  render();
+  toast(f.testo, () => { Promise.all(f.prima.map(x => x.d ? scriviFatto(pid, x.k, "fatto", x.d) : togliFatto(pid, x.k))).catch(() => {}); render(); });
+  f.scritti.catch(() => { com(); render(); toast("Non sono riuscito a salvarlo: controlla la connessione e riprova."); });
+}
+/* 085: i miei «Fatto» dal database. La prima volta dopo l'aggiornamento porta nel database quelli rimasti su questo telefono
+   (la memoria di «Da seguire oggi» e i «Fatto per oggi» della strategia) e poi li cancella dal telefono. */
+async function caricaOggiFatti(){
+  try{ st.oggiFatti = new Map((await api.oggiFatti() || []).map(r => [chiaveFatto(r.partner_id, r.motivo, r.cosa), String(r.giorno).slice(0, 10)]));
+    st.oggiFattiOk = true; }
+  catch(e){ st.oggiFatti = new Map(); st.oggiFattiOk = false; return; }
+  try{ await portaFattiDalTelefono(); }catch(e){}
+}
+const chiaveDaSeguire = () => "growup-team.da-seguire." + st.profilo.id;
+const chiaveOggiStrategia = () => "growup-team.strategia-oggi." + st.profilo.id;
+async function portaFattiDalTelefono(){
+  const ds = leggiLocale(chiaveDaSeguire()), sg = leggiLocale(chiaveOggiStrategia());
+  if(ds == null && sg == null) return;
+  const righe = [], giornoDi = d => String(d || "").slice(0, 10);
+  /* le chiavi di prima senza il mese: il mese è quello del giorno salvato */
+  const nuova = (k, d) => /^(percentuale|traguardo)-\d{1,2}$/.test(k) ? `${k}-${meseDi(d)}` : k;
+  try{ const m = JSON.parse(ds || "null") || {};
+    for(const [id, f] of Object.entries(m.fatti || {})) if(f && f.il) for(const k of f.chiavi || []) righe.push({ id, k:nuova(k, giornoDi(f.il)), cosa:"fatto", d:giornoDi(f.il) });
+    for(const [c, d] of Object.entries(m.visti || {})){ const [id, k] = c.split("|"); if(id && k && d) righe.push({ id, k:nuova(k, giornoDi(d)), cosa:"visto", d:giornoDi(d) }); }
+  }catch(e){}
+  try{ const m = JSON.parse(sg || "null");
+    if(m && m.giorno === oggi() && (m.fatti || []).length){
+      /* «Fatto per oggi» della strategia: una linea «! Vicina» o una persona che aiuti */
+      let linee = new Set();
+      try{ linee = new Set(binariOggi().fatturato.filter(x => x.k === "linea").map(x => x.l.id)); }catch(e){}
+      for(const id of m.fatti) righe.push({ id, k:linee.has(id) ? `linea-${meseDi(oggi())}` : "aiuta", cosa:"fatto", d:oggi() });
+    }
+  }catch(e){}
+  let rete = false;
+  for(const r of righe){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(r.d) || !MOTIVI_FATTO.test(r.k) || giornoOggiFatto(r.id, r.k, r.cosa)) continue;   // c'è già nel database: vale quello
+    try{ await scriviFatto(r.id, r.k, r.cosa, r.d); }
+    catch(e){ if(/fetch|network|load failed/i.test(String(e && e.message))) rete = true; st.oggiFatti.delete(chiaveFatto(r.id, r.k, r.cosa)); }
+  }
+  /* senza rete si riprova alla prossima apertura; altrimenti (anche se una persona non si vede più) il telefono si svuota */
+  if(!rete){ salvaLocale(chiaveDaSeguire(), null); salvaLocale(chiaveOggiStrategia(), null); }
 }
 function giorniPresaInCarico(){ return Number(cfg("giorni_presa_in_carico")) || 14; }
 /* uno sponsor è attivo se usa l'app e ha aggiornato negli ultimi 14 giorni */
@@ -3761,11 +3875,11 @@ function percentualeDichiarata(p){
 }
 function daSeguireOggi(giorno){
   giorno = giorno || oggi();
-  const io = st.profilo.id, mem = memoriaDaSeguire(), mese = meseDi(giorno), mPrec = spostaMese(mese, -1);
-  let cambiata = false;
+  const io = st.profilo.id, mese = meseDi(giorno), mPrec = spostaMese(mese, -1);
   const persone = new Map();
   const aggiungi = (p, scheda) => { if(!persone.has(p.id)) persone.set(p.id, { id:p.id, nome:p.nome, scheda, motivi:[] }); };
-  const motivo = (id, criterio, k, testo) => persone.get(id).motivi.push({ criterio, k, motivo:testo, n:persone.get(id).motivi.length });
+  /* scade: l'ultimo giorno dei motivi con una scadenza (ritornoFatto) */
+  const motivo = (id, criterio, k, testo, scade) => persone.get(id).motivi.push({ criterio, k, motivo:testo, scade:scade || null, n:persone.get(id).motivi.length });
   for(const p of st.struttura) if(p.id !== io && !st.nascosti.has(p.id) && primoUplineAttivo(p, giorno) === io) aggiungi(p, true);
   const partenze = (st.partenze || []).filter(x => x.invitato_da_me !== false && x.id !== io && !st.nascosti.has(x.id));
   for(const x of partenze) aggiungi(x, st.struttura.some(p => p.id === x.id));
@@ -3789,28 +3903,30 @@ function daSeguireOggi(giorno){
     const p = st.struttura.find(y => y.id === r.partner_id), x = partenze.find(y => y.id === r.partner_id) || st.partenzaScheda[r.partner_id];
     if(!p) continue;
     if(p.stato === "gestito"){
-      if(r.incontro === giorno) motivo(p.id, 1, "pn-incontro-oggi", "Incontro «Partenza con te» oggi");
+      if(r.incontro === giorno) motivo(p.id, 1, "pn-incontro-oggi", "Incontro «Partenza con te» oggi", giorno);
       else if(!r.incontro && !partenzaManuale(p.id, r).completata){
         const g = giorniTra(String(r.dal).slice(0, 10), giorno);
         if(g >= DA_SEGUIRE.giorniFermo) nonFissato.push(() => motivo(p.id, 1, "pn-incontro", `Incontro «Partenza con te» non ancora fissato · tra i tuoi nuovi da ${plur(g, "giorno", "giorni")}`));
       }
     }
-    else if(x && x.incontro_sponsor && String(x.incontro_sponsor).slice(0, 10) === giorno) motivo(p.id, 1, "incontro-oggi", "Incontro «Partenza con te» oggi");
+    else if(x && x.incontro_sponsor && String(x.incontro_sponsor).slice(0, 10) === giorno) motivo(p.id, 1, "incontro-oggi", "Incontro «Partenza con te» oggi", giorno);
   }
   /* 1. il primo ordine, con la regola unica, per tutte le persone che seguo (anche chi non usa l'app) */
-  const visto = (id, k) => { const c = id + "|" + k; if(!mem.visti[c]){ mem.visti[c] = giorno; cambiata = true; } return mem.visti[c]; };
+  /* il giorno in cui l'app ha visto il complimento la prima volta (085: nel database, «visto») */
+  const visto = (id, k) => { let d = giornoOggiFatto(id, k, "visto"); if(!d){ d = giorno; scriviFatto(id, k, "visto", giorno).catch(() => {}); } return d; };
   const recente = d => { const g = giorniTra(String(d).slice(0, 10), giorno); return g >= 0 && g < DA_SEGUIRE.giorniComplimento; };
   /* i 7 giorni del complimento (e di «sotto i 50») partono solo con una mappa scaricata da poco: chi ha fatto il primo
      ordine mesi fa non compare la prima volta che si apre l'app */
-  const ordineNuovo = (id, k, o) => { const c = id + "|" + k, scaricata = o.dati_al ? fmtGiorno.format(new Date(o.dati_al)) : o.giorno;
-    return (mem.visti[c] || recente(scaricata)) && recente(visto(id, k)); };
+  const ordineNuovo = (id, k, o) => { const scaricata = o.dati_al ? fmtGiorno.format(new Date(o.dati_al)) : o.giorno;
+    return (giornoOggiFatto(id, k, "visto") || recente(scaricata)) && recente(visto(id, k)); };
   const ordini = new Map();   // il primo ordine con la promozione: il complimento, più sotto
   for(const x of persone.values()){
     const e = esitoPrimoOrdine(x.id, giorno), o = e.ordine;
     if(e.stato === "attesa"){
       const dp = partenze.find(y => y.id === x.id), confermato = !!(st.ordiniAttesa && st.ordiniAttesa.has(x.id));
       if(!confermato && !(dp && dp.partenza_completata_il) && e.restano >= 0 && e.restano <= DA_SEGUIRE.giorniOrdine)
-        motivo(x.id, 1, "ordine", `Primo ordine non ancora fatto · ${e.restano === 0 ? "oggi è l'ultimo giorno" : e.restano === 1 ? "resta 1 giorno" : `restano ${e.restano} giorni`}`);
+        motivo(x.id, 1, "ordine", `Primo ordine non ancora fatto · ${e.restano === 0 ? "oggi è l'ultimo giorno" : e.restano === 1 ? "resta 1 giorno" : `restano ${e.restano} giorni`}`,
+          piuGiorni(giorno, e.restano));
     }
     else if(e.stato === "non_fatto"){
       if(e.giorno - e.giorni <= DA_SEGUIRE.giorniOrdine) motivo(x.id, 1, "ordine-non-fatto", "Primo ordine non fatto nei 30 giorni");
@@ -3842,7 +3958,7 @@ function daSeguireOggi(giorno){
       const vpg = Number(r.vp_gruppo) || 0, dopo = livelli.find(l => l.pct > pctDi(r));
       const manca = dopo ? dopo.vp - vpg : 0;
       if(dopo && manca > 0 && manca < dopo.vp * DA_SEGUIRE.quotaTraguardo)
-        motivo(x.id, 3, "traguardo-" + dopo.pct, `Mancano ${num(manca)} VP di gruppo per il ${dopo.pct}% · ${testoMappaDi(x.id, mese)}`);
+        motivo(x.id, 3, `traguardo-${dopo.pct}-${mese}`, `Mancano ${num(manca)} VP di gruppo per il ${dopo.pct}% · ${testoMappaDi(x.id, mese)}`, ultimo);
     }
   }
   /* 4. i complimenti: il giorno in cui l'app li vede la prima volta (la mappa non dice da quando), per 7 giorni */
@@ -3859,28 +3975,22 @@ function daSeguireOggi(giorno){
     if(conMappa(ora) && pctDi(ora) > 0){
       const p = st.struttura.find(y => y.id === x.id), cur = pctDi(ora);
       const rif = conMappa(prima) ? pctDi(prima) : percentualeDichiarata(p);
-      if(rif != null && cur > rif && recente(visto(x.id, "percentuale-" + cur)))
-        motivo(x.id, 4, "percentuale-" + cur, `Al ${cur}% questo mese · ${conMappa(prima) ? `a ${MESI[Number(mPrec.slice(5, 7)) - 1]} ${rif}%` : `all'ingresso ${rif}%`} · ${testoMappaDi(x.id, mese)}`);
+      if(rif != null && cur > rif && recente(visto(x.id, `percentuale-${cur}-${mese}`)))
+        motivo(x.id, 4, `percentuale-${cur}-${mese}`, `Al ${cur}% questo mese · ${conMappa(prima) ? `a ${MESI[Number(mPrec.slice(5, 7)) - 1]} ${rif}%` : `all'ingresso ${rif}%`} · ${testoMappaDi(x.id, mese)}`);
     }
   }
 
-  /* «Fatto»: fuori per 7 giorni, salvo un motivo che quel giorno non c'era */
+  /* «Fatto»: ogni motivo torna secondo la sua regola (ritornoFatto); un motivo nuovo non è segnato e si vede subito */
   const out = [];
   for(const x of persone.values()){
     if(!x.motivi.length) continue;
-    const f = mem.fatti[x.id], gf = f && f.il ? giorniTra(f.il, giorno) : null;
-    const fresco = gf != null && gf >= 0 && gf < DA_SEGUIRE.giorniFatto;
-    const restano = (fresco ? x.motivi.filter(m => !(f.chiavi || []).includes(m.k)) : x.motivi).sort((a, b) => a.criterio - b.criterio || a.n - b.n);
+    const restano = x.motivi.filter(m => !nascostoDaFatto(x.id, m.k, m.scade, giorno)).sort((a, b) => a.criterio - b.criterio || a.n - b.n);
     if(!restano.length) continue;
     const m = restano[0], anche = m.criterio < 4 ? restano.find(y => y.criterio === 4) : null;
     out.push({ id:x.id, nome:x.nome, scheda:x.scheda, criterio:m.criterio, k:m.k, tipo:m.criterio === 4 ? "complimento" : "aiuto",
-      motivo:m.motivo, anche:anche ? anche.motivo : null, chiavi:x.motivi.map(y => y.k), n:m.n });
+      motivo:m.motivo, anche:anche ? anche.motivo : null, chiavi:x.motivi.map(y => y.k), fatti:restano.map(y => ({ k:y.k, scade:y.scade })), n:m.n });
   }
   out.sort((a, b) => a.criterio - b.criterio || a.n - b.n || a.nome.localeCompare(b.nome, "it"));
-  /* la memoria non cresce: via i complimenti visti da più di 2 mesi e i «Fatto» scaduti */
-  for(const [c, d] of Object.entries(mem.visti)) if(giorniTra(String(d).slice(0, 10), giorno) > DA_SEGUIRE.giorniMemoria){ delete mem.visti[c]; cambiata = true; }
-  for(const [id, f] of Object.entries(mem.fatti)) if(!f || !f.il || giorniTra(f.il, giorno) >= DA_SEGUIRE.giorniFatto){ delete mem.fatti[id]; cambiata = true; }
-  if(cambiata) salvaMemoriaDaSeguire(mem);
   return out.map(({ n, ...r }) => r);
 }
 
@@ -3901,8 +4011,9 @@ function testoAiutoDaSeguire(){
     • non aggiorna da più di ${soglieEtichette().giorni_da_chiamare} giorni;<br>
     • negli ultimi 10 giorni del mese, la mappa dice che gli manca meno del 10% dei VP di gruppo per la percentuale successiva;<br>
     • un complimento: primo ordine nella mappa con almeno 50 VP, percentuale più alta del mese prima, partenza completata.<br>
-    Vedi solo numeri e date che vedi già, mai i nomi della sua Lista o dei suoi Clienti. «Fatto» toglie la persona per
-    7 giorni, solo su questo telefono, salvo una novità.`;
+    Vedi solo numeri e date che vedi già, mai i nomi della sua Lista o dei suoi Clienti. «Fatto» vale su ogni telefono:
+    un complimento o un fatto già accaduto non torna più; il primo ordine e chi è vicino alla soglia tornano l'ultimo giorno
+    (o prima se arriva una mappa nuova); gli altri motivi tornano tra 7 giorni, salvo una novità.`;
 }
 function vDaSeguire(){
   if(!haPartnerSotto()) return "";
@@ -5295,14 +5406,10 @@ const AZIONI = {
     if(id && id !== st.profilo.id && st.struttura.some(p => p.id === id)) return AZIONI["apri-scheda"]({ dataset:{ id, perche:st.perche ? "1" : "" } });
     st.vista = "gruppo"; st.target = null; st.schedaId = null; st.schedaPila = []; st.vaiNuoviPartenza = true; render(); window.scrollTo(0, 0);
   },
-  /* «Fatto»: sparisce per 7 giorni (salvo un motivo nuovo), solo su questo telefono; Annulla lo rimette */
+  /* «Fatto»: ogni motivo torna secondo la sua regola (ritornoFatto), nel database (085); Annulla lo rimette */
   "ds-fatto"(el){
     const r = daSeguireOggi().find(x => x.id === el.dataset.id);
-    if(!r) return;
-    const prima = memoriaDaSeguire().fatti[r.id] || null;
-    segnaFattoDaSeguire(r); render();
-    toast(`${r.nome}: fatto. Torna tra 7 giorni, o prima se c'è una novità.`, () => {
-      const m = memoriaDaSeguire(); if(prima) m.fatti[r.id] = prima; else delete m.fatti[r.id]; salvaMemoriaDaSeguire(m); render(); });
+    if(r) fattoConAnnulla(r.id, r.fatti);
   },
   "scheda-indietro"(){
     const id = st.schedaPila.pop();
@@ -9348,18 +9455,17 @@ function righeOggi(){
   let ds = [], b = null;
   try{ ds = haPartnerSotto() ? daSeguireOggi() : []; }catch(e){}
   try{ b = binariOggi(); }catch(e){}
-  const fattiS = fattiOggiStrategia();
   const gruppo = r => ({ id:r.id, cat:2, nome:r.nome, tag:r.tipo === "complimento" ? ["✓ Complimento", "v"] : ["! Da sentire", "g"],
     motivo:esc(r.motivo) + (r.anche ? ` · ✓ Complimento: ${esc(r.anche)}` : ""), apri:{ act:"ds-apri", id:r.id }, ds:true, card:cardDaSeguire(r.k),
     azione:`<button class="btn small" data-act="ds-fatto" data-id="${esc(r.id)}" aria-label="Fatto: ${esc(r.nome)}">Fatto</button>` });
   for(const r of ds) if(r.tipo !== "complimento") metti(gruppo(r));
   for(const x of (b ? b.persone.concat(b.fatturato) : [])){
-    if(x.k === "aiuta" && !fattiS.has(x.p.id)) metti({ id:x.p.id, cat:2, nome:x.p.nome, tag:["La aiuti", "s"],
+    if(x.k === "aiuta" && !nascostoDaFatto(x.p.id, "aiuta", null, oggi())) metti({ id:x.p.id, cat:2, nome:x.p.nome, tag:["La aiuti", "s"],
       motivo:`${x.n ? `Linea ${x.n} · ` : ""}${esc(ptbObiettivo(x.p.id) ? ptbCorto(x.ptb) : testoVersoTappa(versoTappa(x.p.id)))}`, apri:{ act:"ds-apri", id:x.p.id }, card:"aiuta",
-      azione:`<button class="btn small" data-act="strategia-oggi-fatto" data-id="${esc(x.p.id)}" aria-label="Fatto: ${esc(x.p.nome)}">Fatto</button>` });
-    if(x.k === "linea" && x.l.id && !fattiS.has(x.l.id)) metti({ id:x.l.id, cat:2, nome:x.l.nome, tag:["! Vicina", "g"],
+      azione:`<button class="btn small" data-act="strategia-oggi-fatto" data-k="aiuta" data-id="${esc(x.p.id)}" aria-label="Fatto: ${esc(x.p.nome)}">Fatto</button>` });
+    if(x.k === "linea" && x.l.id && !nascostoDaFatto(x.l.id, `linea-${meseDi(oggi())}`, ultimoDelMese(oggi()), oggi())) metti({ id:x.l.id, cat:2, nome:x.l.nome, tag:["! Vicina", "g"],
       motivo:`Linea ${x.l.n || ""} · mancano ${num(x.l.manca)} VP per ${num(x.l.soglia)}`, apri:{ act:"ds-apri", id:x.l.id },
-      azione:`<button class="btn small" data-act="strategia-oggi-fatto" data-id="${esc(x.l.id)}" aria-label="Fatto: ${esc(x.l.nome)}">Fatto</button>` });
+      azione:`<button class="btn small" data-act="strategia-oggi-fatto" data-k="linea-${meseDi(oggi())}" data-id="${esc(x.l.id)}" aria-label="Fatto: ${esc(x.l.nome)}">Fatto</button>` });
   }
   /* 3 e 4. con il Seguimi le sue azioni (clienti, poi contatti e follow-up: la spunta si mette da sola); senza, la lista di oggi */
   if(g){
@@ -10469,13 +10575,9 @@ document.addEventListener("visibilitychange", async () => {
    FATTURATO (clienti e VP): i propri clienti (appuntamenti e da sentire); negli ultimi 10 giorni del mese anche le linee
    vicine alla soglia della tappa (meno del 10% che manca, come in «Da seguire oggi») e chi è vicino alla percentuale.
    Il riquadro dei binari non c'è più (5 dicembre 2026): righeOggi prende da qui le persone che aiuti e le linee vicine. */
-const chiaveOggiStrategia = () => "growup-team.strategia-oggi." + st.profilo.id;
-function fattiOggiStrategia(){
-  try{ const m = JSON.parse(leggiLocale(chiaveOggiStrategia()) || "null"); return m && m.giorno === oggi() ? new Set(m.fatti || []) : new Set(); }catch(e){ return new Set(); }
-}
 function binariOggi(giorno){
   giorno = giorno || oggi();
-  const persone = [], fatturato = [], fatti = fattiOggiStrategia();
+  const persone = [], fatturato = [];
   let x = null;
   try{ x = strategiaAttuale(); }catch(e){}
   let ds = [];
@@ -10496,7 +10598,7 @@ function binariOggi(giorno){
     }
     persone.push(...vuote.values());
     /* le persone che aiuti: «Senti…» con il loro Path to Bronze (se hanno anche un motivo di «Da seguire oggi», vale quello) */
-    for(const c of x.caselle) if(c.tipo === "aiuta" && !dsId.has(c.persona_id) && !fatti.has(c.persona_id)){
+    for(const c of x.caselle) if(c.tipo === "aiuta" && !dsId.has(c.persona_id) && !nascostoDaFatto(c.persona_id, "aiuta", null, giorno)){
       const p = st.struttura.find(y => y.id === c.persona_id);
       if(p) persone.push({ k:"aiuta", p, n:numeroLinea(s, c.linea_id), ptb:pathToBronze(p.id) });
     }
@@ -10535,9 +10637,9 @@ function vMotivoLista(){
 }
 Object.assign(AZIONI, {
   "motivo-lista-chiudi"(){ st.motivoLista = null; render(); },
-  /* «Fatto» su una persona che aiuti: per oggi non c'è più (su questo telefono) */
-  "strategia-oggi-fatto"(el){ const f = fattiOggiStrategia(); f.add(el.dataset.id);
-    salvaLocale(chiaveOggiStrategia(), JSON.stringify({ giorno:oggi(), fatti:[...f] })); render(); toast("Fatto per oggi"); }
+  /* «Fatto» su una persona che aiuti (per oggi) o su una linea «! Vicina» (fino all'ultimo giorno del mese), nel database (085) */
+  "strategia-oggi-fatto"(el){ const k = el.dataset.k || "aiuta";
+    fattoConAnnulla(el.dataset.id, [{ k, scade:/^linea-/.test(k) ? ultimoDelMese(oggi()) : null }]); }
 });
 if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { binariOggi });
 
@@ -11315,7 +11417,7 @@ if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { suggerimentiAiuta, ca
 
 /* solo nei test (window.GROWUP_TEST, come GROWUP_API): il calcolo di «Da seguire oggi» e lo stato, per controllarlo criterio
    per criterio. Nell'app vera window.GROWUP_TEST non c'è e non si espone niente. */
-if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { st, oggi, piuGiorni, daSeguireOggi, segnaFattoDaSeguire });
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { st, oggi, piuGiorni, daSeguireOggi, segnaFattoDaSeguire, nascostoDaFatto, testoFatto, caricaOggiFatti });
 
 avvio();
 })();

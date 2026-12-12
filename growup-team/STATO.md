@@ -4,6 +4,32 @@ Ultimo aggiornamento: 12 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## I «Fatto» della scheda Oggi nel database (12 dicembre 2026, punto 4 di Stefano, app v195, migrazione 085)
+
+**Il concetto** (decisioni B e C): il «Fatto» sui motivi della scheda Oggi (Da seguire oggi, «La aiuti», «! Vicina») e il giorno in
+cui l'app ha visto un complimento la prima volta non restano più solo sul telefono: stanno nel database e valgono da ogni telefono.
+- **La tabella** `oggi_fatti` (085): chi segna, la persona, il tipo di motivo (da un elenco fisso: niente nomi né testi), «fatto» o
+  «visto», il giorno. Righe solo di chi segna: non le vedono la persona, l'upline, gli admin né le altre linee; non vanno nella copia
+  dei dati; si cancellano con la persona o con chi segna.
+- **Il passaggio**: alla prima apertura dopo l'aggiornamento l'app porta nel database i «Fatto» e i giorni dei complimenti rimasti
+  sul telefono (le percentuali con il mese del giorno salvato) e poi li cancella dal telefono; senza rete riprova all'apertura dopo.
+- **Quando torna un motivo** (`ritornoFatto`, al posto dei 7 giorni per tutti):
+  - fatti già accaduti (tutti i complimenti, «sotto i 50», «non fatto nei 30 giorni», partenza completata, percentuale più alta):
+    con Fatto non tornano più per quella persona e quel fatto (una percentuale più alta in un altro mese è un fatto nuovo).
+    Messaggio: «Fatto.»;
+  - con una scadenza: il primo ordine torna l'ultimo giorno dei 30, o prima se una mappa nuova cambia l'esito (diventa un altro
+    motivo); Fatto l'ultimo giorno non torna; dopo la scadenza mai. Messaggio con la data vera: «Fatto. Te lo ricordo l'ultimo
+    giorno, il 17 dicembre, o prima se arriva una mappa nuova.». Uguale per «vicino alla soglia» negli ultimi 10 giorni del mese
+    (la percentuale successiva e le linee «! Vicina»): fino all'ultimo del mese («… l'ultimo giorno del mese, il 31 dicembre, …»);
+    anche l'incontro «Partenza con te» di oggi (Fatto quel giorno: non torna);
+  - in corso («Non aggiorna», obiettivo non scritto, incontro non ancora fissato): come prima, 7 giorni salvo una novità;
+  - «La aiuti»: per oggi, come prima. Annulla rimette tutto com'era, anche nel database.
+- In più: i messaggi in basso usano tutta la larghezza (a 360 px andavano a capo a metà schermo).
+**Test**: `sh test/db.sh` (controlli «085»); interfaccia sezione 165 nuova (passaggio dal telefono, le regole con il telefono al
+12 dicembre, Annulla, un altro telefono), 90 e 91 aggiornate. Anteprime `165-fatto-ordine-light/dark.png`.
+**Per tornare indietro**: `supabase/085_oggi_fatti_togli.sql`, poi Revert della PR (i «Fatto» si perdono: i motivi tornano finché
+non si tocca di nuovo Fatto).
+
 ## «Il suo perché» per chi non usa l'app (12 dicembre 2026, punto 3 di Stefano, app v194, migrazione 084)
 
 **Il concetto** (decisione D): il perché di una persona lo vede solo lei. Per chi non usa l'app, chi la segue in «I miei nuovi»

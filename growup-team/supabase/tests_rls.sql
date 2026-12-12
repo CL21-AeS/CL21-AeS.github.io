@@ -3335,6 +3335,53 @@ begin
     perform growup_test.ok(not exists (select 1 from public.nuovi_seguiti where partner_id = g84), '084: se la persona esce dall''app la nota si cancella con lei');
   end;
 
+  -- ---- 085: i «Fatto» della scheda Oggi nel database (righe solo di chi segna) ----
+  declare
+    m85 text := 'percentuale-21-' || to_char(current_date, 'YYYY-MM');
+  begin
+    perform growup_test.come(u2);   -- A segna B (la sua downline)
+    insert into public.oggi_fatti (partner_id, motivo, giorno) values (b, 'fermo', current_date);
+    insert into public.oggi_fatti (partner_id, motivo, cosa, giorno) values (b, m85, 'visto', current_date - 2);
+    perform growup_test.ok((select count(*) from public.oggi_fatti) = 2 and (select segnato_da from public.oggi_fatti where motivo = 'fermo') = a,
+                           '085: A segna Fatto e il giorno di un complimento (le righe sono sue)');
+    update public.oggi_fatti set giorno = current_date + 1 where partner_id = b and motivo = 'fermo';
+    perform growup_test.ok((select giorno from public.oggi_fatti where motivo = 'fermo') = current_date + 1, '085: A cambia il giorno del suo Fatto');
+    perform growup_test.deve_fallire(format('insert into public.oggi_fatti (partner_id, motivo, giorno) values (%L, %L, current_date)', b, 'Mario Rossi'),
+                                     '085: nel motivo niente nomi né testo libero (solo l''elenco fisso)');
+    perform growup_test.deve_fallire(format('insert into public.oggi_fatti (partner_id, motivo, cosa, giorno) values (%L, %L, %L, current_date)', b, 'ordine', 'nota'),
+                                     '085: la cosa è solo «fatto» o «visto»');
+    perform growup_test.deve_fallire(format('insert into public.oggi_fatti (partner_id, motivo, giorno) values (%L, %L, current_date)', r, 'fermo'), '085: l''upline non si segna');
+    perform growup_test.deve_fallire(format('insert into public.oggi_fatti (partner_id, motivo, giorno) values (%L, %L, current_date)', a, 'fermo'), '085: sé stessi non si segna');
+    perform growup_test.deve_fallire(format('insert into public.oggi_fatti (partner_id, motivo, giorno) values (%L, %L, current_date)', c, 'fermo'), '085: un''altra linea non si segna');
+    perform growup_test.deve_fallire(format('insert into public.oggi_fatti (segnato_da, partner_id, motivo, giorno) values (%L, %L, %L, current_date)', r, b, 'ordine'),
+                                     '085: non si scrive una riga a nome di un altro');
+    perform growup_test.deve_fallire(format('update public.oggi_fatti set segnato_da = %L', r), '085: chi ha segnato non si cambia');
+    perform growup_test.deve_fallire(format('update public.oggi_fatti set partner_id = %L', b), '085: la persona non si cambia');
+    perform growup_test.deve_fallire(format('update public.oggi_fatti set motivo = %L', 'ordine'), '085: il motivo non si cambia');
+    perform growup_test.come(u5);   -- A dal secondo telefono
+    perform growup_test.ok((select count(*) from public.oggi_fatti) = 2, '085: dall''altro telefono A ritrova i suoi Fatto');
+    perform growup_test.come(u3);   -- B, la persona segnata
+    perform growup_test.ok(not exists (select 1 from public.oggi_fatti), '085: la persona non vede i Fatto su di lei');
+    perform growup_test.ok(growup_test.righe('delete from public.oggi_fatti') = 0, '085: la persona non li cancella');
+    perform growup_test.come(u1);   -- R, upline di A (e admin)
+    perform growup_test.ok(not exists (select 1 from public.oggi_fatti), '085: l''upline non vede i Fatto di A');
+    perform growup_test.ok(growup_test.righe(format('update public.oggi_fatti set giorno = current_date where segnato_da = %L', a)) = 0,
+                           '085: l''upline non cambia i Fatto di A');
+    insert into public.oggi_fatti (partner_id, motivo, giorno) values (b, 'fermo', current_date);
+    perform growup_test.ok((select count(*) from public.oggi_fatti) = 1, '085: R segna la stessa persona con i suoi Fatto, separati da quelli di A');
+    perform growup_test.ok(position('oggi_fatti' in public.copia_dati()::text) = 0, '085: i Fatto non vanno nella copia dei dati');
+    perform growup_test.come(u4);   -- C, un'altra linea
+    perform growup_test.ok(not exists (select 1 from public.oggi_fatti), '085: un''altra linea non vede niente');
+    perform growup_test.come(null);
+    perform growup_test.deve_fallire('select * from public.oggi_fatti', '085: anon non legge');
+    perform growup_test.deve_fallire(format('insert into public.oggi_fatti (partner_id, motivo, giorno) values (%L, %L, current_date)', b, 'fermo'), '085: anon non scrive');
+    perform growup_test.come(u2);
+    perform growup_test.ok(growup_test.righe(format('delete from public.oggi_fatti where partner_id = %L and motivo = %L', b, 'fermo')) = 1,
+                           '085: A annulla il suo Fatto (Annulla)');
+    execute 'reset role';
+    perform growup_test.ok((select count(*) from public.oggi_fatti where partner_id = b) = 2, '085: l''annullo di A non tocca il Fatto di R');
+  end;
+
   -- ---- Nessuna tabella senza RLS ----
   execute 'reset role';
   perform growup_test.ok(not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity),
