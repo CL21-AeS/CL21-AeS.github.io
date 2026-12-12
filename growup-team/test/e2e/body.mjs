@@ -11074,6 +11074,9 @@ const controllaModello = async (pg, chi, vp) => {
 {
   const ritagli = { light:[], dark:[] };
   const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
+  /* l'ora fissa, le 10 di oggi (12 dicembre 2026): prima il controllo dell'altezza dipendeva dall'ora del test, perché
+     l'appuntamento della prova (alle 18:30 e alle 19) sale in cima nelle 2 ore prima */
+  await c.clock.install({ time:new Date(new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Rome" }).format(new Date()) + "T10:00:00+01:00") });
   const pg = await c.newPage(); const err = [];
   pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
   await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });
@@ -12615,6 +12618,187 @@ const controllaModello = async (pg, chi, vp) => {
   await tavola(S + "/e2e/161-barra-basso-light.png", ritagli.light); await tavola(S + "/e2e/161-barra-basso-dark.png", ritagli.dark, true);
   check(!err.length, "161: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
   await c.close();
+}
+
+// 162. «Ha pagato l'iscrizione» (12 dicembre 2026, punto 1 di Stefano, 083). Il segno lo mettono sponsor e upline dalla scheda
+//      (Azioni), mai la persona stessa. Con il segno sparisce tutto quello che riguarda i 30 giorni (giorni, VP / 50, ambra,
+//      «!», preavviso, «non fatto», «sotto i 50», complimenti): finché non c'è il primo ordine nella mappa la card «Iscrizione
+//      pagata · primo ordine ancora da fare», nel Gruppo «Nuovo · iscrizione pagata», in «I miei nuovi» «Manca: primo ordine»,
+//      niente in Oggi; con il primo ordine la card «Primo ordine · VP · mappa del …» neutra. Annullato torna tutto com'era.
+//      Chi lo usa: la tappa e la fase 3 aperte, senza giorni; con l'ordine la fase si chiude con la festa, la tappa senza ✓
+//      e senza «Tappa raggiunta». Il telefono è al 4 dicembre 2026. Nomi inventati.
+{
+  const id = n => "a1620000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const ora = "2026-12-04T08:00:00.000Z", chiave = "e6".repeat(16), pid = id(1), orologio = new Date("2026-12-04T10:00:00+01:00");
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1620000"));
+  DB.iscrizioniPagate = (DB.iscrizioniPagate || []).filter(x => !String(x.partner_id).startsWith("a1620000"));
+  DB.partners.push({ id:pid, nome:"Nadia Paga", sponsor_id:"R", stato:"attivo", codice_invito:"NP162X", codice_amway:"7962001", chiave,
+    privacy_accettata_il:"2025-01-01T10:00:00.000Z", confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-01T10:00:00.000Z",
+    ultimo_aggiornamento:ora, data_iscrizione:"2024-01-10", percentuale_iniziale:9 });
+  const gestito = (n, nome, isc) => DB.partners.push({ id:id(n), nome, sponsor_id:pid, stato:"gestito", gestore_id:pid,
+    codice_amway:"79620" + String(n).padStart(2, "0"), mappa_mese:"2026-12-01", creato_il:"2026-10-01T10:00:00.000Z", data_iscrizione:isc });
+  gestito(11, "Paola Pagata", "2026-11-10");          // giorno 24: restano 6 giorni (preavviso, ambra)
+  gestito(12, "Ugo Oltre", "2026-10-31");              // giorno 34: non fatto nei 30 giorni
+  gestito(13, "Sandro Sotto", "2026-11-25");           // primo ordine sotto i 50: niente segno da mettere
+  DB.numeri = (DB.numeri || []).filter(x => !String(x.partner_id).startsWith("a1620000"))
+    .concat([rigaMappa(id(13), 20, 20, { mese:"2026-12", dati_al:"2026-12-03T08:00:00.000Z" })]);
+  DB.nuoviSeguiti = (DB.nuoviSeguiti || []).filter(r => r.seguito_da !== pid);
+  const err = [];
+  const apriN = async () => { ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio }, "#chiave=" + chiave));
+    page.on("pageerror", e => err.push(String(e)));
+    await page.locator(".testata h1").waitFor(); await page.waitForTimeout(300);
+    if(await page.locator(".sheet").count()) await page.click(".sheet [data-act=chiudi]"); };
+  await apriN();
+  const gruppo = async () => { await page.click("button[data-act=vista-gruppo]"); await page.locator(".albero.struttura").first().waitFor(); await page.waitForTimeout(200); };
+  const pill = async nome => { const l = page.locator(".albero.struttura").first().locator("li", { hasText:nome }).first().locator(".pill.nuovo");
+    return await l.count() ? { t:(await l.innerText()).replace(/\s+/g, " ").trim(), g:await l.evaluate(e => e.classList.contains("g")), v:await l.evaluate(e => e.classList.contains("v")) } : null; };
+  const scheda = async nome => { await gruppo(); await page.locator(".albero.struttura").first().locator("li", { hasText:nome }).first()
+    .locator("button[data-act=apri-scheda]").first().click(); await page.locator(".schede-scheda").waitFor(); await page.waitForTimeout(150); };
+  const oggiTesto = async () => { await page.click("button[data-act=vista-io]"); await page.locator(".oggi-lista").waitFor(); await page.waitForTimeout(150);
+    return (await page.locator(".oggi-lista").innerText()).replace(/\s+/g, " "); };
+  const setteTesto = async () => { await page.click("button[data-act=vista-io]"); await page.locator(".oggi-lista").waitFor();
+    await page.click("button[data-act=sette-apri]"); const b = page.locator("button[data-act=sette-giorno][data-d='2026-12-10']");
+    if(await b.count()) await b.click(); await page.waitForTimeout(100);
+    const t = (await page.locator(".sette-cose").allInnerTexts()).join(" "); await page.click("button[data-act=sette-apri]"); return t; };
+
+  // prima del segno: com'è oggi
+  await gruppo();
+  const pp0 = await pill("Paola Pagata");
+  check(pp0 && pp0.t === "! Nuovo · restano 6 gg" && pp0.g, "162: prima del segno «! Nuovo · restano 6 gg» in ambra (" + JSON.stringify(pp0) + ")");
+  check((await oggiTesto()).includes("Primo ordine non ancora fatto · restano 6 giorni"), "162: prima del segno in Oggi il preavviso del primo ordine");
+  check((await setteTesto()).includes("Ultimo giorno per il primo ordine"), "162: prima del segno l'ultimo giorno nei Prossimi 7 giorni");
+  // la propria scheda e chi ha già il primo ordine non hanno la card
+  await scheda("Sandro Sotto"); await azioniScheda(page);
+  check(!(await page.locator(".card.iscrizione-pagata").count()), "162: con il primo ordine già nella mappa niente «Ha pagato l'iscrizione»");
+  // il segno, dalla scheda: Azioni
+  await scheda("Paola Pagata"); await azioniScheda(page);
+  const card = page.locator(".card.iscrizione-pagata");
+  check(await card.locator("button[data-act=iscrizione-pagata]").innerText() === "Ha pagato l'iscrizione", "162: Azioni: «Ha pagato l'iscrizione»");
+  await card.locator("button[data-act=iscrizione-pagata]").click(); await page.getByText("niente più conteggio dei 30 giorni").first().waitFor();
+  const tc = (await card.innerText()).replace(/\s+/g, " ");
+  check(tc.includes("Iscrizione pagata") && tc.includes("segnata da te il 4 dicembre") && await card.locator("button[data-act=iscrizione-annulla]").innerText() === "Annulla iscrizione pagata",
+    "162: segnata: chi e quando, e «Annulla iscrizione pagata» (" + tc + ")");
+  await sync(page);
+  const r162 = DB.iscrizioniPagate.find(x => x.partner_id === id(11));
+  check(!!r162 && r162.segnata_da === pid && !!r162.segnata_il, "162: nel database chi l'ha segnato e quando");
+  check(!(DB.primi || {})[id(11)], "162: il primo ordine salvato non si tocca");
+  const ritagli = { light:[], dark:[] };
+  const foto = async (titolo, loc) => { for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(100);
+    await loc.evaluate(e => { e.style.scrollMarginTop = "110px"; e.scrollIntoView({ block:"start" }); }); await page.waitForTimeout(100);
+    const b = await loc.boundingBox(), y = Math.max(0, b.y - 8);
+    ritagli[tema].push({ titolo, png:await page.screenshot({ clip:{ x:0, y, width:360, height:Math.min(780 - y, b.height + 16) } }) }); }
+    await page.emulateMedia({ colorScheme:"light" }); };
+  await page.waitForTimeout(3500);   // il messaggio in basso se ne va
+  await foto("Scheda · Azioni", card);
+  // Numeri: la card neutra, senza giorni né barra
+  await page.click("button[data-act=scheda-tab][data-tab=numeri]");
+  const po = page.locator(".card.partenza-scheda");
+  const tpo = (await po.innerText()).replace(/\s+/g, " ");
+  check(tpo.includes("Iscrizione pagata primo ordine ancora da fare") && !/restan|giorn|\/ 50/.test(tpo) && !(await po.locator(".bar, .ok, .g").count()),
+    "162: card «Il primo ordine» neutra, senza giorni, VP / 50 e barra (" + tpo + ")");
+  check(!(await aCapoIn(po, ".esito-ordine b, .esito-ordine .small")).length && await po.evaluate(e => [...e.querySelectorAll(".esito-ordine > *")].every(x => x.scrollWidth <= x.clientWidth + 1 && x.getBoundingClientRect().right <= e.getBoundingClientRect().right)),
+    "162: a 360 px le righe della card non vanno a capo e restano dentro");
+  await foto("Scheda · Il primo ordine", po);
+  // Gruppo, «I miei nuovi», Oggi, Prossimi 7 giorni
+  await gruppo();
+  const pp = await pill("Paola Pagata");
+  check(pp && pp.t === "Nuovo · iscrizione pagata" && !pp.g && !pp.v, "162: Gruppo: «Nuovo · iscrizione pagata» neutra (" + JSON.stringify(pp) + ")");
+  await foto("Gruppo · etichetta", page.locator(".albero.struttura").first().locator("li", { hasText:"Paola Pagata" }).first());
+  const nuovi = page.locator(".card.nuovi-partenza"), rn = nuovi.locator(".partenze-l li", { hasText:"Paola Pagata" });
+  check(await rn.count() === 1, "162: Paola è in «I miei nuovi»");
+  check(!(await oggiTesto()).includes("Paola"), "162: niente motivo in Oggi");
+  check(!(await setteTesto()).includes("Paola"), "162: niente ultimo giorno nei Prossimi 7 giorni");
+  // i passi fino al primo ordine: «Manca: primo ordine»
+  await gruppo(); await rn.locator("button[data-act=apri-scheda]").click();
+  const pc = page.locator(".card.percorso-nuovo"); await pc.waitFor();
+  await pc.locator("button[data-act=passo-nuovo][data-k=perche]").click(); await page.waitForTimeout(200);
+  await pc.locator("button[data-act=incontro-nuovo]").click(); await page.locator(".sheet input[name=data]").waitFor();
+  await page.fill(".sheet input[name=data]", "2026-12-04"); await page.click(".sheet button.primary"); await page.waitForTimeout(300);
+  await pc.locator("button[data-act=passo-nuovo][data-k=lista]").click(); await page.waitForTimeout(200);
+  check((await pc.locator("li", { hasText:"Il primo ordine" }).innerText()).includes("Iscrizione pagata · primo ordine ancora da fare"),
+    "162: «Il suo percorso»: il primo ordine «Iscrizione pagata · primo ordine ancora da fare»");
+  await page.click("button[data-act=scheda-chiudi]"); await nuovi.waitFor();
+  check((await rn.innerText()).includes("Manca: primo ordine") && (await rn.innerText()).includes("Fase 3 di 5"), "162: «I miei nuovi»: Fase 3 di 5, «Manca: primo ordine» (" + (await rn.innerText()).replace(/\s+/g, " ") + ")");
+  await foto("Gruppo · I miei nuovi", nuovi);
+  // oltre i 30 giorni senza ordine: con il segno torna «Nuovo · iscrizione pagata», niente «non fatto»
+  check(!(await pill("Ugo Oltre")) && (await oggiTesto()).includes("Primo ordine non fatto nei 30 giorni"), "162: Ugo, giorno 34: senza segno niente «Nuovo», in Oggi «non fatto nei 30 giorni»");
+  await scheda("Ugo Oltre"); await azioniScheda(page); await page.click("button[data-act=iscrizione-pagata]"); await page.waitForTimeout(200);
+  await page.click("button[data-act=scheda-tab][data-tab=numeri]");
+  check((await page.locator(".card.partenza-scheda").innerText()).replace(/\s+/g, " ").includes("Iscrizione pagata primo ordine ancora da fare"), "162: Ugo: la card c'è anche dopo i 30 giorni");
+  await gruppo();
+  check((await pill("Ugo Oltre") || {}).t === "Nuovo · iscrizione pagata", "162: Ugo: «Nuovo · iscrizione pagata» finché non c'è il primo ordine");
+  check(!(await oggiTesto()).includes("Ugo Oltre"), "162: Ugo: niente «non fatto nei 30 giorni» in Oggi");
+  // annullato: tutto come prima
+  await scheda("Ugo Oltre"); await azioniScheda(page); await page.click("button[data-act=iscrizione-annulla]"); await page.getByText("Iscrizione pagata annullata").first().waitFor();
+  await gruppo();
+  check(!(await pill("Ugo Oltre")) && (await oggiTesto()).includes("Primo ordine non fatto nei 30 giorni"), "162: annullato, Ugo torna come prima");
+  // arriva la mappa con il primo ordine (80 VP, nei 30 giorni): neutro, niente complimenti
+  await mappaIn(page, id(11), 80, 80, { mese:"2026-12", dati_al:"2026-12-04T07:00:00.000Z" });
+  await page.waitForTimeout(400);
+  await gruppo();
+  const pp2 = await pill("Paola Pagata");
+  check(pp2 && pp2.t === "Nuovo · ordine fatto" && !pp2.v && !pp2.g, "162: con il primo ordine «Nuovo · ordine fatto» neutra (" + JSON.stringify(pp2) + ")");
+  const og = await oggiTesto(); check(!og.includes("Primo ordine nella mappa") && !/Paola Pagata[^F]*Primo ordine/.test(og), "162: nessun complimento in Oggi per il primo ordine (" + og + ")");
+  await scheda("Paola Pagata");
+  const tpo2 = (await po.innerText()).replace(/\s+/g, " ");
+  check(tpo2.includes("Primo ordine · 80 VP") && tpo2.includes("mappa del 4 dicembre") && !tpo2.includes("✓") && !(await po.locator(".ok").count()),
+    "162: card «Primo ordine · 80 VP · mappa del 4 dicembre» neutra (" + tpo2 + ")");
+  await foto("Scheda · primo ordine arrivato", po);
+  await azioniScheda(page);
+  check(await page.locator("button[data-act=iscrizione-annulla]").count() === 1, "162: con l'ordine il segno si può ancora annullare");
+  await page.click("button[data-act=iscrizione-annulla]"); await page.waitForTimeout(200);
+  await gruppo();
+  check((await pill("Paola Pagata") || {}).t === "Nuovo · ordine ✓", "162: annullato, con 80 VP nei 30 giorni torna «Nuovo · ordine ✓» (la promozione)");
+  check(!(await page.evaluate(() => document.documentElement.scrollWidth > 360)), "162: a 360 px niente esce di lato");
+  await sync(page); await ctx.close();
+  await tavola(S + "/e2e/162-iscrizione-pagata-light.png", ritagli.light); await tavola(S + "/e2e/162-iscrizione-pagata-dark.png", ritagli.dark, true);
+
+  // chi usa l'app ed è nel percorso: la tappa e la fase 3 senza giorni; il segno lo vede e basta
+  const nid = id(21), nk = "e7".repeat(16);
+  DB.partners.push({ id:nid, nome:"Luca Pagato", sponsor_id:pid, invitato_da:pid, stato:"attivo", chiave:nk, codice_invito:"LP162X",
+    codice_amway:"7962021", data_iscrizione:"2026-11-20", privacy_accettata_il:"2026-11-20T10:00:00.000Z", confermato_il:ora,
+    partenza_confermata_il:ora, creato_il:"2026-11-20T10:00:00.000Z", ultimo_aggiornamento:ora, conPercorso:true, incontro_sponsor:"2026-11-22" });
+  DB.persone = (DB.persone || []).concat(Array.from({ length:30 }, (_, i) => ({ id:nid + "n" + i, proprietario:nid, nome:"Nome 162 " + (i + 1),
+    fase:"lista", esito:null, creato_il:ora, fonte:"conoscenza" })));
+  DB.iscrizioniPagate = DB.iscrizioniPagate.concat([{ partner_id:nid, segnata_da:pid, segnata_il:ora }]);
+  DB.traguardiAperti = true;
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio }, "#chiave=" + nk));
+  page.on("pageerror", e => err.push(String(e)));
+  await page.getByText("Ciao Luca").waitFor(); await page.waitForTimeout(400);
+  const tr = () => page.locator(".festa.traguardo");
+  if(await tr().count()){ await tr().locator("button[data-act=traguardo-chiudi]").click(); await tr().waitFor({ state:"detached" }); }
+  const perc = page.locator(".card.percorso-partenza");
+  const tp = (await perc.innerText()).replace(/\s+/g, " ");
+  check(tp.includes("Iscrizione pagata · primo ordine ancora da fare") && !/restan|\/ 50 VP|entro 30 giorni/.test(tp) && !(await perc.locator(".bar").count()),
+    "162: Luca, fase 3: «Iscrizione pagata · primo ordine ancora da fare», niente giorni, VP / 50 e barra (" + tp + ")");
+  const ritL = { light:[], dark:[] };
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(80); await page.evaluate(() => scrollTo(0, 0));
+    const b = await perc.boundingBox(); ritL[tema].push({ titolo:"Chi ha pagato · fase 3", png:await page.screenshot({ clip:{ x:0, y:Math.max(0, b.y - 8), width:360, height:Math.min(780, b.height + 16) } }) }); }
+  await page.emulateMedia({ colorScheme:"light" });
+  await page.click("button[data-act=vista-obiettivo]"); await page.waitForTimeout(300);
+  const ob = (await page.locator("#app").innerText()).replace(/\s+/g, " ");
+  check(ob.includes("Iscrizione pagata · primo ordine ancora da fare") && !ob.includes("per non pagare i 40 €") && !ob.includes("entro il 20 dicembre"),
+    "162: Luca, Obiettivo: la tappa «Primo ordine» aperta senza «Mancano N giorni per non pagare i 40 €»");
+  check(!(await page.locator("[data-act=iscrizione-pagata], [data-act=iscrizione-annulla]").count()), "162: Luca non ha pulsanti per il segno");
+  // il primo ordine arriva: la fase 3 si chiude con la festa di sempre; la tappa senza ✓ né «Tappa raggiunta»
+  await page.click("button[data-act=vista-io]"); await page.waitForTimeout(200);
+  await mappaIn(page, nid, 70, 70, { mese:"2026-12", dati_al:"2026-12-04T07:00:00.000Z" });
+  await tr().waitFor({ timeout:4000 }).catch(() => {});
+  const feste = [];
+  for(let i = 0; i < 3 && await tr().count(); i++){ feste.push((await tr().innerText()).replace(/\s+/g, " ")); await tr().locator("button[data-act=traguardo-chiudi]").click(); await page.waitForTimeout(300); }
+  check(feste.some(f => f.includes("Fase 3") && f.includes("Il tuo primo ordine è nella mappa")) && !feste.some(f => /Tappa raggiunta/i.test(f)),
+    "162: con il primo ordine la festa della fase 3, niente «Tappa raggiunta» (" + feste.join(" | ") + ")");
+  await page.click("button[data-act=vista-obiettivo]"); await page.waitForTimeout(300);
+  check(!(await page.locator(".pill.v", { hasText:"Primo ordine" }).count()), "162: niente ✓ verde «Primo ordine»");
+  await ctx.close();
+  await tavola(S + "/e2e/162-chi-ha-pagato-light.png", ritL.light); await tavola(S + "/e2e/162-chi-ha-pagato-dark.png", ritL.dark, true);
+  check(!err.length, "162: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1620000"));
+  DB.iscrizioniPagate = DB.iscrizioniPagate.filter(x => !String(x.partner_id).startsWith("a1620000"));
+  DB.numeri = DB.numeri.filter(x => !String(x.partner_id).startsWith("a1620000"));
+  DB.persone = DB.persone.filter(x => x.proprietario !== nid);
+  DB.nuoviSeguiti = DB.nuoviSeguiti.filter(r => r.seguito_da !== pid);
+  delete DB.traguardiAperti;
 }
 
 await browser.close();
