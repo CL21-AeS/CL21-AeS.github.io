@@ -53,6 +53,15 @@
   Eccezione voluta da Stefano (13 novembre 2026): **«Da seguire oggi»** in «Oggi» (dal 5 dicembre 2026 righe della lista unica), solo per chi ha qualcuno sotto
   (`haPartnerSotto`): le persone che segue e che oggi hanno un motivo, compreso **un complimento da fare**. Mostra solo il
   fatto (chi e perché), mai come fare; il testo non deve far credere che contatti o piani facciano ottenere la percentuale.
+  **Il «Fatto» della scheda Oggi** (12 dicembre 2026, decisioni B e C di Stefano, 085): il Fatto sui motivi di Oggi (Da seguire
+  oggi, «La aiuti», «! Vicina») e il giorno in cui l'app vede un complimento la prima volta stanno nel database (`oggi_fatti`:
+  chi segna, la persona, il tipo di motivo da un elenco fisso, il giorno; niente nomi né testi; righe solo di chi segna), mai solo
+  sul telefono. Quando torna (`ritornoFatto`): i fatti già accaduti (complimenti, «sotto i 50», «non fatto nei 30 giorni»,
+  partenza completata, percentuale più alta) mai più, «Fatto.»; i motivi con una scadenza (primo ordine, vicino alla soglia negli
+  ultimi 10 giorni del mese, l'incontro di oggi) l'ultimo giorno o prima se una mappa nuova cambia l'esito, mai dopo, e Fatto
+  l'ultimo giorno non torna («Fatto. Te lo ricordo l'ultimo giorno, il 17 dicembre, o prima se arriva una mappa nuova.»); quelli
+  in corso («Non aggiorna», incontro o obiettivo non ancora fatti) dopo 7 giorni salvo una novità; «La aiuti» per oggi. Un motivo
+  nuovo va aggiunto a `MOTIVI_FATTO` (app.js) e al vincolo della tabella con una migrazione.
   Eccezione voluta da Stefano (18 novembre 2026): **«La tua strategia»** a partenza completata, dal 5 dicembre 2026
   nella **scheda Obiettivo**, dopo la tappa che vale la cifra e prima di «Il modello da duplicare» (ogni collegamento alla
   strategia porta lì; «Oggi per la tua strategia», i binari, non c'è più e i suoi motivi vanno nella lista di Oggi): le caselle di

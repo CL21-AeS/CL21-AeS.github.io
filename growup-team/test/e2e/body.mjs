@@ -6193,11 +6193,11 @@ for(const tema of ["light", "dark"]){
   check(!riga(await calcola(), "Gino Giù"), "Fatto: tutti i suoi motivi di oggi (anche il complimento) sono segnati");
   const gino = await page.evaluate(() => { const { st, daSeguireOggi } = GROWUP_TEST; const r = st.riep.find(x => x.partner_id === st.struttura.find(p => p.nome === "Gino Giù").id);
     r.percentuale = 6; r.vp_gruppo = 700; return daSeguireOggi().find(x => x.nome === "Gino Giù"); });
-  check(gino && gino.k === "percentuale-6" && gino.tipo === "complimento", "Fatto: un fatto nuovo (la percentuale sale ancora) e torna subito");
+  check(gino && gino.k === "percentuale-6-" + meseOra() && gino.tipo === "complimento", "Fatto: un fatto nuovo (la percentuale sale ancora) e torna subito");
   // il complimento della mappa: 7 giorni da quando l'app lo vede la prima volta
-  check(await page.evaluate(() => { const { st, daSeguireOggi, piuGiorni, oggi } = GROWUP_TEST; const k = "growup-team.da-seguire." + st.profilo.id, m = JSON.parse(localStorage.getItem(k));
-    const c = Object.keys(m.visti).find(c => c.endsWith("|percentuale-9")); m.visti[c] = piuGiorni(oggi(), -8); localStorage.setItem(k, JSON.stringify(m));
-    return !daSeguireOggi().some(x => x.nome === "Jole Salita"); }), "complimento: visto per la prima volta 8 giorni fa, non compare più");
+  check(await page.evaluate(() => { const { st, daSeguireOggi, piuGiorni, oggi } = GROWUP_TEST;
+    const c = [...st.oggiFatti.keys()].find(c => /\|percentuale-9-\d{4}-\d{2}\|visto$/.test(c)); st.oggiFatti.set(c, piuGiorni(oggi(), -8));
+    return !daSeguireOggi().some(x => x.nome === "Jole Salita"); }), "complimento: visto per la prima volta 8 giorni fa (nel database), non compare più");
   // la memoria del telefono non risponde: il calcolo va avanti
   check(await page.evaluate(() => { const g = Storage.prototype.getItem, s = Storage.prototype.setItem;
     Storage.prototype.getItem = () => { throw new Error("bloccato"); }; Storage.prototype.setItem = () => { throw new Error("bloccato"); };
@@ -6211,6 +6211,7 @@ for(const tema of ["light", "dark"]){
   DB.obiettivi = DB.obiettivi.filter(o => !tutti.includes(o.partner_id));
   DB.ordiniMiei = DB.ordiniMiei.filter(o => !tutti.includes(o.proprietario));
   DB.nascosti = DB.nascosti.filter(x => x.partner_id !== U);
+  DB.oggiFatti = (DB.oggiFatti || []).filter(x => x.segnato_da !== U);
 }
 
 // 91. «Da seguire oggi», punto 2: il riquadro in Io → Il mio giorno, sotto la lista di oggi. Tre righe (due da aiutare e
@@ -6271,8 +6272,17 @@ for(const tema of ["light", "dark"]){
   await sync(page); const memoria91 = await ctx.storageState(); await ctx.close();
   ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, storageState:memoria91 }));
   await box().waitFor();
-  check(await righe().count() === 2 && !(await box().innerText()).includes("Dino Dormiente"), "Fatto: ricaricando la persona resta fuori (su questo telefono)");
+  check(await righe().count() === 2 && !(await box().innerText()).includes("Dino Dormiente"), "Fatto: ricaricando la persona resta fuori");
   await ctx.close();
+  // 085: il Fatto sta nel database, non sul telefono: da un altro telefono (memoria vuota) resta fuori
+  check(DB.oggiFatti.some(x => x.segnato_da === V && x.partner_id === id(3) && x.motivo === "fermo" && x.cosa === "fatto" && !("nome" in x)),
+    "Fatto (085): nel database chi segna, la persona, il tipo di motivo e il giorno, niente nomi");
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + "71".repeat(16)));
+  await box().waitFor();
+  check(await righe().count() === 2 && !(await box().innerText()).includes("Dino Dormiente"), "Fatto (085): da un altro telefono la persona resta fuori");
+  check(await page.evaluate(() => !Object.keys(localStorage).some(k => /da-seguire|strategia-oggi/.test(k))), "Fatto (085): niente più sul telefono");
+  await ctx.close();
+  DB.oggiFatti = DB.oggiFatti.filter(x => x.segnato_da !== V);
   // le anteprime a 360 px, tre righe, chiaro e scuro
   for(const tema of ["light", "dark"]){
     ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, colorScheme:tema, deviceScaleFactor:2 }, "#chiave=" + "71".repeat(16)));
@@ -13018,6 +13028,108 @@ const controllaModello = async (pg, chi, vp) => {
   check(inf.includes("Il perché di chi segui.") && inf.includes("la vedi solo tu"), "164: nell'informativa la riga «Il perché di chi segui»");
   await ctx.close();
   check(!err.length, "164: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+}
+
+// 165. I «Fatto» della scheda Oggi nel database (12 dicembre 2026, punto 4 di Stefano, 085). Telefono al 12 dicembre 2026.
+//      a) la prima apertura dopo l'aggiornamento porta nel database i «Fatto» e i giorni dei complimenti rimasti sul telefono,
+//         poi li cancella dal telefono; da un altro telefono valgono uguali;
+//      b) quando torna: primo ordine l'ultimo giorno (il 17 dicembre) o prima con una mappa nuova che cambia l'esito, Fatto
+//         l'ultimo giorno non torna; complimenti mai più («Fatto.»); vicino alla soglia fino all'ultimo del mese; «Non aggiorna»
+//         7 giorni; «La aiuti» per oggi. Annulla toglie la riga dal database. Anteprime a 360 px, chiaro e scuro.
+{
+  const id = n => "a1650000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const U = id(1), ora = "2026-12-12T09:00:00.000Z", chiave = "d5".repeat(16);
+  const app = (n, nome, sponsor, extra) => DB.partners.push(Object.assign({ id:id(n), nome, sponsor_id:sponsor, stato:"attivo", codice_invito:"FT" + n + "XX",
+    codice_amway:"7165" + String(n).padStart(3, "0"), privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:"2026-06-01T09:00:00.000Z", ultimo_aggiornamento:ora }, extra));
+  const gestito = (n, nome, extra) => DB.partners.push(Object.assign({ id:id(n), nome, sponsor_id:U, stato:"gestito", gestore_id:U, codice_invito:"FT" + n + "XX",
+    codice_amway:"7165" + String(n).padStart(3, "0"), partenza_confermata_il:ora, creato_il:"2026-06-01T09:00:00.000Z" }, extra));
+  const perche = n => { DB.obiettivi = (DB.obiettivi || []).concat([{ partner_id:id(n), cifra_mese:300, entro:"2027-06-01", perche:"Per la famiglia" }]); };
+  app(1, "Ugo Fatti", "R", { chiave, data_iscrizione:"2025-01-10" }); perche(1);
+  app(2, "Bea Ordine", U, { invitato_da:U, data_iscrizione:"2026-11-17", privacy_accettata_il:"2026-11-18T09:00:00.000Z", creato_il:"2026-11-18T09:00:00.000Z",
+    incontro_sponsor:"2026-11-20", conPercorso:true }); perche(2);                                        // primo ordine: restano 5 giorni, scade il 17
+  app(3, "Franco Fermo", U, { ultimo_aggiornamento:"2026-11-22T09:00:00.000Z" });                    // «Non aggiorna» da 20 giorni
+  app(4, "Lia Lanciata", U, { invitato_da:U, data_iscrizione:"2026-11-22", privacy_accettata_il:"2026-11-23T09:00:00.000Z",
+    partenza_completata_il:"2026-12-10T09:00:00.000Z" }); perche(4);                                    // complimento: partenza completata
+  gestito(5, "Ivo Vicino"); mappa(id(5), 100, 1150, { percentuale:6, mese:"2026-12", dati_al:ora });   // a fine mese: mancano 50 VP per il 9%
+  gestito(6, "Gino Salito"); mappa(id(6), 100, 1300, { percentuale:9, mese:"2026-12", dati_al:ora }); mappa(id(6), 100, 700, { percentuale:6, mese:"2026-11", dati_al:"2026-11-30T09:00:00.000Z" });
+  /* la memoria di prima su questo telefono: Franco segnato il 10, il complimento di Gino visto la prima volta il 3 */
+  const memoria = { fatti:{ [id(3)]:{ il:"2026-12-10", chiavi:["fermo"] } }, visti:{ [id(6) + "|percentuale-9"]:"2026-12-03" } };
+  const telefono = { cookies:[], origins:[{ origin:"http://127.0.0.1:8765", localStorage:[{ name:"growup-team.da-seguire." + U, value:JSON.stringify(memoria) },
+    { name:"growup-team.strategia-oggi." + U, value:JSON.stringify({ giorno:"2026-12-12", fatti:[] }) }] }] };
+  const orologio = new Date("2026-12-12T10:00:00+01:00"), err = [], n0 = errori.length;
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio, storageState:telefono }, "#chiave=" + chiave));
+  await page.locator(".lista-oggi").waitFor(); await tutteOggi(page);
+  const calcola = g => page.evaluate(g => GROWUP_TEST.daSeguireOggi(g), g || null);
+  const di = (l, nome) => l.find(r => r.nome === nome);
+  const li = nome => page.locator(".lista-oggi .oggi-riga", { hasText:nome });
+  // a) il passaggio dal telefono al database
+  await page.waitForTimeout(300); await sync(page);
+  const mie = () => (DB.oggiFatti || []).filter(x => x.segnato_da === U);
+  check(mie().some(x => x.partner_id === id(3) && x.motivo === "fermo" && x.cosa === "fatto" && x.giorno === "2026-12-10")
+    && mie().some(x => x.partner_id === id(6) && x.motivo === "percentuale-9-2026-12" && x.cosa === "visto" && x.giorno === "2026-12-03"),
+    "165: alla prima apertura i Fatto e i giorni dei complimenti del telefono vanno nel database (" + JSON.stringify(mie()) + ")");
+  check(await page.evaluate(() => !Object.keys(localStorage).some(k => /da-seguire|strategia-oggi/.test(k))), "165: poi il telefono non li tiene più");
+  check(!(await li("Franco Fermo").count()) && !(await li("Gino Salito").count()), "165: Franco (segnato il 10) e Gino (visto il 3) restano fuori come prima");
+  check(mie().every(x => Object.keys(x).sort().join() === "cosa,giorno,motivo,partner_id,segnato_da"), "165: nel database solo chi, la persona, il tipo di motivo, la cosa e il giorno");
+  // b) il primo ordine: torna l'ultimo giorno, il 17 dicembre
+  await li("Bea Ordine").locator("button[data-act=ds-fatto]").click();
+  const msg = (await page.locator("#toast .toast span").innerText()).trim();
+  check(msg === "Fatto. Te lo ricordo l'ultimo giorno, il 17 dicembre, o prima se arriva una mappa nuova.", "165: il messaggio con la data vera (" + msg + ")");
+  check(!(await li("Bea Ordine").count()), "165: Fatto: Bea esce dalla lista");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "165: a 360 px niente esce di lato");
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120);
+    await page.screenshot({ path:S + `/e2e/165-fatto-ordine-${tema}.png` }); }
+  await page.emulateMedia({ colorScheme:"light" });
+  check(!di(await calcola("2026-12-16"), "Bea Ordine"), "165: il 16 dicembre Bea non c'è");
+  const d17 = di(await calcola("2026-12-17"), "Bea Ordine");
+  check(d17 && d17.k === "ordine" && /oggi è l'ultimo giorno$/.test(d17.motivo), "165: il 17 dicembre, l'ultimo giorno, torna (" + (d17 && d17.motivo) + ")");
+  const f17 = await page.evaluate(() => GROWUP_TEST.segnaFattoDaSeguire(GROWUP_TEST.daSeguireOggi("2026-12-17").find(r => r.nome === "Bea Ordine"), "2026-12-17").testo);
+  check(f17 === "Fatto." && !di(await calcola("2026-12-17"), "Bea Ordine"), "165: Fatto l'ultimo giorno: «Fatto.» e non torna più (" + f17 + ")");
+  const d18 = di(await calcola("2026-12-18"), "Bea Ordine");
+  check(!d18 || d18.k !== "ordine", "165: dopo la scadenza il motivo del primo ordine in attesa non torna mai");
+  // un complimento: «Fatto.» e mai più; Annulla lo rimette e toglie la riga dal database
+  await page.waitForTimeout(5200);
+  await li("Lia Lanciata").locator("button[data-act=ds-fatto]").click();
+  check((await page.locator("#toast .toast span").innerText()).trim() === "Fatto.", "165: complimento: «Fatto.», senza «torna tra…»");
+  await page.click("#toast button[data-act=annulla]"); await page.waitForTimeout(300); await sync(page);
+  check(await li("Lia Lanciata").count() === 1 && !mie().some(x => x.partner_id === id(4) && x.cosa === "fatto"), "165: Annulla la rimette e la toglie dal database");
+  await li("Lia Lanciata").locator("button[data-act=ds-fatto]").click(); await page.waitForTimeout(300);
+  check(!di(await calcola("2026-12-14"), "Lia Lanciata") && !di(await calcola("2026-12-16"), "Lia Lanciata"), "165: il complimento non torna più");
+  // «Non aggiorna»: 7 giorni (Franco segnato il 10 torna il 17)
+  check(!di(await calcola("2026-12-16"), "Franco Fermo") && di(await calcola("2026-12-17"), "Franco Fermo"), "165: «Non aggiorna»: torna dopo 7 giorni, come prima");
+  check(await page.evaluate(() => GROWUP_TEST.testoFatto([{ k:"fermo" }], "2026-12-12")) === "Fatto. Torna tra 7 giorni, o prima se c'è una novità.", "165: «Non aggiorna»: il messaggio di prima");
+  // vicino alla soglia: negli ultimi 10 giorni, fino all'ultimo del mese
+  const ivo = di(await calcola("2026-12-25"), "Ivo Vicino");
+  check(ivo && ivo.k === "traguardo-9-2026-12", "165: il 25 Ivo è vicino al 9% (" + (ivo && ivo.k) + ")");
+  const f25 = await page.evaluate(() => GROWUP_TEST.segnaFattoDaSeguire(GROWUP_TEST.daSeguireOggi("2026-12-25").find(r => r.nome === "Ivo Vicino"), "2026-12-25").testo);
+  check(f25 === "Fatto. Te lo ricordo l'ultimo giorno del mese, il 31 dicembre, o prima se arriva una mappa nuova.", "165: vicino alla soglia: il messaggio con l'ultimo del mese (" + f25 + ")");
+  check(!di(await calcola("2026-12-30"), "Ivo Vicino") && di(await calcola("2026-12-31"), "Ivo Vicino"), "165: vicino alla soglia: torna il 31, l'ultimo giorno del mese");
+  await page.evaluate(() => GROWUP_TEST.segnaFattoDaSeguire(GROWUP_TEST.daSeguireOggi("2026-12-31").find(r => r.nome === "Ivo Vicino"), "2026-12-31"));
+  check(!di(await calcola("2026-12-31"), "Ivo Vicino"), "165: vicino alla soglia: Fatto il 31 non torna più");
+  // «La aiuti»: per oggi; una linea «! Vicina»: fino all'ultimo del mese
+  const aiuta = await page.evaluate(([a, b]) => { const T = GROWUP_TEST, t = T.segnaFattoDaSeguire({ id:a, fatti:[{ k:"aiuta" }] }, "2026-12-12").testo;
+    T.segnaFattoDaSeguire({ id:b, fatti:[{ k:"linea-2026-12", scade:"2026-12-31" }] }, "2026-12-24");
+    return [t, T.nascostoDaFatto(a, "aiuta", null, "2026-12-12"), T.nascostoDaFatto(a, "aiuta", null, "2026-12-13"),
+      T.nascostoDaFatto(b, "linea-2026-12", "2026-12-31", "2026-12-30"), T.nascostoDaFatto(b, "linea-2026-12", "2026-12-31", "2026-12-31")]; }, [id(3), id(6)]);
+  check(JSON.stringify(aiuta) === JSON.stringify(["Fatto per oggi.", true, false, true, false]), "165: «La aiuti» per oggi, «! Vicina» fino all'ultimo del mese (" + JSON.stringify(aiuta) + ")");
+  // una mappa nuova che cambia l'esito: Bea con il primo ordine torna subito, con il complimento
+  const bea = await page.evaluate(id => { const { st, daSeguireOggi } = GROWUP_TEST;
+    st.primiOrdini.set(id, { partner_id:id, mese:"2026-12-01", vpp:60, dati_al:new Date().toISOString() }); return daSeguireOggi().find(r => r.id === id); }, id(2));
+  check(bea && bea.k === "primo-ordine" && bea.tipo === "complimento", "165: una mappa nuova che cambia l'esito: Bea torna subito (" + (bea && bea.k) + ")");
+  await sync(page); await ctx.close();
+  // da un altro telefono (memoria vuota): Bea e Lia restano fuori, Franco anche
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio }, "#chiave=" + chiave));
+  await page.locator(".lista-oggi").waitFor(); await tutteOggi(page);
+  check(!(await li("Bea Ordine").count()) && !(await li("Lia Lanciata").count()) && !(await li("Franco Fermo").count()), "165: da un altro telefono i Fatto valgono uguali");
+  await ctx.close();
+  // l'upline (R) non vede i Fatto di Ugo: nel suo database finto non ci sono righe sue
+  check(!(DB.oggiFatti || []).some(x => x.segnato_da !== U && String(x.partner_id).startsWith("a1650000")), "165: le righe sono solo di chi segna");
+  err.push(...errori.slice(n0));
+  check(!err.length, "165: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  DB.partners = DB.partners.filter(p => !String(p.id).startsWith("a1650000"));
+  DB.numeri = DB.numeri.filter(x => !String(x.partner_id).startsWith("a1650000"));
+  DB.obiettivi = DB.obiettivi.filter(o => !String(o.partner_id).startsWith("a1650000"));
+  DB.oggiFatti = (DB.oggiFatti || []).filter(x => x.segnato_da !== U);
 }
 
 await browser.close();

@@ -14,6 +14,8 @@
     return p && !p.bloccato_il ? p : null; };
   const pub = p => { if(!p) return null; const c = Object.assign({}, p); delete c.chiave; return c; };
   const salva = () => { window.__DBOUT = db; };
+  /* 085: l'elenco fisso dei motivi di oggi_fatti (lo stesso controllo del database) */
+  const MOTIVI_FATTO = /^(obiettivo|incontro|incontro-oggi|pn-incontro|pn-incontro-oggi|ordine|ordine-non-fatto|ordine-sotto|primo-ordine|primo-ordine-sotto|fermo|partenza|aiuta|traguardo-[0-9]{1,2}-[0-9]{4}-[0-9]{2}|percentuale-[0-9]{1,2}-[0-9]{4}-[0-9]{2}|linea-[0-9]{4}-[0-9]{2})$/;
   /* come nel database (033): vedo me e, nella mia downline, chi è nella mappa: le persone senza app (di chiunque le abbia
      importate) e chi usa l'app confermato da un report. Chi è "in attesa" (confermato_il === null) resta solo suo. */
   const sotto = id => db.partners.filter(p => p.sponsor_id === id).flatMap(p => [p].concat(sotto(p.id)));
@@ -728,6 +730,21 @@
     annullaIscrizione: async partner_id => { const io = mio(); if(!io) throw new Error("non_autenticato");
       const p = db.partners.find(x => x.id === partner_id);
       if(p && p.id !== io.id && vedo(io, p)) db.iscrizioniPagate = (db.iscrizioniPagate || []).filter(x => x.partner_id !== partner_id); salva(); },
+    /* 085: i «Fatto» della scheda Oggi: righe solo di chi segna; si segna solo la propria downline (o chi si è invitato), mai
+       sé stessi; il motivo solo dall'elenco fisso; si cambia solo il giorno */
+    oggiFatti: async () => { const io = mio(); if(!io) throw new Error("non_autenticato");
+      return (db.oggiFatti || []).filter(x => x.segnato_da === io.id).map(x => { const c = Object.assign({}, x); delete c.segnato_da; return c; }); },
+    segnaOggiFatto: async r => { const io = mio(); if(!io) throw new Error("non_autenticato");
+      const p = db.partners.find(x => x.id === r.partner_id);
+      if(!p || p.id === io.id || !(vedo(io, p) || p.invitato_da === io.id)) throw new Error("new row violates row-level security policy");
+      if(!MOTIVI_FATTO.test(r.motivo || "") || !["fatto", "visto"].includes(r.cosa) || !/^\d{4}-\d{2}-\d{2}$/.test(r.giorno || "")) throw new Error("check constraint");
+      if((db.oggiFatti || []).some(x => x.segnato_da === io.id && x.partner_id === r.partner_id && x.motivo === r.motivo && x.cosa === r.cosa)) throw new Error("duplicate key");
+      db.oggiFatti = (db.oggiFatti || []).concat([{ segnato_da:io.id, partner_id:r.partner_id, motivo:r.motivo, cosa:r.cosa, giorno:r.giorno }]); salva(); },
+    cambiaOggiFatto: async r => { const io = mio(); if(!io) throw new Error("non_autenticato");
+      const x = (db.oggiFatti || []).find(x => x.segnato_da === io.id && x.partner_id === r.partner_id && x.motivo === r.motivo && x.cosa === r.cosa);
+      if(x) x.giorno = r.giorno; salva(); },
+    togliOggiFatto: async r => { const io = mio(); if(!io) throw new Error("non_autenticato");
+      db.oggiFatti = (db.oggiFatti || []).filter(x => !(x.segnato_da === io.id && x.partner_id === r.partner_id && x.motivo === r.motivo && x.cosa === r.cosa)); salva(); },
     numeriPersone: async pid => { const io = mio(), t = db.partners.find(p => p.id === pid);
       if(!t || !vedo(io, t)) throw new Error("non_autorizzato");
       const l = (db.persone || []).filter(x => x.proprietario === pid), m = new Date().toISOString().slice(0, 7);
