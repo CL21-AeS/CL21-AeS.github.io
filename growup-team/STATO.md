@@ -4,6 +4,27 @@ Ultimo aggiornamento: 12 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## Il giro dei sei punti del 12 dicembre 2026: com'è finita
+
+- **Uniti**: punto 1 (PR 319, v192, migrazione 083), punto 2 (PR 320, v193), punto 3 (PR 321, v194, migrazione 084), punto 4
+  (PR 322, v195, migrazione 085), punto 6 (PR 323, v196). App online: **v196**. Migrazioni applicate al database vero: 083, 084,
+  085 (con i loro script `_togli`, RLS e controlli in `tests_rls.sql`). Controllo di sicurezza prima dei punti 1, 3 e 4: nessun
+  problema da correggere.
+- **Punto 5 (la qualifica nello storico) fermo: serve una scelta di Stefano.** La regola F dice «la qualifica viene solo dalla
+  colonna della mappa di quel mese», ma la mappa Amway **non ha una colonna con la qualifica**: «Qualifica Amway Partner» è il
+  livello di profondità (1 = chi scarica, 2 = i frontali…) e c'è solo «Percentuale di bonus». Oggi la qualifica di ogni mese la
+  calcola l'app (`qualificaDa`: la tabella dei requisiti fino ad Argento sui VP della mappa), e da quando nell'anno fiscale ci sono
+  3 mesi da Argento (038, `mesi_qualifica`) la sostituisce con la qualifica annuale (`qualificaPY`: Oro). Settembre e ottobre al
+  21% risultano «Bronze Foundation 12%» perché nella mappa i VP di gruppo escludono le linee qualificate e restano sotto i 10.000
+  dell'Argento della tabella; da novembre i 3 mesi da Argento danno «Oro». Lo stesso calcolo è usato in `storicoMappe` (la
+  fotografia dei mesi chiusi e il percorso). Reimportare le mappe di settembre e ottobre è sicuro (risponde «già presente: nessuna
+  novità», 076, e non tocca struttura né mesi successivi) ma non cambierebbe niente: la qualifica non viene dal file.
+  Opzioni da far scegliere a Stefano: mostrare solo la percentuale della mappa; un nome dalla sola percentuale del mese (21% →
+  «Argento 21%») senza qualifica annuale nello storico mensile; togliere la riga «Qualifica»; leggere un'altra colonna se il file
+  Amway completo ne ha una.
+- **Altre cose aperte da chiedere**: la scheda Oggi dei Valenti con un appuntamento in cima supera la schermata e mezza (sezione
+  141, già prima); l'avviso sui dati di salute vicino alla nota del perché («da decidere»).
+
 ## Il motivo dell'appuntamento si legge tutto (12 dicembre 2026, punto 6 di Stefano, app v196)
 
 **Il problema**: nella scheda di una persona in Lista il riquadro «In agenda» tagliava il motivo con «…» («WhatsApp · fissare il
