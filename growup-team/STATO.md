@@ -4,6 +4,22 @@ Ultimo aggiornamento: 12 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## Lo scorrimento di lato che si fermava (12 dicembre 2026, punto 2 di Stefano, app v193)
+
+**Il problema**: nell'analisi del partner (scheda → analisi), dopo uno scorrimento all'inizio, lo scorrimento verso destra
+smetteva di funzionare. **La causa** (riprodotta con i tocchi veri di Chrome a 360 px): aprendo l'analisi l'app chiede i
+numeri e poi, a parte, i report degli ultimi 24 mesi per «la linea più forte», che sul telefono arrivano dopo qualche secondo.
+Quando arrivano, la pagina si ridisegna da capo: la tabella che si stava scorrendo veniva sostituita da una nuova, tornava
+all'inizio e il resto del gesto non faceva più niente (nel test: 10, 35, poi 0). Lo stesso poteva succedere a «Come
+arrivarci» e a «La tua struttura reale» con qualsiasi ridisegno.
+**La correzione** (`app.js`, vicino a `render`): con un dito sullo schermo la pagina non si ridisegna, il ridisegno arriva
+appena il dito si alza (al massimo dopo 4 secondi); ridisegnando la stessa pagina le tabelle e le righe che scorrono di lato
+restano dove erano invece di tornare all'inizio (`SCORRONO_DI_LATO`). Aprendo una pagina si parte sempre da sinistra, come prima.
+**Test**: sezione 163 nuova, con i tocchi veri di Chrome a 360 px: analisi (con la linea più forte che arriva a metà del
+gesto), «Come arrivarci» nella scheda, «La tua struttura reale»: fino ai due bordi e oltre, poi nell'altro senso; un ridisegno a
+metà gesto e uno dopo. Senza la correzione il test fallisce. Anteprime `163-analisi-scorre-light/dark.png`.
+**Per tornare indietro**: Revert della PR.
+
 ## «Ha pagato l'iscrizione» (12 dicembre 2026, punto 1 di Stefano, app v192, migrazione 083)
 
 **Il concetto** (decisione A di Stefano): il primo ordine va sempre fatto; i 30 giorni servono solo per non pagare i 40 € di

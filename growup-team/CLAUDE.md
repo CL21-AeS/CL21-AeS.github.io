@@ -100,6 +100,10 @@
   aperte da Oggi hanno in cima «‹ Oggi», che riporta a Oggi allo stesso punto (`st.personaDa`, `tornaPersona`, 11 dicembre 2026).
   **Uno scorrimento di lato dentro un elemento che scorre non fa mai scattare i gesti dell'app** (`scorreDiLato`): ogni nuova
   tabella o riga che scorre di lato è già coperta, senza `data-no-swipe`.
+  **Con un dito sullo schermo la pagina non si ridisegna** (12 dicembre 2026, punto 2): un ridisegno che arriva da solo (dati
+  caricati dopo) aspetta che il dito si alzi (`ditoSulloSchermo`, al massimo 4 secondi); ridisegnando la stessa pagina le tabelle
+  e le righe che scorrono di lato (`SCORRONO_DI_LATO`) restano dove erano. Una nuova riga che scorre di lato con una classe
+  diversa va aggiunta a `SCORRONO_DI_LATO`.
 - **L'appuntamento in cima a Io** (4 dicembre 2026): un appuntamento di oggi con l'ora (Lista o Clienti) sale in cima quando parte
   il suo promemoria (tra 30 minuti e 2 ore prima), resta in cima a ora passata finché non si tocca Fatto o Più tardi; prima, una
   riga grigia sopra «La prossima cosa». Motivo neutro, mai la stessa persona due volte. Una sola regola: `appuntamentoOggi()`.
