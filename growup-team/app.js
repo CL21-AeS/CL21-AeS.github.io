@@ -2934,7 +2934,7 @@ function vociOggi(){
   const d = daFare();
   /* i clienti messi in agenda per oggi (o rimasti indietro) entrano con il loro «per cosa»; gli altri da sentire come prima */
   const cliAgenda = clientiTutti().filter(p => !p.nascosta_io && inAgenda(p) && p.prossima_data <= oggi())
-    .sort(perGiornoEOra).map(p => ({ k:"cliente", p, motivo:testoProssima(p) }));
+    .sort(perGiornoEOra).map(p => ({ k:"cliente", p, motivo:testoProssima(p, true), nota:notaDi(p) }));
   const gia = new Set(cliAgenda.map(x => x.p.id));
   return { oggi:d.ritardo.concat(d.oggi).map(p => ({ k:"lista", p })).concat(cliAgenda)
       .concat(clientiDaSentireOggi().filter(x => !gia.has(x.p.id)).map(x => ({ k:"cliente", p:x.p, motivo:x.motivo }))),
@@ -2942,13 +2942,13 @@ function vociOggi(){
 }
 function motivoVoce(x){
   if(x.k === "cliente") return x.motivo;
-  if(inAgenda(x.p)) return esc(testoProssima(x.p));
+  if(inAgenda(x.p)) return esc(testoProssima(x.p, true));   // la nota va sotto (notaDi)
   const p = x.p, ritardo = p.prossima_data < oggi();
-  return `${ritardo ? `In ritardo ${prepGiorno(p.prossima_data, "dal")}` : esc(testoProssima(p))} · ${azioneDi(p)}`;
+  return `${ritardo ? `In ritardo ${prepGiorno(p.prossima_data, "dal")}` : esc(testoProssima(p, true))} · ${azioneDi(p)}`;
 }
 function rigaCliente(x){
   return `<li class="su-io"><button class="persona" data-act="apri-cliente" data-id="${esc(x.p.id)}">
-      <span class="grow"><b>${esc(x.p.nome)}</b> <span class="pill mini tag tag-cliente">Cliente</span><br><span class="small${inAgenda(x.p) ? " agenda-testo" : ""}">${esc(x.motivo)}</span></span></button>
+      <span class="grow"><b>${esc(x.p.nome)}</b> <span class="pill mini tag tag-cliente">Cliente</span><br><span class="small${inAgenda(x.p) ? " agenda-testo" : ""}">${esc(x.motivo)}${vNotaAgenda(x.nota)}</span></span></button>
       <button class="x" data-act="togli-da-io" data-id="${esc(x.p.id)}" aria-label="Togli ${esc(x.p.nome)} dalla scheda Oggi">×</button></li>`;
 }
 function vOggiLista(){
@@ -6000,13 +6000,19 @@ function aperta(p){ return !p.esito || p.esito === "non_ora"; }
 function passoProposto(p){
   return p.esito ? "nota" : { lista:"contatto", contattato:"invito", invitato:"piano", piano:"followup", followup:"chiusura" }[p.fase] || "contatto";
 }
-function testoProssima(p){
+/* senzaNota: la nota va sotto, intera (punto 6, 12 dicembre 2026: notaDi e .nota-agenda) */
+function testoProssima(p, senzaNota){
   if(!p.prossima_data) return "";
   const g = giorniTra(oggi(), p.prossima_data);
   /* «Oggi» e «Domani» bastano, senza la data (27 novembre 2026, scelta di Stefano: il testo stava su due righe a 360 px) */
   return `${g < 0 ? "In ritardo · " + dataIt(p.prossima_data) : g === 0 ? "Oggi" : g === 1 ? "Domani" : dataIt(p.prossima_data)}${p.prossima_ora ? " · " + String(p.prossima_ora).slice(0, 5) : ""}${
-    p.prossima_come ? " · " + nomeCome(p.prossima_come).toLowerCase() : ""}${p.prossima_per ? " · " + nomePer(p.prossima_per).toLowerCase() : ""}${p.prossima_nota ? " · " + p.prossima_nota : ""}`;
+    p.prossima_come ? " · " + nomeCome(p.prossima_come).toLowerCase() : ""}${p.prossima_per ? " · " + nomePer(p.prossima_per).toLowerCase() : ""}${p.prossima_nota && !senzaNota ? " · " + p.prossima_nota : ""}`;
 }
+/* Il motivo dell'appuntamento si legge sempre tutto (12 dicembre 2026, punto 6 e decisione E di Stefano; «motivo sempre
+   leggibile» del 9 dicembre): ovunque compare un appuntamento (schede di Lista e Clienti, Oggi, l'appuntamento in cima,
+   «Prossimi 7 giorni») sulla prima riga tipo e scopo, sotto la nota intera, che va a capo su più righe: mai tagliata. */
+function notaDi(p){ return p && p.prossima_data && p.prossima_nota ? String(p.prossima_nota) : ""; }
+function vNotaAgenda(nota){ return nota ? `<span class="nota-agenda">${esc(nota)}</span>` : ""; }
 /* A 360 px il testo intero dell'appuntamento andava a capo (27 novembre 2026, scelta di Stefano): nella riga della Lista e dei
    Clienti solo quando e per cosa; nella scheda, in grassetto quando e sotto, piccolo, come, per cosa e nota. Se non ci sta,
    i puntini (classe .una-riga). «Oggi», «Domani», «2 dicembre», con l'ora se c'è; «In ritardo · 24 novembre» senza l'ora. */
@@ -6020,15 +6026,16 @@ function quandoAgenda(p){
 /* «Domani · 18:30 · fissare il piano» (la riga); in ritardo «In ritardo · follow-up» (la data è nella scheda) */
 function rigaAgenda(p){ return [p.prossima_data && p.prossima_data < oggi() ? "In ritardo" : quandoAgenda(p),
   p.prossima_per ? nomePer(p.prossima_per).toLowerCase() : ""].filter(Boolean).join(" · "); }
-/* «WhatsApp · fissare il piano · nota» (sotto il quando, nella scheda) */
-function dettagliAgenda(p){ return [p.prossima_come ? nomeCome(p.prossima_come) : "", p.prossima_per ? nomePer(p.prossima_per).toLowerCase() : "", p.prossima_nota || ""].filter(Boolean).join(" · "); }
+/* «WhatsApp · fissare il piano» (tipo e scopo, sotto il quando, nella scheda); la nota va sotto, intera */
+function dettagliAgenda(p){ return [p.prossima_come ? nomeCome(p.prossima_come) : "", p.prossima_per ? nomePer(p.prossima_per).toLowerCase() : ""].filter(Boolean).join(" · "); }
 /* «Non ora · 25 febbraio»: il giorno in cui risentirlo (scelto chiudendo), se no la data in agenda */
 function risentiDi(p){ const m = /^da risentire il (.+)$/.exec(p.prossima_nota || ""); return m ? m[1] : p.prossima_data ? dataIt(p.prossima_data) : ""; }
-/* il riquadro «In agenda» della scheda (Lista e Clienti): quando in grassetto, sotto i dettagli; la × lo toglie */
+/* il riquadro «In agenda» della scheda (Lista e Clienti): quando in grassetto; sotto tipo e scopo, e sotto ancora la nota
+   intera, che va a capo (punto 6); la × lo toglie */
 function testoAgendaScheda(p, togli){
-  const d = dettagliAgenda(p);
+  const d = dettagliAgenda(p), n = notaDi(p);
   return `<span class="row prossima-testo" style="gap:6px;align-items:center"><b class="grow una-riga${inAgenda(p) ? " agenda-testo" : ""}">${esc(quandoAgenda(p))}</b>
-        ${togli}</span>${d ? `<span class="small prossima-dettagli una-riga">${esc(d)}</span>` : ""}`;
+        ${togli}</span>${d ? `<span class="small prossima-dettagli">${esc(d)}</span>` : ""}${n ? `<span class="small prossima-nota">${esc(n)}</span>` : ""}`;
 }
 /* Su Io, come promemoria: tutte le persone con cui è iniziato un percorso (da Contattato in poi), aperte o "Non ora"
    con una data, tranne quelle che ho tolto da Io. Prima chi ha una data (in ritardo, oggi, prossimi giorni), poi le altre. */
@@ -6100,11 +6107,13 @@ function azioneAppuntamento(p){
 const MOTIVO_CIMA = { contatto:"Per il contatto", contatto_persona:"Per il contatto di persona", fissare_piano:"Per fissare il piano",
   piano:"Per il piano", followup:"Per il follow-up", consegna:"Per la consegna", riordino:"Per il riordino",
   come_trovato:"Per sapere come va con il prodotto", far_provare:"Per far provare un prodotto", auguri:"Per gli auguri" };
-function motivoAppuntamento(p){
+/* lo scopo da solo («Per fissare il piano»); nel blocco in cima la nota va sotto, intera (punto 6) */
+function scopoAppuntamento(p){
   let m = MOTIVO_CIMA[p.prossima_per] || "";
   if(p.prossima_per === "come_trovato" && p.esito === "cliente"){ const v = verificaDi(p); if(v && v.nuovi[0]) m = `Per sapere come va con ${v.nuovi[0].nome}`; }
-  return [m, p.prossima_nota || ""].filter(Boolean).join(" · ");
+  return m;
 }
+function motivoAppuntamento(p){ return [scopoAppuntamento(p), p.prossima_nota || ""].filter(Boolean).join(" · "); }
 /* «Tra 10 minuti», «Tra 1 ora e 20 minuti», «Adesso», «Era alle 10» */
 function quandoCima(c){
   if(c.stato === "adesso") return "Adesso";
@@ -6121,7 +6130,7 @@ function vAppuntamentoCima(c){
       <button class="x" data-act="togli-da-io" data-id="${esc(p.id)}" aria-label="Togli ${esc(p.nome)} dalla scheda Oggi">×</button></div>
     <button class="prossima-titolo" data-act="${kc ? "apri-cliente" : "apri-persona"}" data-id="${esc(p.id)}"${attrPerche("Oggi", "", esc([alleOra(p.prossima_ora), motivo].filter(Boolean).join(" · ")), "agenda")}>${esc(titolo)}
       <span class="pill mini tag tag-${kc ? "cliente" : "lista"}">${kc ? "Cliente" : "Lista"}</span></button>
-    ${motivo ? `<p class="small motivo-cima" style="margin:0">${esc(motivo)}</p>` : ""}
+    ${motivo ? `<p class="small motivo-cima" style="margin:0">${esc(scopoAppuntamento(p))}${scopoAppuntamento(p) ? vNotaAgenda(notaDi(p)) : esc(notaDi(p))}</p>` : ""}
     <div class="prossima-azioni">
       ${inAgenda(p) ? `<button class="btn primary" data-act="agenda-fatto" data-id="${esc(p.id)}">Fatto</button>`
         : `<button class="btn primary" data-act="prossima-fatto" data-k="${kc ? "cliente" : "lista"}" data-id="${esc(p.id)}">${kc ? "Apri" : "Segna il passo"}</button>`}
@@ -9340,7 +9349,7 @@ function motivoAzione(a, p){
     if(p.fase !== "lista" || p.esito) return "";
     /* solo l'azione da fare (scelta di Stefano): in agenda l'appuntamento, altrimenti «Da contattare»; niente data né
        giorni in lista (quelli stanno nella Lista) */
-    return p.prossima_data ? esc(testoProssima(p)) : "Da contattare";
+    return p.prossima_data ? esc(testoProssima(p, true)) : "Da contattare";   // la nota va sotto (notaDi)
   }
   if(a.tipo === "followup"){
     /* lo stesso testo della lista di oggi (motivoVoce); in agenda il suo «per cosa» */
@@ -9372,7 +9381,7 @@ function vOggiPerTe(){
       const p = persona(a.id); if(!p || !p.nome) return "";
       const m = motivoAzione(a, p);
       testo = `<button class="btn link" style="padding:0;min-height:0" data-act="${a.tipo === "cliente" ? "apri-cliente" : "apri-persona"}" data-id="${esc(a.id)}">${esc(p.nome)}</button>${
-        m ? `<br><span class="small motivo-oggi">${m}</span>` : ""}`;
+        m ? `<br><span class="small motivo-oggi">${m}${a.tipo !== "cliente" ? vNotaAgenda(notaDi(p)) : ""}</span>` : ""}`;
     } else if(a.tipo === "vp") testo = `Mancano ${num(a.manca)} VP al tuo obiettivo del mese${a.mappa ? ` (mappa ${esc(delGiorno(a.mappa))})` : ""} ·
       <button class="btn link" style="padding:0;min-height:0" data-act="apri-bozze">apri Le mie bozze</button>`;
     else if(a.tipo === "formazione") testo = "15 minuti: un audio o 10 pagine di un libro";
@@ -9384,8 +9393,8 @@ function vOggiPerTe(){
      ripetere chi è già nelle azioni, in cima o nella riga grigia (4 dicembre 2026: l'appuntamento in cima, vAppuntamentoCima) */
   const v = vociOggi(), ap = appuntamentoOggi(v.oggi), d = daFare();
   const gia = new Set((g.azioni || []).filter(a => a.id).map(a => a.id).concat([...ap.ids]));
-  const anche = v.oggi.filter(x => !gia.has(x.p.id)).map(x => x.k === "cliente" ? { p:x.p, cliente:true, etichetta:"Cliente", motivo:x.motivo }
-    : { p:x.p, tipo:"followup", cliente:false, etichetta:x.p.prossima_data < oggi() ? "Follow-up · in ritardo" : "Follow-up · oggi", motivo:testoProssima(x.p) });
+  const anche = v.oggi.filter(x => !gia.has(x.p.id)).map(x => x.k === "cliente" ? { p:x.p, cliente:true, etichetta:"Cliente", motivo:x.motivo, nota:x.nota || "" }
+    : { p:x.p, tipo:"followup", cliente:false, etichetta:x.p.prossima_data < oggi() ? "Follow-up · in ritardo" : "Follow-up · oggi", motivo:testoProssima(x.p, true), nota:notaDi(x.p) });
   /* le azioni: chi è in cima o nella riga grigia non si ripete (torna con ✓ quando è fatto), e una persona una volta sola */
   const viste = new Set(), azioni = (g.azioni || []).filter(a => !a.id || (!ap.ids.has(a.id) && !viste.has(a.id) && viste.add(a.id)));
   const altri = d.presto.length + d.corso.length;
@@ -9397,7 +9406,7 @@ function vOggiPerTe(){
     <p class="small" style="margin:8px 0 0"><b>Oggi: ${r.fatte} su ${g.proposte} fatte</b>${serie >= 2 ? ` · da ${serie} giorni di fila almeno metà delle azioni` : ""}</p>
     ${anche.length ? `<div class="blocco-numeri anche"><h3>Anche da sentire</h3>
       <ul class="persone">${anche.map(x => `<li class="su-io"><button class="persona" data-act="${x.cliente ? "apri-cliente" : "apri-persona"}" data-id="${esc(x.p.id)}">
-        <span class="grow"><span class="tipo-oggi">${esc(x.etichetta)}</span><br><b>${esc(x.p.nome)}</b>${x.motivo ? `<br><span class="small">${esc(x.motivo)}</span>` : ""}</span></button>
+        <span class="grow"><span class="tipo-oggi">${esc(x.etichetta)}</span><br><b>${esc(x.p.nome)}</b>${x.motivo ? `<br><span class="small">${esc(x.motivo)}${vNotaAgenda(x.nota)}</span>` : ""}</span></button>
         <button class="x" data-act="togli-da-io" data-id="${esc(x.p.id)}" aria-label="Togli ${esc(x.p.nome)} dalla scheda Oggi">×</button></li>`).join("")}</ul></div>` : ""}
     ${altri ? `<button class="riga-apri" data-act="guida-vai" data-dove="lista"><span class="grow">${altri === 1 ? "Un'altra persona in corso" : `Altri ${altri} in corso`} nella Lista</span>
       <span class="fr" aria-hidden="true">›</span></button>` : ""}
@@ -9439,9 +9448,9 @@ function righeOggi(){
   const spunta = (p, k) => `<button class="spunta-oggi" data-act="${inAgenda(p) ? "agenda-fatto" : "prossima-fatto"}" data-k="${k}" data-id="${esc(p.id)}" aria-label="Fatto: ${esc(p.nome)}"></button>`;
   /* le azioni di sempre: Fatto (o Segna il passo / Apri per i clienti) e la × «Togli dalla scheda Oggi» */
   const togli = p => `<button class="x" data-act="togli-da-io" data-id="${esc(p.id)}" aria-label="Togli ${esc(p.nome)} dalla scheda Oggi">×</button>`;
-  const lista = (p, cat, motivo) => ({ id:p.id, cat, nome:p.nome, tag:["Lista", "tag tag-lista"], motivo, apri:{ act:"apri-persona", id:p.id }, card:p.prossima_data ? "agenda" : "",
+  const lista = (p, cat, motivo) => ({ id:p.id, cat, nome:p.nome, tag:["Lista", "tag tag-lista"], motivo, nota:notaDi(p), apri:{ act:"apri-persona", id:p.id }, card:p.prossima_data ? "agenda" : "",
     azione:spunta(p, "lista") + togli(p) });
-  const cliente = (x, cat, motivo) => ({ id:x.p.id, cat, nome:x.p.nome, tag:["Cliente", "tag tag-cliente"], motivo, apri:{ act:"apri-cliente", id:x.p.id }, card:cardCliente(x.p),
+  const cliente = (x, cat, motivo) => ({ id:x.p.id, cat, nome:x.p.nome, tag:["Cliente", "tag tag-cliente"], motivo, nota:x.nota || "", apri:{ act:"apri-cliente", id:x.p.id }, card:cardCliente(x.p),
     azione:spunta(x.p, "cliente") + togli(x.p) });
   /* 1. in ritardo: chi ha una data passata, e gli appuntamenti di oggi con l'ora già passata che non sono in cima */
   const passati = new Set(appuntamentiConOra(v.oggi).filter(x => x.stato === "passato").map(x => x.p.id));
@@ -9449,7 +9458,7 @@ function righeOggi(){
     const p = x.p, ritardo = p.prossima_data && p.prossima_data < oggi(), oraPassata = passati.has(p.id);
     if(!ritardo && !oraPassata) continue;
     const quando = ritardo ? `In ritardo ${prepGiorno(p.prossima_data, "dal")}` : alleOra(p.prossima_ora).replace(/^A/, "Era a");
-    metti(x.k === "cliente" ? cliente(x, 1, [quando, x.motivo].filter(Boolean).join(" · ")) : lista(p, 1, `${esc(quando)} · ${esc(azioneDi(p))}`));
+    metti(x.k === "cliente" ? cliente(x, 1, esc([quando, x.motivo].filter(Boolean).join(" · "))) : lista(p, 1, `${esc(quando)} · ${esc(azioneDi(p))}`));
   }
   /* 2. il gruppo: i motivi di «Da seguire oggi» (non i complimenti), le persone che aiuti, le linee vicine alla soglia */
   let ds = [], b = null;
@@ -9472,7 +9481,7 @@ function righeOggi(){
     const persona = id => (st.persone || []).find(x => x.id === id) || null;
     const azioni = (g.azioni || []).filter(a => a.id && (a.tipo === "cliente" || a.tipo === "contatto" || a.tipo === "followup"));
     const riga = a => { const p = persona(a.id); if(!p || !p.nome) return null; const fatta = azioneFatta(a), cl = a.tipo === "cliente";
-      return { id:p.id, cat:cl ? 3 : 4, nome:p.nome, tag:cl ? ["Cliente", "tag tag-cliente"] : [SEGUIMI_TIPI[a.tipo], "tag tag-lista"], motivo:motivoAzione(a, p),
+      return { id:p.id, cat:cl ? 3 : 4, nome:p.nome, tag:cl ? ["Cliente", "tag tag-cliente"] : [SEGUIMI_TIPI[a.tipo], "tag tag-lista"], motivo:motivoAzione(a, p), nota:cl ? "" : notaDi(p),
         apri:{ act:cl ? "apri-cliente" : "apri-persona", id:p.id }, fatta, card:cl ? cardCliente(p) : p.prossima_data ? "agenda" : "",
         azione:`<span class="spunta-oggi${fatta ? " si" : ""}" aria-label="${fatta ? "Fatto" : "Da fare"}">${fatta ? "✓" : ""}</span>` }; };
     for(const a of azioni.filter(a => a.tipo === "cliente")){ const r = riga(a); if(r) metti(r); }
@@ -9580,9 +9589,9 @@ function scorriPerche(){
 }
 function rigaOggi(r){
   return `<li class="oggi-riga${r.fatta ? " fatta" : ""}" data-cat="${r.cat}" data-id="${esc(r.id)}">
-    <button class="oggi-apri" data-act="${r.apri.act}" data-id="${esc(r.apri.id)}"${r.motivo ? attrPerche("Oggi", r.tag && r.tag[1] === "g" ? "!" : r.tag && r.tag[1] === "v" ? "✓" : "", r.motivo, r.card) : ""}><span class="oggi-nome"><b>${esc(r.nome)}</b>
+    <button class="oggi-apri" data-act="${r.apri.act}" data-id="${esc(r.apri.id)}"${r.motivo ? attrPerche("Oggi", r.tag && r.tag[1] === "g" ? "!" : r.tag && r.tag[1] === "v" ? "✓" : "", r.motivo + (r.nota ? " · " + esc(r.nota) : ""), r.card) : ""}><span class="oggi-nome"><b>${esc(r.nome)}</b>
       ${r.tag ? `<span class="pill mini ${r.tag[1]}">${esc(r.tag[0])}</span>` : ""}</span>
-      ${r.motivo ? `<span class="small oggi-motivo">${r.motivo}</span>` : ""}</button>
+      ${r.motivo ? `<span class="small oggi-motivo">${r.motivo}${vNotaAgenda(r.nota)}</span>` : ""}</button>
     ${r.azione || ""}</li>`;
 }
 /* Le caselle della strategia da costruire («Nuovo in profondità», «Nuova linea frontale»: 9 dicembre 2026, scelta di
@@ -9635,13 +9644,15 @@ Object.assign(AZIONI, { "oggi-tutte"(){ st.oggiTutte = !st.oggiTutte; render(); 
    riepiloghi. Solo fuori dal percorso di partenza (come la lista unica). */
 const GIORNI_CORTI = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
 function giornoCorto(d){ return `${GIORNI_CORTI[new Date(d + "T12:00:00").getDay()]} ${giornoBreve(d)}`; }
+/* tipo e scopo di un appuntamento, per la prima riga del motivo: «WhatsApp · fissare il piano» (senza il tipo: «Fissare il piano») */
+function tipoScopo(p){ const t = dettagliAgenda(p); return t ? t.replace(/^./, c => c.toUpperCase()) : ""; }
 function cosePrevisteIl(d){
   const out = [], ora = t => t ? alleOra(t).replace(/^A/, "a") : "";
   for(const p of personeInCorso()) if(p.prossima_data === d)
-    out.push({ ora:p.prossima_ora || "", quando:ora(p.prossima_ora), nome:p.nome, per:inAgenda(p) ? nomePer(p.prossima_per) : azioneDi(p).replace(/^./, c => c.toUpperCase()), act:"apri-persona", id:p.id, card:"agenda" });
+    out.push({ ora:p.prossima_ora || "", quando:ora(p.prossima_ora), nome:p.nome, per:inAgenda(p) ? tipoScopo(p) : azioneDi(p).replace(/^./, c => c.toUpperCase()), nota:notaDi(p), act:"apri-persona", id:p.id, card:"agenda" });
   for(const p of clientiTutti()){
     if(p.nascosta_io) continue;
-    if(inAgenda(p)){ if(p.prossima_data === d) out.push({ ora:p.prossima_ora || "", quando:ora(p.prossima_ora), nome:p.nome, per:nomePer(p.prossima_per), act:"apri-cliente", id:p.id, card:"agenda" }); continue; }
+    if(inAgenda(p)){ if(p.prossima_data === d) out.push({ ora:p.prossima_ora || "", quando:ora(p.prossima_ora), nome:p.nome, per:tipoScopo(p), nota:notaDi(p), act:"apri-cliente", id:p.id, card:"agenda" }); continue; }
     if(p.non_compra || p.prossima_data > oggi()) continue;
     /* il giorno in cui entra tra i clienti da sentire (prima no: oggi c'è già, e non si ripete) */
     const c = compleannoDi(p), s = statoCliente(p);
@@ -9680,8 +9691,8 @@ function vProssimiSette(){
       const testo = `${esc(giornoCorto(d))} · ${l.length ? plur(l.length, "cosa", "cose") : "niente in agenda"}`;
       return `<li${l.length ? "" : ` class="vuoto"`}>${l.length ? `<button class="sette-giorno" data-act="sette-giorno" data-d="${d}" aria-expanded="${!!su}"><span class="grow">${testo}</span>
         <span class="fr" aria-hidden="true">${su ? "▴" : "▾"}</span></button>` : `<span class="sette-giorno vuoto">${testo}</span>`}
-        ${su ? `<ul class="sette-cose">${l.map(x => `<li><button class="sette-cosa" data-act="${x.act}" data-id="${esc(x.id)}"${attrPerche(giornoCorto(d), x.segno, esc([x.quando, x.per].filter(Boolean).join(" · ")), x.card)}><span class="sette-nome">${x.quando ? `<span class="sette-ora">${esc(x.quando)}</span>` : ""}<b>${esc(x.nome)}</b></span>
-          <span class="small sette-motivo">${esc(x.per)}</span></button></li>`).join("")}</ul>` : ""}</li>`; }).join("")}</ul>` : ""}`;
+        ${su ? `<ul class="sette-cose">${l.map(x => `<li><button class="sette-cosa" data-act="${x.act}" data-id="${esc(x.id)}"${attrPerche(giornoCorto(d), x.segno, esc([x.quando, x.per, x.nota].filter(Boolean).join(" · ")), x.card)}><span class="sette-nome">${x.quando ? `<span class="sette-ora">${esc(x.quando)}</span>` : ""}<b>${esc(x.nome)}</b></span>
+          <span class="small sette-motivo">${esc(x.per)}${vNotaAgenda(x.nota)}</span></button></li>`).join("")}</ul>` : ""}</li>`; }).join("")}</ul>` : ""}`;
 }
 Object.assign(AZIONI, {
   "sette-apri"(){ st.setteAperti = !st.setteAperti; st.setteGiorno = null; render(); },

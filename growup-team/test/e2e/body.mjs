@@ -9069,8 +9069,10 @@ async function tavola(path, ritagli, scuro){
   await foto("Lia: In agenda", ".prossima");
   await scheda("Max Ritardo", `In ritardo · ${giornoMappaIt(dataPiu(-3) + "T12:00:00")}`, "Telefono · follow-up");
   await foto("Max: in ritardo", ".prossima");
-  check(await scheda("Ada Lunga", `${giornoMappaIt(dataPiu(5) + "T12:00:00")} · 18:30`, "Di persona · contatto di persona · portare il catalogo e i campioni della crema"),
-    "117: Ada: la nota lunga finisce con i puntini");
+  check(!(await scheda("Ada Lunga", `${giornoMappaIt(dataPiu(5) + "T12:00:00")} · 18:30`, "Di persona · contatto di persona")), "117: Ada: tipo e scopo sulla prima riga");
+  /* punto 6 (12 dicembre 2026): sotto, la nota intera, che può andare a capo, mai tagliata */
+  check((await page.locator(".prossima .prossima-nota").innerText()).trim() === "portare il catalogo e i campioni della crema"
+    && !(await tagliato(page.locator(".prossima .prossima-nota"))), "117: Ada: sotto la nota intera, senza puntini");
   await foto("Ada: nota lunga", ".prossima");
   // nei Clienti lo stesso
   await allElenco(page, "lista"); await page.click("button[data-sez=clienti]");
@@ -9122,7 +9124,8 @@ async function tavola(path, ritagli, scuro){
     && z.prossima_ora == null && z.prossima_come == null && z.prossima_avviso == null && z.prossima_giorno_prima === false,
     "118: il rinvio salva giorno, «per cosa» (riordino) e nota; niente ora, come o avviso vecchi");
   check(await page.locator(".prossima button[data-act=agenda-fatto]").isVisible()
-    && (await page.locator(".prossima .prossima-dettagli").innerText()).trim() === "riordino · ne ha ancora mezzo flacone", "118: nella scheda è in agenda, con «Fatto»");
+    && (await page.locator(".prossima .prossima-dettagli").innerText()).trim() === "riordino"
+    && (await page.locator(".prossima .prossima-nota").innerText()).trim() === "ne ha ancora mezzo flacone", "118: nella scheda è in agenda, con «Fatto» (sotto la nota intera)");
   await foto("Zeno: la scheda dopo il rinvio", "#app .card >> nth=0");
   await page.click(".prossima button[data-act=agenda-fatto]");
   check(JSON.stringify(await page.locator(".sheet .risposte-agenda button").allInnerTexts()) === JSON.stringify(["Ha riordinato", "Non ora", "Non risponde"]),
@@ -11509,7 +11512,7 @@ const controllaModello = async (pg, chi, vp) => {
   /* l'ora e il nome sulla prima riga, il motivo sotto (9 dicembre 2026) */
   const cose = await due.locator(".sette-cosa").evaluateAll(l => l.map(x => x.querySelector(".sette-nome").innerText.replace(/\s+/g, " ").trim() + " · "
     + x.querySelector(".sette-motivo").innerText.replace(/\s+/g, " ").trim()));
-  check(cose.includes("alle 21 Luigi Brenna · Piano"), "145: l'appuntamento con l'ora, il nome e per cosa (" + cose.join(" / ") + ")");
+  check(cose.includes("alle 21 Luigi Brenna · Di persona · piano"), "145: l'appuntamento con l'ora, il nome e per cosa (" + cose.join(" / ") + ")");
   check(cose.some(x => /^Beppe Usai · Come si è trovato con /.test(x)), "145: il cliente da sentire quel giorno (" + cose.join(" / ") + ")");
   check(cose[0].startsWith("alle "), "145: prima le cose con l'ora");
   check(!/€|VP|obiettiv|%/.test(await lista.locator(".sette-giorni").innerText()), "145: niente numeri, obiettivi o riepiloghi");
@@ -11605,7 +11608,7 @@ const controllaModello = async (pg, chi, vp) => {
   check(await cosa.count() === 1, "148: Maria Antonietta in «Prossimi 7 giorni», tra 3 giorni");
   await cosa.evaluate(e => e.classList.add("prova-148"));
   const s7 = await esamina(".sette-cosa.prova-148", ".sette-nome", ".sette-motivo", ".sette-ora");
-  check(s7.nomeRighe === 1 && s7.sotto && s7.motivoIntero && s7.motivo === "Fissare il piano" && s7.altriUnaRiga && s7.dentro,
+  check(s7.nomeRighe === 1 && s7.sotto && s7.motivoIntero && s7.motivo === "Telefono · fissare il piano" && s7.altriUnaRiga && s7.dentro,
     "148 Prossimi 7 giorni: ora e nome sulla prima riga, il motivo sotto e intero (" + s7.motivo + ")");
   check((await cosa.locator(".sette-nome").innerText()).replace(/\s+/g, " ").trim() === "alle 18:30 " + LUNGO, "148 Prossimi 7 giorni: «alle 18:30» e il nome");
   /* un nome ancora più lungo: si taglia solo il nome, il motivo resta intero */
@@ -11698,7 +11701,7 @@ const controllaModello = async (pg, chi, vp) => {
   await pg.locator(".sette-giorni>li").nth(2).locator("button.sette-giorno").click();
   const giorno = (await pg.locator(".sette-giorni>li").nth(2).locator("button.sette-giorno .grow").innerText()).split(" · ")[0];
   await pg.click(".sette-cosa:has-text('Maria Antonietta')"); await pg.locator("#app .perche-scheda").waitFor(); await pg.waitForTimeout(300);
-  check(await riga() === `${giorno} · alle 18:30 · Fissare il piano`, `149 Prossimi 7 giorni: «${giorno} · alle 18:30 · Fissare il piano» (${await riga()})`);
+  check(await riga() === `${giorno} · alle 18:30 · Telefono · fissare il piano`, `149 Prossimi 7 giorni: «${giorno} · alle 18:30 · Telefono · fissare il piano» (${await riga()})`);
   check(await inVista(".prossima") === "ok", "149 Prossimi 7 giorni: l'agenda in vista");
   check(await pg.evaluate(() => document.documentElement.scrollWidth <= 360), "149: a 360 px niente esce di lato");
   await foto("Prossimi 7 giorni: Maria Antonietta");
@@ -13130,6 +13133,67 @@ const controllaModello = async (pg, chi, vp) => {
   DB.numeri = DB.numeri.filter(x => !String(x.partner_id).startsWith("a1650000"));
   DB.obiettivi = DB.obiettivi.filter(o => !String(o.partner_id).startsWith("a1650000"));
   DB.oggiFatti = (DB.oggiFatti || []).filter(x => x.segnato_da !== U);
+}
+
+// 166. Il motivo dell'appuntamento si legge tutto (12 dicembre 2026, punto 6 di Stefano, decisione E). Telefono al 12 dicembre
+//      alle 17:45. Ovunque compare un appuntamento (in cima a Oggi, nelle righe di Oggi, in «Prossimi 7 giorni», nel riquadro
+//      «In agenda» della scheda della Lista) sulla prima riga tipo e scopo e sotto la nota intera, che va a capo e non è mai
+//      tagliata; nome, etichetta e «Fatto» restano su una riga. Anteprime a 360 px, chiaro e scuro.
+{
+  const id = n => "a1660000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const pid = id(1), chiave = "d6".repeat(16), ora = "2026-12-12T09:00:00.000Z";
+  const NOTA = "Per definire se vuole iniziare subito o dopo le feste, e portare il catalogo con i campioni";
+  DB.partners.push({ id:pid, nome:"Marta Agenda", sponsor_id:"R", stato:"attivo", codice_invito:"MA166X", codice_amway:"7166001", chiave,
+    privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-10T09:00:00.000Z", data_iscrizione:"2025-01-10" });
+  DB.persone = DB.persone || [];
+  const persona = (n, nome, extra) => DB.persone.push(Object.assign({ id:id(n), proprietario:pid, nome, fase:"contattato", esito:null, prossima_data:null,
+    prossima_nota:null, prossima_per:null, prossima_come:null, prossima_ora:null, creato_il:"2026-12-01T09:00:00.000Z" }, extra));
+  persona(2, "Ada Cima", { prossima_data:"2026-12-12", prossima_ora:"18:15", prossima_come:"telefono", prossima_per:"fissare_piano", prossima_nota:NOTA });
+  persona(3, "Bea Oggi", { prossima_data:"2026-12-12", prossima_come:"whatsapp", prossima_per:"fissare_piano", prossima_nota:NOTA });
+  persona(4, "Ciro Domani", { prossima_data:"2026-12-13", prossima_ora:"10:00", prossima_come:"whatsapp", prossima_per:"fissare_piano", prossima_nota:NOTA });
+  const orologio = new Date("2026-12-12T17:45:00+01:00"), n0 = errori.length;
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio }, "#chiave=" + chiave));
+  await page.locator(".lista-oggi").waitFor(); await tutteOggi(page);
+  const intero = loc => loc.evaluate(e => e.scrollWidth <= e.clientWidth + 1 && getComputedStyle(e).whiteSpace !== "nowrap" && getComputedStyle(e).textOverflow !== "ellipsis");
+  const righe = loc => loc.evaluate(e => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)));
+  // in cima: «Per fissare il piano» e sotto la nota intera
+  const cima = page.locator(".appuntamento-cima .motivo-cima");
+  check((await cima.innerText()).replace(/\s+/g, " ").trim() === "Per fissare il piano " + NOTA && await cima.locator(".nota-agenda").innerText() === NOTA,
+    "166: in cima lo scopo e sotto la nota intera (" + (await cima.innerText()).replace(/\s+/g, " ") + ")");
+  check(await intero(cima.locator(".nota-agenda")) && await righe(cima.locator(".nota-agenda")) >= 2, "166: in cima la nota va a capo, senza puntini");
+  // nelle righe di Oggi: tipo e scopo, sotto la nota
+  const bea = page.locator(".lista-oggi .oggi-riga", { hasText:"Bea Oggi" }), mb = bea.locator(".oggi-motivo");
+  check((await mb.innerText()).split("\n")[0].trim() === "Oggi · whatsapp · fissare il piano" && await mb.locator(".nota-agenda").innerText() === NOTA,
+    "166: riga di Oggi: sulla prima riga tipo e scopo, sotto la nota intera (" + (await mb.innerText()).replace(/\n/g, " / ") + ")");
+  check(await intero(mb.locator(".nota-agenda")) && await righe(mb.locator(".nota-agenda")) >= 2, "166: riga di Oggi: la nota va a capo, senza puntini");
+  check(!(await aCapoIn(page.locator(".lista-oggi"), ".oggi-nome b, .oggi-nome .pill, .oggi-riga button.btn")).length, "166: nome, etichetta e «Fatto» su una riga");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "166: Oggi a 360 px: niente esce di lato");
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120);
+    await page.screenshot({ path:S + `/e2e/166-motivo-oggi-${tema}.png` }); }
+  await page.emulateMedia({ colorScheme:"light" });
+  // «Prossimi 7 giorni»: domani, Ciro alle 10 con tipo e scopo e la nota intera
+  await page.click("button[data-act=sette-apri]"); await page.locator(`button[data-act=sette-giorno][data-d="2026-12-13"]`).click();
+  const ciro = page.locator(".sette-cosa", { hasText:"Ciro Domani" }), mc = ciro.locator(".sette-motivo");
+  check((await mc.innerText()).split("\n")[0].trim() === "WhatsApp · fissare il piano" && await mc.locator(".nota-agenda").innerText() === NOTA && await intero(mc.locator(".nota-agenda")),
+    "166: «Prossimi 7 giorni»: tipo e scopo, sotto la nota intera (" + (await mc.innerText()).replace(/\n/g, " / ") + ")");
+  await ciro.scrollIntoViewIfNeeded();
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120);
+    await page.screenshot({ path:S + `/e2e/166-motivo-sette-${tema}.png` }); }
+  await page.emulateMedia({ colorScheme:"light" });
+  // la scheda della Lista: «In agenda» con il quando, tipo e scopo, la nota intera
+  await bea.locator("button.oggi-apri").click(); await page.locator(".prossima").waitFor();
+  const det = page.locator(".prossima .prossima-dettagli"), nt = page.locator(".prossima .prossima-nota");
+  check((await page.locator(".prossima .prossima-testo b").innerText()).trim() === "Oggi" && (await det.innerText()).trim() === "WhatsApp · fissare il piano"
+    && (await nt.innerText()).trim() === NOTA && await intero(nt) && await righe(nt) >= 2, "166: scheda, «In agenda»: quando, tipo e scopo, sotto la nota intera su più righe");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "166: scheda a 360 px: niente esce di lato");
+  await page.locator(".prossima").scrollIntoViewIfNeeded();
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120);
+    await page.locator(".prossima").screenshot({ path:S + `/e2e/166-motivo-scheda-${tema}.png` }); }
+  await ctx.close();
+  const err = errori.slice(n0);
+  check(!err.length, "166: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  DB.partners = DB.partners.filter(p => p.id !== pid);
+  DB.persone = DB.persone.filter(p => p.proprietario !== pid);
 }
 
 await browser.close();

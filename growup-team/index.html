@@ -809,6 +809,10 @@ span.una-riga{display:inline-block;vertical-align:bottom}
 .persona:has(.una-riga),.persona:has(.una-riga) .grow{min-width:0}
 .persona .agenda-testo.una-riga{font-weight:700}
 .prossima-dettagli{display:block;margin-top:2px}
+/* il motivo dell'appuntamento si legge tutto (punto 6, 12 dicembre 2026): la nota sotto tipo e scopo, va a capo, mai tagliata */
+.prossima-dettagli,.prossima-nota{overflow-wrap:anywhere;white-space:normal}
+.prossima-nota{display:block;margin-top:2px;color:var(--ink2);line-height:1.35}
+.nota-agenda{display:block;font-weight:400;color:var(--ink2);overflow-wrap:anywhere;white-space:normal;line-height:1.3}
 .prossima-testo .una-riga{min-width:0}
 .risposte-agenda{display:grid;gap:8px;margin-top:12px}
 /* avviati (consegna 6): «Per iniziare», i nomi nuovi nel cruscotto, il link da salvare in «Da dove parti?» */

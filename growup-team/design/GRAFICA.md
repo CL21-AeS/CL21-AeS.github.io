@@ -47,6 +47,7 @@ Il mese di riferimento sta in una pillola pesca chiara. Niente barre: i numeri n
 
 I filtri (`.filtri`) stanno su una riga sola che scorre di lato da bordo a bordo della scheda, senza barra di scorrimento.
 Nei titoli di sezione (`.testa-sezione`) i pulsanti non vanno mai a capo: se non c'è posto scendono sotto, a destra.
+Le note degli appuntamenti (`.nota-agenda`, `.prossima-nota`) vanno invece sempre a capo e non si tagliano mai con «…»: sulla prima riga tipo e scopo, sotto la nota intera (12 dicembre 2026, decisione E).
 
 ## Icona
 

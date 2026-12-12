@@ -31,7 +31,8 @@
   di «Da seguire oggi», le persone che aiuti, le linee vicine) → clienti → Lista → complimenti. Subito dopo gli appuntamenti in
   ritardo, fuori dal conto delle 5 e mai in «Altre N», una riga per ogni casella della strategia da costruire («Nuovo in
   profondità», «Nuova linea frontale»: lo stesso riquadro della card, `vCasella`, con «Lista ›»; `caselleOggi`, 9 dicembre 2026). Ogni persona una volta
-  sola, il motivo sotto il nome (sempre intero: se serve va su due o più righe, mai tagliato; si taglia con «…» solo il nome), le azioni di sempre (Fatto, × «Togli dalla scheda Oggi»; «Più tardi» resta
+  sola, il motivo sotto il nome (sempre intero: se serve va su due o più righe, mai tagliato; si taglia con «…» solo il nome; per un
+  appuntamento sulla prima riga tipo e scopo e sotto la nota intera, che va a capo: `vNotaAgenda`, 12 dicembre 2026, decisione E), le azioni di sempre (Fatto, × «Togli dalla scheda Oggi»; «Più tardi» resta
   sull'appuntamento in cima, per gli altri c'è l'agenda nella scheda della persona). Le abitudini in una riga a parte
   (non contano nelle 5), «N su M fatte» sotto la lista; vuota: «Oggi nessuno da sentire. Scegli qualcuno dalla tua
   Lista ›». In fondo alla lista una riga **«Prossimi 7 giorni»** (`vProssimiSette`, 9 dicembre 2026) che si apre su 7 righe
@@ -116,6 +117,11 @@
 - **L'appuntamento in cima a Io** (4 dicembre 2026): un appuntamento di oggi con l'ora (Lista o Clienti) sale in cima quando parte
   il suo promemoria (tra 30 minuti e 2 ore prima), resta in cima a ora passata finché non si tocca Fatto o Più tardi; prima, una
   riga grigia sopra «La prossima cosa». Motivo neutro, mai la stessa persona due volte. Una sola regola: `appuntamentoOggi()`.
+- **Il motivo di un appuntamento si legge sempre tutto** (12 dicembre 2026, punto 6 e decisione E di Stefano, come il «motivo sempre
+  leggibile» del 9 dicembre): ovunque compare un appuntamento (in cima a Oggi, righe di Oggi, «Prossimi 7 giorni», riquadro «In
+  agenda» della scheda di Lista e Clienti) sulla prima riga tipo e scopo («WhatsApp · fissare il piano»), sotto la nota intera
+  che va a capo su più righe, mai tagliata con «…» (`notaDi`, `vNotaAgenda`, `.prossima-nota`). È un'eccezione alla regola «a 360
+  px non va a capo», come il motivo sotto il nome in Oggi e «Nuovo» nel Gruppo; nome, etichetta e «Fatto» restano su una riga.
 - **Versione semplificata per chi inizia**: nei primi 30 giorni del percorso di partenza una parte dell'app si nasconde
   («Il mio mese», Storico, percorso completo dell'Obiettivo, Gruppo senza partner sotto). La regola sta
   in una sola funzione, `versioneSemplice()` in `app.js`: ogni cosa nuova da nascondere a chi inizia passa da lì. Si
