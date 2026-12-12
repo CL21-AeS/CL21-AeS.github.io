@@ -3226,6 +3226,77 @@ begin
     execute 'reset role';
   end;
 
+  -- ---- 083: «Ha pagato l'iscrizione» (segno a mano di sponsor e upline; primi_ordini non si tocca) ----
+  declare
+    g83 uuid; l83 uuid; n83 uuid; un83 constant uuid := '00000000-0000-0000-0000-000000008303'; k83 text;
+  begin
+    execute 'reset role';
+    insert into public.partners (nome, sponsor_id, stato, gestore_id, creato_da, codice_amway, mappa_mese, data_iscrizione, confermato_il)
+      values ('Nuovo Pagato', a, 'gestito', a, a, '8800831', date_trunc('month', current_date)::date, current_date - 3, now()) returning id into g83;
+    insert into public.partners (nome, sponsor_id, stato, gestore_id, creato_da, codice_amway, mappa_mese, data_iscrizione, confermato_il)
+      values ('Altra Linea Pagato', c, 'gestito', c, c, '8800839', date_trunc('month', current_date)::date, current_date - 3, now()) returning id into l83;
+    perform growup_test.ok(public.primo_ordine_esito(g83) = 'attesa', '083: senza segno l''esito è quello della mappa');
+    perform growup_test.come(u2);   -- A, sponsor di g83
+    insert into public.iscrizioni_pagate (partner_id) values (g83);
+    perform growup_test.ok((select segnata_da = a and segnata_il is not null from public.iscrizioni_pagate where partner_id = g83),
+                           '083: lo sponsor segna l''iscrizione pagata; chi e quando li mette il database');
+    perform growup_test.deve_fallire(format('insert into public.iscrizioni_pagate (partner_id, segnata_da) values (%L, %L)', b, r),
+                                     '083: chi segna non si sceglie');
+    perform growup_test.deve_fallire(format('insert into public.iscrizioni_pagate (partner_id, segnata_il) values (%L, now() - interval ''9 days'')', b),
+                                     '083: il giorno non si sceglie');
+    perform growup_test.deve_fallire(format('insert into public.iscrizioni_pagate (partner_id) values (%L)', a), '083: non su sé stessi');
+    perform growup_test.deve_fallire(format('insert into public.iscrizioni_pagate (partner_id) values (%L)', r), '083: non sull''upline');
+    perform growup_test.deve_fallire(format('insert into public.iscrizioni_pagate (partner_id) values (%L)', l83), '083: non su un''altra linea');
+    perform growup_test.deve_fallire(format('update public.iscrizioni_pagate set segnata_da = %L where partner_id = %L', r, g83), '083: nessuna modifica');
+    perform growup_test.ok(not exists (select 1 from public.primi_ordini where partner_id = g83), '083: primi_ordini non cambia');
+    execute 'reset role';
+    perform growup_test.ok(public.primo_ordine_esito(g83) = 'pagata', '083: con il segno l''esito è «pagata»');
+    perform growup_test.come(u1);   -- R, upline: vede e annulla
+    perform growup_test.ok(exists (select 1 from public.iscrizioni_pagate where partner_id = g83), '083: l''upline lo vede');
+    perform growup_test.ok(growup_test.righe(format('delete from public.iscrizioni_pagate where partner_id = %L', g83)) = 1,
+                           '083: l''upline annulla');
+    execute 'reset role';
+    perform growup_test.ok(public.primo_ordine_esito(g83) = 'attesa', '083: annullato torna l''esito della mappa');
+    perform growup_test.come(u1);
+    insert into public.iscrizioni_pagate (partner_id) values (g83);   -- anche l'upline lo segna
+    perform growup_test.ok((select segnata_da from public.iscrizioni_pagate where partner_id = g83) = r, '083: segnato dall''upline');
+    perform growup_test.come(u4);   -- C, un'altra linea
+    perform growup_test.ok(not exists (select 1 from public.iscrizioni_pagate where partner_id = g83), '083: un''altra linea non lo vede');
+    perform growup_test.ok(growup_test.righe(format('delete from public.iscrizioni_pagate where partner_id = %L', g83)) = 0,
+                           '083: un''altra linea non lo annulla');
+    perform growup_test.come(u3);   -- B, sotto A ma non sopra g83
+    perform growup_test.ok(not exists (select 1 from public.iscrizioni_pagate where partner_id = g83), '083: chi non è upline non lo vede');
+    perform growup_test.come(null);
+    perform growup_test.deve_fallire('select * from public.iscrizioni_pagate', '083: anon non legge');
+    perform growup_test.deve_fallire(format('insert into public.iscrizioni_pagate (partner_id) values (%L)', g83), '083: anon non scrive');
+
+    -- la persona lo vede e non lo toglie; con il primo ordine l'avviso della fase 3 è senza complimento
+    execute 'reset role';
+    insert into auth.users (id, aud, role) values (un83, 'authenticated', 'authenticated');
+    k83 := growup_test.invito(a, 'Nuovo Pagato App', '8000083');
+    perform growup_test.come(un83);
+    n83 := (public.entra_con_invito(k83)->'profilo'->>'id')::uuid;
+    execute 'reset role';
+    update public.partners set data_iscrizione = current_date - 3, confermato_il = now(), mappa_mese = date_trunc('month', current_date)::date where id = n83;   -- arriva la mappa
+    perform growup_test.come(u2);
+    insert into public.iscrizioni_pagate (partner_id) values (n83);
+    perform growup_test.come(un83);
+    perform growup_test.ok(exists (select 1 from public.iscrizioni_pagate where partner_id = n83), '083: la persona vede il suo segno');
+    perform growup_test.ok(growup_test.righe(format('delete from public.iscrizioni_pagate where partner_id = %L', n83)) = 0,
+                           '083: la persona non lo toglie');
+    perform growup_test.deve_fallire(format('insert into public.iscrizioni_pagate (partner_id) values (%L)', n83), '083: la persona non lo segna');
+    execute 'reset role';
+    insert into public.numeri_mese (partner_id, mese, vpp, vpg, dati_al) values (n83, date_trunc('month', current_date)::date, 80, 80, now());
+    perform public.avvisa_primi_ordini();
+    perform growup_test.ok((select corpo from public.notifiche_eventi where partner_id = a and chiave = 'fase3-' || n83)
+                             = 'Una persona che hai invitato ha fatto il primo ordine.',
+                           '083: primo ordine con 80 VP e iscrizione pagata: l''avviso senza complimento');
+    perform growup_test.ok((select vpp from public.primi_ordini where partner_id = n83) = 80, '083: il primo ordine lo salva la mappa come sempre');
+    perform growup_test.come(un83);
+    perform growup_test.deve_fallire(format('select public.primo_ordine_esito(%L)', n83), '083: l''esito non si chiama dal telefono');
+    execute 'reset role';
+  end;
+
   -- ---- Nessuna tabella senza RLS ----
   execute 'reset role';
   perform growup_test.ok(not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity),

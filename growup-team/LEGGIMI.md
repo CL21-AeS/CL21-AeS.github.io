@@ -191,6 +191,10 @@ Nel progetto: **SQL Editor → New query**. Incolla e lancia, **in quest'ordine*
 41ʒ. `supabase/082_miei_nuovi.sql` — «I miei nuovi» nel Gruppo: chi seguo come nuovo (`nuovi_seguiti`, righe solo mie: mai la
      persona seguita né l'upline; si segue solo la propria downline o chi si è invitato) e i passi che segno a mano per chi non
      usa l'app (date). Per toglierla: `supabase/082_miei_nuovi_togli.sql`
+41ʓ. `supabase/083_iscrizione_pagata.sql` — «Ha pagato l'iscrizione»: il segno a mano di sponsor e upline
+     (`iscrizioni_pagate`: chi e quando; la vedono la persona, lo sponsor e l'upline, la cambiano solo sponsor e upline, mai
+     altre linee). Toglie tutto il conteggio dei 30 giorni; `primi_ordini` non si tocca; `primo_ordine_esito` dà «pagata»
+     (l'avviso della fase 3 senza complimento). Per toglierla: `supabase/083_iscrizione_pagata_togli.sql`
 41n. `supabase/055b_contatti_cron.sql` — l'attività pianificata della cancellazione, ogni notte (solo su Supabase, come la 050b)
 42. `supabase/010_etichette.sql` — le soglie delle etichette del gruppo (Non aggiorna, Contatti / Piani / VP sotto soglia)
 20. `supabase/006b_chiusura_pianificata.sql` — non serve più: dal 4 dicembre 2026 non c'è un termine del giorno 5 (075b la ferma)

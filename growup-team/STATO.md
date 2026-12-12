@@ -1,8 +1,37 @@
 # Growup Team — a che punto siamo
 
-Ultimo aggiornamento: 11 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
+Ultimo aggiornamento: 12 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+
+## «Ha pagato l'iscrizione» (12 dicembre 2026, punto 1 di Stefano, app v192, migrazione 083)
+
+**Il concetto** (decisione A di Stefano): il primo ordine va sempre fatto; i 30 giorni servono solo per non pagare i 40 € di
+iscrizione (e per i complimenti). Chi ha pagato i 40 € non ha più nessun conteggio dei 30 giorni. Per chi non ha pagato non
+cambia niente (promozione, sotto i 50, non fatto, dalla mappa come prima).
+- **Il segno**: scheda della persona nel Gruppo → Azioni, card «Iscrizione» con «Ha pagato l'iscrizione» / «Annulla
+  iscrizione pagata» (`vIscrizionePagata`); sotto «Iscrizione pagata · segnata da te / da Nome / dalla tua upline il …». C'è
+  finché la mappa non ha il primo ordine, o quando è segnato. Lo segnano sponsor e upline, mai la persona (che lo vede nelle
+  sue schermate) né altre linee.
+- **Con il segno** l'esito è «pagata» (`esitoPrimoOrdine`, `iscrizionePagata`, `TESTO_PAGATA`): niente «restano N giorni»,
+  VP / 50 e barra, ambra o «!», preavviso, «non fatto nei 30 giorni», «sotto i 50», complimenti. Finché non c'è il primo
+  ordine: card «Il primo ordine» neutra «Iscrizione pagata / primo ordine ancora da fare» (su due righe a 360 px), nel
+  Gruppo «Nuovo · iscrizione pagata» neutra (anche dopo i 30 giorni), fase 3 e tappa «Primo ordine» aperte con «Iscrizione
+  pagata · primo ordine ancora da fare» (anche «Come arrivarci» senza la scadenza), in «I miei nuovi» «Manca: primo
+  ordine», niente in Oggi né nei Prossimi 7 giorni.
+- **Quando arriva il primo ordine** (qualsiasi VP, in qualsiasi momento): la fase 3 si chiude con la festa di sempre, la
+  tappa passa alla successiva senza ✓ e senza «Tappa raggiunta», all'upline l'avviso «… ha fatto il primo ordine.» (database),
+  la card «Primo ordine · VP · mappa del …» neutra fino al giorno 30 come oggi. **Scelta mia, da confermare**: nel Gruppo,
+  dopo l'ordine e fino al giorno 30, «Nuovo · ordine fatto» neutra (senza ✓ verde, che è il segno della promozione).
+- **Annullato**: tutto torna come prima secondo la mappa.
+- **Database (083)**: tabella `iscrizioni_pagate` (persona, chi, quando), RLS: la leggono la persona, lo sponsor e l'upline
+  (`vedo`), la scrivono e la cancellano solo sponsor e upline; nessun update; `primi_ordini` non toccata.
+  `primo_ordine_esito` dà «pagata». Per toglierla: `083_iscrizione_pagata_togli.sql`.
+- **Test 141**: il controllo dell'altezza della scheda Oggi dipendeva dall'ora (dopo le 16:30 l'appuntamento della prova sale
+  in cima e i Valenti arrivano a 1.287 px, 1,6 schermate; succedeva anche su `main`): ora il test gira alle 10 di oggi.
+  **Da decidere con Stefano**: con un appuntamento in cima la scheda Oggi dei Valenti supera la schermata e mezza.
+**Test**: `sh test/db.sh` (controlli «083»); interfaccia sezione 162 nuova (anteprime `162-iscrizione-pagata-light/dark.png`,
+`162-chi-ha-pagato-light/dark.png`). **Per tornare indietro**: `supabase/083_iscrizione_pagata_togli.sql`, poi Revert della PR.
 
 ## La barra in basso (11 dicembre 2026, scelte di Stefano, punto 3, app v191, database non toccato)
 

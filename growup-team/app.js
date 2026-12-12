@@ -201,6 +201,10 @@ function creaApi(){
     nuoviSeguiti: () => q(sb.from("nuovi_seguiti").select("partner_id,dal,tolto_il,perche,incontro,lista,piano,cliente")),
     seguiNuovo: partner_id => q(sb.from("nuovi_seguiti").insert({ partner_id })),
     aggiornaNuovo: (partner_id, campi) => q(sb.from("nuovi_seguiti").update(campi).eq("partner_id", partner_id)),
+    /* 083: «Ha pagato l'iscrizione»: la vedono la persona, lo sponsor e l'upline; la segnano e la tolgono solo sponsor e upline */
+    iscrizioniPagate: () => q(sb.from("iscrizioni_pagate").select("partner_id,segnata_da,segnata_il")),
+    segnaIscrizione: partner_id => q(sb.from("iscrizioni_pagate").insert({ partner_id })),
+    annullaIscrizione: partner_id => q(sb.from("iscrizioni_pagate").delete().eq("partner_id", partner_id)),
     contattiInScadenza: () => q(sb.rpc("contatti_in_scadenza")),
     mostraTanti:  (io, ids) => q(sb.from("nascosti").delete().eq("partner_id", io).in("nascosto_id", ids)),
     stages:       () => q(sb.from("stage_requirements").select("*").order("ordine")),
@@ -249,6 +253,7 @@ const st = {
   seguiti: new Map(), seguitiOk: false,   // 082: «I miei nuovi» (partner_id → riga); false se la 082 non c'è ancora
   ordiniAttesa: new Set(),   // 064: i nuovi con il primo ordine confermato in attesa della mappa
   primiOrdini: new Map(),    // 073: il primo ordine salvato di ognuno (la prima mappa con VP), per id
+  iscrizioniPagate: new Map(),   // 083: chi ha pagato i 40 € di iscrizione (segno a mano di sponsor e upline), per id
   linkGestito: null,      // { nome, chiave }: nuovo link personale creato dall'admin per chi l'ha perso
   nascosti: new Set(),    // persone nascoste dalla mia struttura (solo loro: chi sta sotto resta)
   persone: [], passi: [], // la mia lista (solo mia) e i suoi passi
@@ -552,7 +557,12 @@ function nomeQualifica(chiave){ const t = st.stages.find(s => s.chiave === chiav
    Il giorno della mappa è quello in cui è stata scaricata, al più tardi l'ultimo giorno del suo mese (la mappa di novembre
    scaricata il 1° dicembre conta il 30 novembre). Il giorno dell'iscrizione è il giorno 0, il giorno 30 l'ultimo.
    La usano scheda, fase 3 del percorso, «Da seguire oggi» e festa; nel database l'avviso allo sponsor (primo_ordine_esito).
-   L'ordine confermato in attesa della mappa (064) resta a parte: non è un esito. */
+   L'ordine confermato in attesa della mappa (064) resta a parte: non è un esito.
+   083 (12 dicembre 2026, decisione di Stefano): con il segno «Ha pagato l'iscrizione» lo stato è «pagata» e non c'è più
+   nessun conteggio dei 30 giorni (niente restano, finestra, fine, promozione, sotto, non fatto): il primo ordine va fatto
+   comunque e arriva dalla mappa come sempre (ordine). Il segno non tocca primi_ordini; annullato, torna tutto come prima. */
+const TESTO_PAGATA = "Iscrizione pagata · primo ordine ancora da fare";
+function iscrizionePagata(pid){ return !!(st.iscrizioniPagate && st.iscrizioniPagate.has(pid)); }
 function regolaPrimoOrdine(){
   const t = (st.stages || []).find(x => x.chiave === "primo_ordine") || {};
   return { min:Number(t.vp_personali) || PRIMO_ORDINE_VP, giorni:Number(t.giorni_scadenza) || GIORNI_NUOVO };
@@ -576,6 +586,8 @@ function esitoPrimoOrdine(pid, giorno){
   const isc = String(dataIscrizioneDi(pid) || "").slice(0, 10);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(isc)) return { stato:null, ordine, min:R.min, giorni:R.giorni };
   const g = giorniTra(isc, giorno), fine = piuGiorni(isc, R.giorni);
+  if(iscrizionePagata(pid)) return { stato:"pagata", pagata:true, ordine, min:R.min, giorni:R.giorni, iscrizione:isc, fine:null, giorno:g,
+    restano:null, finestra:g >= 0 && g <= R.giorni };
   const stato = ordine && giorniTra(isc, ordine.giorno) <= R.giorni ? (ordine.vp >= R.min ? "promozione" : "sotto")
     : g > R.giorni || ordine ? "non_fatto" : "attesa";
   return { stato, ordine, min:R.min, giorni:R.giorni, iscrizione:isc, fine, giorno:g, restano:R.giorni - g, finestra:g >= 0 && g <= R.giorni };
@@ -654,6 +666,8 @@ function requisiti(t){
     const e = esitoPrimoOrdine(st.profilo.id);
     /* dopo i 30 giorni senza ordine: la tappa aspetta il primo ordine, senza giorni */
     if(e.stato === "non_fatto") out.push({ ok:false, txt:"Primo ordine non fatto nei 30 giorni", val:"" });
+    /* 083: iscrizione pagata: niente 30 giorni né VP / 50, la tappa aspetta il primo ordine dalla mappa */
+    else if(e.pagata) out.push({ ok:false, txt:TESTO_PAGATA, val:"" });
     else { const vp = e.stato ? (e.ordine ? e.ordine.vp : 0) : vpMese(m);
       out.push({ ok: vp != null && vp >= t.vp_personali,
         txt: `Almeno ${num(t.vp_personali)} VP personali${e.stato ? " entro il " + dataIt(e.fine) : " nel mese"}`,
@@ -685,6 +699,10 @@ const ATTIVE_MIN = 0.25;   // almeno 1 persona su 4 a 100 VP e oltre: "mancano p
 const CONSIGLI = {
   primo_ordine:{
     io:["Il primo passo è usare tu i prodotti: scegli quelli che ti servono davvero in casa e arriva ai {manca} VP che mancano entro il {entro}.",
+      "Fallo con il tuo sponsor: ti aiuta a scegliere e a capire come ordinare dal sito."] },
+  /* 083: iscrizione pagata: niente scadenza dei 30 giorni né VP da raggiungere */
+  primo_ordine_pagata:{
+    io:["Il primo passo è usare tu i prodotti: scegli quelli che ti servono davvero in casa per il tuo primo ordine.",
       "Fallo con il tuo sponsor: ti aiuta a scegliere e a capire come ordinare dal sito."] },
   primi_clienti:{
     io:["Ti {mancano} {manca_clienti}. Parti da chi ti conosce bene e da chi ha già visto i prodotti in casa tua: amici, parenti, colleghi.",
@@ -822,6 +840,7 @@ function situazione(pid){
     if(oltreArgento(a)) return situazioneArgento(pid, a, st.mesiReport);
     if(a.chiave === "primo_ordine"){
       const e = esitoPrimoOrdine(pid), vp = e.stato ? (e.ordine ? e.ordine.vp : 0) : vpMese(meseDi(oggi()));
+      if(e.pagata) return { chiave:"primo_ordine", consigli:"primo_ordine_pagata", tappa:a, linee:[], dati:{}, sintesi:TESTO_PAGATA };
       return { chiave:"primo_ordine", tappa:a, linee:[], dati:{ manca:num(Math.max(0, a.vp_personali - (vp || 0))), entro:e.stato && e.restano >= 0 ? dataIt(e.fine) : "fine mese" },
         sintesi:vp == null ? testoMappa(meseDi(oggi()), null) : `${num(vp)} VP personali su ${num(a.vp_personali)}` };
     }
@@ -963,6 +982,8 @@ async function caricaNumeri(){
   try{ st.dateMappe = new Map((await api.dateMappe(mesePrecedente() + "-01") || []).map(r => [r.partner_id + "|" + meseDi(r.mese), r.dati_al])); }
   catch(e){ st.dateMappe = new Map(); }
   try{ st.primiOrdini = new Map((await api.primiOrdini() || []).map(r => [r.partner_id, r])); }catch(e){ st.primiOrdini = new Map(); }
+  /* 083: senza la migrazione (o senza rete) nessuno ha il segno: tutto come prima */
+  try{ st.iscrizioniPagate = new Map((await api.iscrizioniPagate() || []).map(r => [r.partner_id, r])); }catch(e){ st.iscrizioniPagate = new Map(); }
   st.storico = storicoMappe();
   /* i mesi al 9% o più di chi vedo: chi ha già fatto il 9% con 3 linee non ha più il Path to Bronze come obiettivo */
   try{ const f = primaFoundation(), m = new Map();
@@ -2377,7 +2398,7 @@ function situazioneArgento(pid, t, righe){
 function vComeArrivarci(pid, chi){
   const s = situazione(pid);
   if(!s) return "";
-  const testi = (CONSIGLI[s.chiave] || {})[chi] || [];
+  const testi = (CONSIGLI[s.consigli || s.chiave] || {})[chi] || [];
   const t = s.tappa, vpp = Number(t.vp_personali) || 0;
   const promemoria = s.annuale
     ? `<p class="promemoria">Mesi da Argento negli ultimi 12 mesi: ${s.mesi.mesi} su ${s.dati.servono} per ${esc(t.nome)}${s.mesi.mesi >= s.dati.servono ? " ✓" : ""}${
@@ -2609,7 +2630,7 @@ function primoOrdinePercorso(){
   /* 079: senza la data della mappa niente conto dei giorni (senzaData): «I 30 giorni partono dalla data di iscrizione della mappa» */
   return { min:e.min, vp:o ? o.vp : 0, fatto:!!o || !!dichiarato, esito:e.stato, sotto:e.stato === "sotto", tardi:!!o && e.stato === "non_fatto",
            scaduto:!o && e.stato === "non_fatto", attesa, quando:null, mappa:o ? { dati_al:o.dati_al } : null, fine:e.fine || null,
-           restano:e.restano != null ? e.restano : null, senzaData:!e.iscrizione };
+           restano:e.restano != null ? e.restano : null, senzaData:!e.iscrizione, pagata:!!e.pagata };
 }
 /* 079: chi non è ancora in una mappa non ha la data di iscrizione (arriva solo dalla mappa): niente conto alla rovescia */
 const SENZA_DATA_MAPPA = "I 30 giorni partono dalla data di iscrizione della tua mappa Amway: compare quando sei in una mappa importata.";
@@ -2656,6 +2677,9 @@ function vPercorso(){
         x.nomi < NOMI_PARTENZA ? `<button class="btn small" data-act="guida-vai" data-dove="lista">Lista ›</button>` : "")}</ul>`;
   else if(f.k === "ordine" && f.attesa) corpo = `${rigaAttesa()}<p class="solo-mappa"><b>${SOLO_MAPPA}</b></p>
       <p class="small" style="margin:0">Primo piano e primo cliente fatti. I VP sono quelli della mappa Amway.</p>`;
+  /* 083: iscrizione pagata: niente VP / 50, giorni o barra; il percorso aspetta il primo ordine dalla mappa */
+  else if(f.k === "ordine" && x.ord.pagata) corpo = `<p class="solo-mappa"><b>${TESTO_PAGATA}</b></p>
+      <p class="small" style="margin:0">Il percorso aspetta il tuo primo ordine. I VP sono quelli della mappa Amway.</p>`;
   else if(f.k === "ordine" && x.ord.scaduto) corpo = `<p class="solo-mappa"><b>Primo ordine non fatto nei 30 giorni</b></p>
       <p class="small" style="margin:0">Il percorso aspetta il tuo primo ordine. I VP sono quelli della mappa Amway.</p>`;
   else if(f.k === "ordine"){ const o = x.ord, pct = pctOk(Math.round(o.vp / o.min * 100));
@@ -2699,7 +2723,7 @@ function prossimaPercorso(){
   }
   if(f.k === "ordine" && f.attesa) return { titolo:SOLO_MAPPA, motivo:"Ordine confermato · in attesa della mappa" };
   if(f.k === "ordine" && !x.ord.attesa) return { titolo:"Il tuo primo ordine",
-    motivo:x.ord.scaduto ? "Non fatto nei 30 giorni · il percorso lo aspetta"
+    motivo:x.ord.pagata ? TESTO_PAGATA : x.ord.scaduto ? "Non fatto nei 30 giorni · il percorso lo aspetta"
       : `${num(x.ord.vp)} di ${num(x.ord.min)} VP · ${x.ord.senzaData ? "i 30 giorni partono dalla data della mappa" : x.ord.restano >= 0 ? `restano ${x.ord.restano === 1 ? "1 giorno" : `${x.ord.restano} giorni`}` : "oltre i 30 giorni"}`,
     act:"ordini", btn:"Ordini ›" };
   if(f.k === "binari"){ const piano = !x.piani.length, cliente = !x.clienti.length;
@@ -3300,6 +3324,9 @@ function percorsoHtml(p){
    iscrizione della mappa (079): i giorni che restano (0 = l'ultimo giorno) e se il primo ordine è fatto */
 function nuovoDa(id){
   const e = esitoPrimoOrdine(id);
+  /* 083: iscrizione pagata: «Nuovo» finché non c'è il primo ordine nella mappa (niente giorni); con l'ordine, come oggi,
+     solo nei 30 giorni dall'iscrizione */
+  if(e.pagata && (!e.ordine || e.finestra)) return { pagata:true, ordine:!!e.ordine, sotto:false, vp:e.ordine ? e.ordine.vp : 0, restano:null };
   if(!e.stato || !e.finestra) return null;
   const x = (st.partenze || []).find(y => y.id === id), r = rigaDi(st.riep, id) || {};
   /* il primo ordine salvato (regola unica), anche del mese prima; «sotto i 50» senza la ✓ (scelta di Stefano) */
@@ -3313,6 +3340,8 @@ const PRIMO_ORDINE_VP = 50;
 function etichettaNuovo(id){
   const n = nuovoDa(id);
   if(!n) return "";
+  /* 083: iscrizione pagata, neutra: niente giorni, niente ambra né «!», niente ✓ verde */
+  if(n.pagata) return `<span class="pill nuovo">Nuovo · ${n.ordine ? "ordine fatto" : "iscrizione pagata"}</span>`;
   if(n.sotto) return `<span class="pill nuovo">Nuovo · sotto i ${num(regolaPrimoOrdine().min)}</span>`;
   if(n.ordine) return `<span class="pill nuovo v">Nuovo · ordine ✓</span>`;
   const r = n.restano, presto = r <= 7;
@@ -3335,9 +3364,9 @@ function partenzaDi(x){
       { nome:"Partenza con te", fatto:!!x.incontro_sponsor && nomi >= NOMI_PARTENZA,
         sotto:`${!x.incontro_sponsor ? "Incontro: data da fissare" : giornoFatto(x.incontro_sponsor) ? `Incontro fatto ${dataIt(String(x.incontro_sponsor).slice(0, 10))}`
           : `Incontro fissato per ${riassuntoAgenda(String(x.incontro_sponsor).slice(0, 10))}`} · Lista ${num(Math.min(nomi, NOMI_PARTENZA))} / ${NOMI_PARTENZA}` },
-      { nome:"Il primo ordine", fatto:vp > 0, attesa,
+      { nome:"Il primo ordine", fatto:vp > 0, attesa, pagata:!!e.pagata,
         sotto:vp > 0 ? `fatto · ${num(vp)} VP${notaPrimoOrdine(ord) ? `, ${notaPrimoOrdine(ord)}` : ""}`
-          : attesa ? "Ordine confermato · in attesa della mappa" : restano == null ? `0 / ${num(e.min)} VP · i 30 giorni partono dalla data della mappa`
+          : attesa ? "Ordine confermato · in attesa della mappa" : e.pagata ? TESTO_PAGATA : restano == null ? `0 / ${num(e.min)} VP · i 30 giorni partono dalla data della mappa`
           : restano >= 0 ? `0 / ${num(e.min)} VP · restano ${restano} giorni` : "non fatto nei 30 giorni" },
       { nome:"I due binari", fatto:Number(x.piani) > 0 && Number(x.clienti) > 0,
         sotto:`${Number(x.piani) > 0 ? "primo piano fatto" : "primo piano"} · ${Number(x.clienti) > 0 ? "primo cliente fatto" : "primo cliente"}` },
@@ -3347,7 +3376,7 @@ function partenzaDi(x){
     const qui = faseInCorso(fasi);
     const manca = fasi.slice(0, -1).filter(f => !f.fatto && !f.attesa);
     return { tipo:"nuovo", fase:qui + 1, tot:fasi.length, fasi, qui, attesa,
-      manca:!manca.length && attesa ? SOLO_MAPPA : manca.length ? `Manca: ${manca[0].nome === "Partenza con te" ? (x.incontro_sponsor ? "" : "la data del vostro primo incontro · ") + `Lista ${num(Math.min(nomi, NOMI_PARTENZA))} / ${NOMI_PARTENZA}`
+      manca:!manca.length && attesa ? SOLO_MAPPA : manca.length ? `Manca: ${manca[0].pagata ? "primo ordine" : manca[0].nome === "Partenza con te" ? (x.incontro_sponsor ? "" : "la data del vostro primo incontro · ") + `Lista ${num(Math.min(nomi, NOMI_PARTENZA))} / ${NOMI_PARTENZA}`
         : manca[0].nome === "I due binari" ? fasi.find(f => f.nome === "I due binari").sotto : manca[0].sotto}` : "" };
   }
   /* avviato: «Per iniziare» (il perché e la mappa se ha un gruppo; il punto con l'upline non c'è più) */
@@ -3398,9 +3427,9 @@ function partenzaManuale(id, r){
     { nome:"Il suo perché", fatto:!!r.perche, sotto:r.perche ? `fatto il ${dataIt(r.perche)}` : "da fare" },
     { nome:"Partenza con te", fatto:incFatto && !!r.lista,
       sotto:`${!inc ? "Incontro: data da fissare" : incFatto ? `Incontro fatto ${dataIt(inc)}` : `Incontro fissato per ${riassuntoAgenda(inc)}`} · Lista ${r.lista ? "fatta" : `da ${NOMI_PARTENZA} nomi da fare`}` },
-    { nome:"Il primo ordine", fatto:vp > 0, attesa,
+    { nome:"Il primo ordine", fatto:vp > 0, attesa, pagata:!!e.pagata,
       sotto:vp > 0 ? `fatto · ${num(vp)} VP${notaPrimoOrdine(ord) ? `, ${notaPrimoOrdine(ord)}` : ""}`
-        : attesa ? "Ordine confermato · in attesa della mappa" : restano == null ? `0 / ${num(e.min)} VP · i 30 giorni partono dalla data della mappa`
+        : attesa ? "Ordine confermato · in attesa della mappa" : e.pagata ? TESTO_PAGATA : restano == null ? `0 / ${num(e.min)} VP · i 30 giorni partono dalla data della mappa`
         : restano >= 0 ? `0 / ${num(e.min)} VP · restano ${restano} giorni` : "non fatto nei 30 giorni" },
     { nome:"I due binari", fatto:!!r.piano && !!r.cliente,
       sotto:`${r.piano ? "primo piano fatto" : "primo piano"} · ${r.cliente ? "primo cliente fatto" : "primo cliente"}` },
@@ -3409,7 +3438,7 @@ function partenzaManuale(id, r){
   if(completata) fasi[4].fatto = true;
   const qui = completata ? 4 : faseInCorso(fasi), manca = fasi.slice(0, 4).find(f => !f.fatto && !f.attesa);
   return { tipo:"nuovo", manuale:true, completata, fase:qui + 1, tot:fasi.length, fasi, qui, attesa, inc, incFatto,
-    manca:completata ? "" : manca ? `Manca: ${manca.nome === "Il suo perché" ? "il suo perché" : manca.sotto}` : attesa ? SOLO_MAPPA : "" };
+    manca:completata ? "" : manca ? `Manca: ${manca.nome === "Il suo perché" ? "il suo perché" : manca.pagata ? "primo ordine" : manca.sotto}` : attesa ? SOLO_MAPPA : "" };
 }
 /* le righe di «I miei nuovi»: chi seguo (082) e, come prima, gli avviati che ho invitato con «Per iniziare» da finire */
 function righeNuovi(){
@@ -3481,6 +3510,21 @@ function vSeguiNuovo(p){
     <button class="btn wide${si ? "" : " primary"}" style="margin-top:10px" data-act="${si ? "non-seguire" : "segui-nuovo"}" data-id="${esc(p.id)}">${si ? "Non seguirlo più come nuovo" : "Seguilo come nuovo"}</button>
   </div>`;
 }
+/* 083 (12 dicembre 2026, decisione di Stefano): Azioni della scheda, «Ha pagato l'iscrizione» / «Annulla iscrizione pagata».
+   Lo segnano lo sponsor e chiunque della upline (mai la persona stessa, mai altre linee: RLS); si vede chi l'ha segnato e
+   quando. C'è finché non è segnato e la mappa non ha ancora il primo ordine, o quando è segnato (per annullarlo). */
+function vIscrizionePagata(p){
+  if(!p || p.id === st.profilo.id || p.fuori_report_dal || fotoAttiva() || !st.struttura.some(y => y.id === p.id)) return "";
+  const r = st.iscrizioniPagate.get(p.id), e = esitoPrimoOrdine(p.id);
+  if(!r && (e.ordine || !e.stato)) return "";
+  const chi = r && (r.segnata_da === st.profilo.id ? "da te" : (y => y ? `da ${nomeSaluto(y.nome)}` : "dalla tua upline")(st.struttura.find(z => z.id === r.segnata_da)));
+  return `<div class="card iscrizione-pagata">
+    <span class="eyebrow">Iscrizione</span>
+    <p class="small" style="margin:4px 0 0">${r ? `<b>Iscrizione pagata</b><br>segnata ${esc(chi)} il ${esc(dataIt(fmtGiorno.format(new Date(r.segnata_il))))}`
+      : "Ha pagato i 40 € di iscrizione? Segnalo qui: niente più conteggio dei 30 giorni. Il primo ordine resta da fare."}</p>
+    <button class="btn wide${r ? " ghost" : ""}" style="margin-top:10px" data-act="${r ? "iscrizione-annulla" : "iscrizione-pagata"}" data-id="${esc(p.id)}">${r ? "Annulla iscrizione pagata" : "Ha pagato l'iscrizione"}</button>
+  </div>`;
+}
 /* nella scheda: il percorso del nuovo (con l'app) o il primo ordine dalla mappa (senza app).
    Il primo ordine (4 dicembre 2026, punto 4 di Stefano) segue la regola unica (esitoPrimoOrdine): la card resta dal giorno
    dell'iscrizione al giorno 30 compreso, poi sparisce. In attesa come prima (VP / 50, barra, i giorni che restano); fatto con
@@ -3490,8 +3534,20 @@ function vSeguiNuovo(p){
 function vPartenzaScheda(p){
   if(p.stato === "gestito"){
     const e = esitoPrimoOrdine(p.id);
-    if(!e.stato || !e.finestra || e.stato === "non_fatto") return "";
     const nota = `<p class="small" style="margin:0">Non usa Growup: il suo percorso si vede quando entra con il suo invito.</p>`;
+    /* 083: iscrizione pagata, neutra: finché non c'è il primo ordine nella mappa «Iscrizione pagata · primo ordine ancora da
+       fare» (sempre, niente giorni né barra); con il primo ordine «Primo ordine · VP · mappa del …» fino al giorno 30, come oggi */
+    if(e.pagata && !e.ordine) return `<div class="card partenza-scheda ordine-pagata">
+        <span class="eyebrow">Il primo ordine</span>
+        <div class="esito-ordine"><b>Iscrizione pagata</b><span class="small">primo ordine ancora da fare</span></div>
+        ${nota}
+      </div>`;
+    if(e.pagata) return e.finestra ? `<div class="card partenza-scheda ordine-pagata">
+        <span class="eyebrow">Il primo ordine</span>
+        <div class="esito-ordine"><b>Primo ordine · ${num(e.ordine.vp)} VP</b><span class="small">mappa ${esc(delGiorno(e.ordine.dati_al))}</span></div>
+        ${nota}
+      </div>` : "";
+    if(!e.stato || !e.finestra || e.stato === "non_fatto") return "";
     if(e.stato === "promozione" || e.stato === "sotto"){
       const o = e.ordine, promo = e.stato === "promozione";
       return `<div class="card partenza-scheda ordine-${promo ? "fatto" : "sotto"}">
@@ -4270,6 +4326,7 @@ function vScheda(){
       <p class="nota">Solo per chi ha perso il suo link: quello vecchio smette di funzionare e i suoi telefoni vanno ricollegati.</p>` : ""}
   </div>`}
   ${vSeguiNuovo(p)}
+  ${vIscrizionePagata(p)}
   ${vAccessoScheda(p)}
   ${vPlatinoScheda(p)}
   <div class="card">
@@ -6373,6 +6430,18 @@ Object.assign(AZIONI, {
       toast(`${p ? nomeSaluto(p.nome) : "Tolto"} non è più tra i tuoi nuovi`, async () => {
         try{ await api.aggiornaNuovo(id, { tolto_il:null }); r.tolto_il = null; render(); }catch(e){ toast(messaggio(e)); } });
     }catch(e){ toast(messaggio(e)); }
+  },
+  /* 083: «Ha pagato l'iscrizione» / «Annulla iscrizione pagata» */
+  async "iscrizione-pagata"(el){
+    const id = el.dataset.id;
+    try{ await api.segnaIscrizione(id); st.iscrizioniPagate.set(id, { partner_id:id, segnata_da:st.profilo.id, segnata_il:new Date().toISOString() });
+      render(); toast("Iscrizione pagata: niente più conteggio dei 30 giorni"); }
+    catch(e){ toast(messaggio(e)); }
+  },
+  async "iscrizione-annulla"(el){
+    const id = el.dataset.id;
+    try{ await api.annullaIscrizione(id); st.iscrizioniPagate.delete(id); render(); toast("Iscrizione pagata annullata"); }
+    catch(e){ toast(messaggio(e)); }
   },
   async "passo-nuovo"(el){
     const id = el.dataset.id, k = el.dataset.k, r = seguito(id);

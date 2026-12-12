@@ -107,6 +107,13 @@
   («Il mio mese», Storico, percorso completo dell'Obiettivo, Gruppo senza partner sotto). La regola sta
   in una sola funzione, `versioneSemplice()` in `app.js`: ogni cosa nuova da nascondere a chi inizia passa da lì. Si
   nasconde e basta (niente lucchetti, niente database); admin, avviati e chi ha finito il percorso vedono tutto.
+- **Il primo ordine e l'iscrizione pagata** (12 dicembre 2026, decisione di Stefano, 083): il primo ordine va sempre fatto; i 30
+  giorni servono solo per non pagare i 40 € di iscrizione (e per i complimenti). `primi_ordini` resta scritta solo dal database
+  dalla mappa (073-074): nessuno la modifica dall'app. In più c'è la tabella separata `iscrizioni_pagate`, «Ha pagato
+  l'iscrizione», segnata a mano da sponsor e upline (Azioni della scheda; la persona la vede e basta; mai altre linee). Con il
+  segno l'esito è «pagata» (`esitoPrimoOrdine`, `primo_ordine_esito`) e sparisce tutto quello che riguarda i 30 giorni
+  (giorni, VP / 50, ambra, «!», preavviso, «non fatto», «sotto i 50», complimenti): la tappa e la fase 3 restano aperte
+  finché la mappa non porta il primo ordine (`TESTO_PAGATA`). Annullato il segno, tutto torna come prima secondo la mappa.
 - **Le mappe dei mesi chiusi** (4 dicembre 2026): Amway non le cambia più, quindi il mese di una mappa lo decide solo il report
   («Mese di competenza») e **non esiste nessun termine del giorno 5**: niente testi, scadenze o conti alla rovescia sul giorno 5.
   La mappa di chiusura (di quel mese, scaricata dal 1° del mese dopo) si importa in qualsiasi giorno; se c'è già, un nuovo import

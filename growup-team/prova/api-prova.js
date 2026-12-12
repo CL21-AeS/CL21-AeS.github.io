@@ -713,6 +713,18 @@
       const r = (db.nuoviSeguiti || []).find(x => x.seguito_da === io.id && x.partner_id === partner_id);
       if(r) Object.keys(campi).filter(k => ["tolto_il", "perche", "incontro", "lista", "piano", "cliente"].includes(k)).forEach(k => { r[k] = campi[k]; });
       salva(); },
+    /* 083: «Ha pagato l'iscrizione»: la vedono la persona, lo sponsor e l'upline (vedo); la segnano e la tolgono solo sponsor e
+       upline (vedo, mai sé stessi); chi e quando li mette il database */
+    iscrizioniPagate: async () => { const io = mio(); if(!io) throw new Error("non_autenticato");
+      return (db.iscrizioniPagate || []).filter(x => vedo(io, db.partners.find(p => p.id === x.partner_id) || {})).map(x => Object.assign({}, x)); },
+    segnaIscrizione: async partner_id => { const io = mio(); if(!io) throw new Error("non_autenticato");
+      const p = db.partners.find(x => x.id === partner_id);
+      if(!p || p.id === io.id || !vedo(io, p)) throw new Error("new row violates row-level security policy");
+      if((db.iscrizioniPagate || []).some(x => x.partner_id === partner_id)) throw new Error("duplicate key");
+      db.iscrizioniPagate = (db.iscrizioniPagate || []).concat([{ partner_id, segnata_da:io.id, segnata_il:new Date().toISOString() }]); salva(); },
+    annullaIscrizione: async partner_id => { const io = mio(); if(!io) throw new Error("non_autenticato");
+      const p = db.partners.find(x => x.id === partner_id);
+      if(p && p.id !== io.id && vedo(io, p)) db.iscrizioniPagate = (db.iscrizioniPagate || []).filter(x => x.partner_id !== partner_id); salva(); },
     numeriPersone: async pid => { const io = mio(), t = db.partners.find(p => p.id === pid);
       if(!t || !vedo(io, t)) throw new Error("non_autorizzato");
       const l = (db.persone || []).filter(x => x.proprietario === pid), m = new Date().toISOString().slice(0, 7);
