@@ -6353,7 +6353,7 @@ for(const tema of ["light", "dark"]){
     const t = await box().locator(".aiuto-testo").innerText();
     check(t.includes("la tua prima linea e chi hai invitato tu") && t.includes("più di 14 giorni") && t.includes("non aggiorna da più di 7 giorni")
       && t.includes("ultimi 10 giorni del mese") && t.includes("percentuale più alta del mese prima") && t.split("\n").length >= 6 && t.includes("partenza completata")
-      && t.includes("mai i nomi della sua Lista o dei suoi Clienti") && t.includes("«Fatto» toglie la persona per 7 giorni"), `da seguire (${tema}): la spiegazione dice chi compare e perché`);
+      && t.includes("mai i nomi della sua Lista o dei suoi Clienti") && t.includes("«Fatto» vale su ogni telefono") && t.includes("tornano tra 7 giorni, salvo una novità"), `da seguire (${tema}): la spiegazione dice chi compare e perché`);
     check(!/per (ottenere|raggiungere|arrivare)|se (lo )?(chiami|contatti|senti)|contatt\w+ (e|o) piani/i.test(t), `da seguire (${tema}): nessuna promessa che contatti o piani portino la percentuale`);
     check(await righe().count() === 3, `da seguire (${tema}): tre righe con la spiegazione aperta`);
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `da seguire (${tema}), 360 px: niente scroll orizzontale`);

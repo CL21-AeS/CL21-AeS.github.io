@@ -3750,10 +3750,10 @@ function ritornoFatto(k){
 }
 function ultimoDelMese(giorno){ return piuGiorni(spostaMese(meseDi(giorno), 1) + "-01", -1); }
 const chiaveFatto = (pid, k, cosa) => pid + "|" + k + "|" + (cosa || "fatto");
-function giornoFatto(pid, k, cosa){ return (st.oggiFatti && st.oggiFatti.get(chiaveFatto(pid, k, cosa))) || null; }
+function giornoOggiFatto(pid, k, cosa){ return (st.oggiFatti && st.oggiFatti.get(chiaveFatto(pid, k, cosa))) || null; }
 /* il motivo k della persona è nascosto da un Fatto? scade: l'ultimo giorno dei motivi «scadenza» */
 function nascostoDaFatto(pid, k, scade, giorno){
-  const f = giornoFatto(pid, k);
+  const f = giornoOggiFatto(pid, k);
   if(!f) return false;
   const t = ritornoFatto(k);
   if(t === "mai") return true;
@@ -3796,7 +3796,7 @@ async function togliFatto(pid, k, cosa){
    com'era prima (per Annulla), la scrittura nel database e il messaggio. */
 function segnaFatto(pid, motivi, giorno){
   giorno = giorno || oggi();
-  const prima = motivi.map(m => ({ k:m.k, d:giornoFatto(pid, m.k) }));
+  const prima = motivi.map(m => ({ k:m.k, d:giornoOggiFatto(pid, m.k) }));
   const scritti = Promise.all(motivi.map(m => scriviFatto(pid, m.k, "fatto", giorno)));
   return { prima, scritti, testo:testoFatto(motivi, giorno) };
 }
@@ -3840,7 +3840,7 @@ async function portaFattiDalTelefono(){
   }catch(e){}
   let rete = false;
   for(const r of righe){
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(r.d) || !MOTIVI_FATTO.test(r.k) || giornoFatto(r.id, r.k, r.cosa)) continue;   // c'è già nel database: vale quello
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(r.d) || !MOTIVI_FATTO.test(r.k) || giornoOggiFatto(r.id, r.k, r.cosa)) continue;   // c'è già nel database: vale quello
     try{ await scriviFatto(r.id, r.k, r.cosa, r.d); }
     catch(e){ if(/fetch|network|load failed/i.test(String(e && e.message))) rete = true; st.oggiFatti.delete(chiaveFatto(r.id, r.k, r.cosa)); }
   }
@@ -3913,12 +3913,12 @@ function daSeguireOggi(giorno){
   }
   /* 1. il primo ordine, con la regola unica, per tutte le persone che seguo (anche chi non usa l'app) */
   /* il giorno in cui l'app ha visto il complimento la prima volta (085: nel database, «visto») */
-  const visto = (id, k) => { let d = giornoFatto(id, k, "visto"); if(!d){ d = giorno; scriviFatto(id, k, "visto", giorno).catch(() => {}); } return d; };
+  const visto = (id, k) => { let d = giornoOggiFatto(id, k, "visto"); if(!d){ d = giorno; scriviFatto(id, k, "visto", giorno).catch(() => {}); } return d; };
   const recente = d => { const g = giorniTra(String(d).slice(0, 10), giorno); return g >= 0 && g < DA_SEGUIRE.giorniComplimento; };
   /* i 7 giorni del complimento (e di «sotto i 50») partono solo con una mappa scaricata da poco: chi ha fatto il primo
      ordine mesi fa non compare la prima volta che si apre l'app */
   const ordineNuovo = (id, k, o) => { const scaricata = o.dati_al ? fmtGiorno.format(new Date(o.dati_al)) : o.giorno;
-    return (giornoFatto(id, k, "visto") || recente(scaricata)) && recente(visto(id, k)); };
+    return (giornoOggiFatto(id, k, "visto") || recente(scaricata)) && recente(visto(id, k)); };
   const ordini = new Map();   // il primo ordine con la promozione: il complimento, più sotto
   for(const x of persone.values()){
     const e = esitoPrimoOrdine(x.id, giorno), o = e.ordine;
