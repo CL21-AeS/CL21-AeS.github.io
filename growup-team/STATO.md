@@ -4,6 +4,26 @@ Ultimo aggiornamento: 12 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## «Il suo perché» per chi non usa l'app (12 dicembre 2026, punto 3 di Stefano, app v194, migrazione 084)
+
+**Il concetto** (decisione D): il perché di una persona lo vede solo lei. Per chi non usa l'app, chi la segue in «I miei nuovi»
+segna nel suo percorso «Ne avete parlato», con la data e, se vuole, una nota con il perché.
+- **Dove**: scheda della persona (Numeri) → «Il suo percorso» → «Il suo perché»: il pulsante «Ne avete parlato» apre un foglio con
+  la data (oggi o prima) e la nota facoltativa (al massimo 300 caratteri), con sotto «La vedi solo tu.». Segnato: «✓ Il suo
+  perché», «Ne avete parlato il …», la nota e «La vedi solo tu.», con «Cambia» (nel foglio anche «Togli il segno»). Il passo conta
+  come fatto in «I miei nuovi» (fase, «Manca: …»). Quando la persona entra nell'app scrive il suo perché (la card sparisce).
+- **Chi la vede**: solo chi l'ha scritta (una colonna `perche_nota` nella sua riga di `nuovi_seguiti`, 082): non la persona, non
+  l'upline, non gli altri che la seguono (hanno la loro riga). Non va nella copia dei dati (`copia_dati` non legge `nuovi_seguiti`)
+  né negli avvisi. Nell'informativa la riga «Il perché di chi segui».
+- **Quando si cancella** (le regole di `nuovi_seguiti`): togliendo il segno («Togli il segno»: data e nota insieme; il database non
+  tiene una nota senza segno); con la persona o con chi segue, quando il profilo si cancella (`on delete cascade`: per esempio 12
+  mesi dopo l'uscita dalla mappa, 050). Con × («Non lo seguo più») la riga resta (`tolto_il`, così non rientra da sola) e la nota
+  con lei; resta anche quando la persona entra nell'app (non si vede più, la card è solo per chi non usa l'app).
+**Test**: `sh test/db.sh` (controlli «084»: solo chi l'ha scritta, 300 caratteri, niente nota senza segno, non nella copia dei
+dati né negli avvisi, si cancella con la persona); interfaccia sezione 164 nuova, 158 e 162 aggiornate (il perché si segna dal
+foglio). Anteprime `164-perche-foglio-light/dark.png`, `164-perche-segnato-light/dark.png`.
+**Per tornare indietro**: `supabase/084_perche_nota_togli.sql`, poi Revert della PR.
+
 ## Lo scorrimento di lato che si fermava (12 dicembre 2026, punto 2 di Stefano, app v193)
 
 **Il problema**: nell'analisi del partner (scheda → analisi), dopo uno scorrimento all'inizio, lo scorrimento verso destra

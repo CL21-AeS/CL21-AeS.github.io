@@ -195,6 +195,9 @@ Nel progetto: **SQL Editor → New query**. Incolla e lancia, **in quest'ordine*
      (`iscrizioni_pagate`: chi e quando; la vedono la persona, lo sponsor e l'upline, la cambiano solo sponsor e upline, mai
      altre linee). Toglie tutto il conteggio dei 30 giorni; `primi_ordini` non si tocca; `primo_ordine_esito` dà «pagata»
      (l'avviso della fase 3 senza complimento). Per toglierla: `supabase/083_iscrizione_pagata_togli.sql`
+41ʔ. `supabase/084_perche_nota.sql` — «Il suo perché» per chi non usa l'app: una nota facoltativa (al massimo 300 caratteri)
+     nella riga di `nuovi_seguiti` di chi segue, accanto alla data di «Ne avete parlato»; la vede solo chi l'ha scritta, non
+     va nella copia dei dati né negli avvisi. Per toglierla: `supabase/084_perche_nota_togli.sql`
 41n. `supabase/055b_contatti_cron.sql` — l'attività pianificata della cancellazione, ogni notte (solo su Supabase, come la 050b)
 42. `supabase/010_etichette.sql` — le soglie delle etichette del gruppo (Non aggiorna, Contatti / Piani / VP sotto soglia)
 20. `supabase/006b_chiusura_pianificata.sql` — non serve più: dal 4 dicembre 2026 non c'è un termine del giorno 5 (075b la ferma)
