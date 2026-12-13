@@ -150,4 +150,5 @@
   gruppo rimanenti), altrimenti solo «21%»; al 9-18% la tappa con quella percentuale (Bronze Foundation / Builder) se ci sono i
   VP personali e le linee frontali con i VP minimi, altrimenti solo la percentuale. Nello storico dei mesi niente qualifiche
   annuali (Oro, Platino…: restano nel percorso). Una regola sola, uguale in due posti: `qualificaDa` in `app.js` (il mio storico,
-  anche il mese in corso) e `qualifica_mappa` nel database (storico del gruppo, `calcola_mese`).
+  anche il mese in corso) e `qualifica_mappa` nel database (storico del gruppo, `calcola_mese`). Nel database una linea conta al 21%
+  solo se la persona sta sotto chi ha la mappa (`sotto_di`, 087).

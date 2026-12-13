@@ -26,6 +26,10 @@ qualifica ora si legge da sola dalla mappa già salvata.
 interfaccia sezione 167 nuova (sei mesi con tutti i casi, lo storico del gruppo), 40 aggiornata. Anteprime `167-storico`,
 `167-gruppo` (chiaro e scuro).
 **Per tornare indietro**: `supabase/086_qualifica_mappa_togli.sql`, poi Revert della PR.
+**Correzione di sicurezza (087, stesso giorno)**: il controllo automatico dopo la PR ha trovato che, con una mappa scritta a mano
+chiamando il database direttamente, si poteva capire se una persona di un'altra linea era al 21% in un mese (un sì o un no; c'era
+già nei mesi da Argento della 038). Ora una linea conta solo se la persona sta sotto chi ha la mappa: con le mappe vere non cambia
+niente. Per tornare indietro: `supabase/087_linee_sotto_togli.sql`.
 
 ## Il giro dei sei punti del 12 dicembre 2026: com'è finita
 
@@ -33,7 +37,7 @@ interfaccia sezione 167 nuova (sei mesi con tutti i casi, lo storico del gruppo)
   (PR 322, v195, migrazione 085), punto 6 (PR 323, v196). App online: **v196**. Migrazioni applicate al database vero: 083, 084,
   085 (con i loro script `_togli`, RLS e controlli in `tests_rls.sql`). Controllo di sicurezza prima dei punti 1, 3 e 4: nessun
   problema da correggere.
-- **Punto 5**: scelta b di Stefano del 13 dicembre, fatto (PR del punto 5, app v197, migrazione 086): vedi la sezione qui sopra.
+- **Punto 5**: scelta b di Stefano del 13 dicembre, fatto (PR 325, app v197, migrazione 086; correzione di sicurezza 087): vedi la sezione qui sopra.
 - **Altre cose aperte da chiedere**: la scheda Oggi dei Valenti con un appuntamento in cima supera la schermata e mezza (sezione
   141, già prima); l'avviso sui dati di salute vicino alla nota del perché («da decidere»).
 
