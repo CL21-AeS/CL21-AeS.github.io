@@ -2408,7 +2408,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   DB.persone = DB.persone.filter(x => x.id !== "cl39");
 }
 
-// 40. La barra oltre l'obiettivo e la qualifica dello storico (dal 13 dicembre 2026 solo dalla mappa del mese, 086)
+// 40. La barra oltre l'obiettivo e la qualifica dello storico dall'anno fiscale
 {
   const R = DB.partners.find(p => p.id === "R"), primaQ = R.qualifica_iniziale;
   R.qualifica_iniziale = "platino_fondatore";
@@ -2434,7 +2434,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await ctx.close();
   numeroR(21000);
   t = await storicoR();
-  check(t.includes("Qualifica: Argento 21%") && !t.includes("Rubino"), "086: nello storico la qualifica del mese viene solo dalla mappa (21% senza linee al 21% → Argento 21%), mai l'annuale (" + t + ")");
+  check(t.includes("Qualifica: Rubino"), "storico: un mese Rubino nell'anno fiscale (da Platino) → Rubino, la qualifica annuale vale sopra quella del mese (" + t + ")");
   await ctx.close();
   R.qualifica_iniziale = primaQ;
 }
@@ -13199,8 +13199,8 @@ const controllaModello = async (pg, chi, vp) => {
 // 167. La qualifica di un mese solo dalla mappa (13 dicembre 2026, punto 5 di Stefano, regola F, scelta b, 086). Telefono al
 //      13 dicembre 2026. Nello storico la qualifica di ogni mese viene dalla percentuale della sua mappa: al 21% «Argento 21%»
 //      se il mese è da Argento (nessuna linea al 21%, due o più, oppure una e 4.000 VP rimanenti), altrimenti «21%»; al 12%
-//      «Bronze Foundation 12%» con i parametri di struttura, altrimenti «12%». Niente Oro (annuale) nello storico dei mesi. Lo
-//      stesso nello storico del gruppo. Anteprime a 360 px, chiaro e scuro.
+//      «Bronze Foundation 12%» con i parametri di struttura, altrimenti «12%». Dal terzo mese da Argento dell'anno fiscale vale
+//      «Oro» (qualifica annuale, sopra quella del mese). Lo stesso nello storico del gruppo. Anteprime a 360 px, chiaro e scuro.
 {
   const id = n => "a1670000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
   const M = id(1), ora = "2026-12-13T09:00:00.000Z", chiave = "d7".repeat(16), cod = n => "7167" + String(n).padStart(3, "0");
@@ -13218,7 +13218,7 @@ const controllaModello = async (pg, chi, vp) => {
   riga(M, "2026-10", 150, 20000, 21, [[2, 9500], [3, 9000]]);                 // due linee al 21%: Argento
   riga(id(2), "2026-10", 150, 9500, 21); riga(id(3), "2026-10", 150, 9000, 21);
   riga(M, "2026-11", 120, 2600, 12, [[2, 900], [3, 700], [4, 250]]);          // 12% con la struttura: Bronze Foundation 12%
-  riga(M, "2026-12", 150, 10200, 21, [[2, 800], [3, 600], [4, 300]]);         // 21%: Argento (terzo mese da Argento: prima diceva «Oro»)
+  riga(M, "2026-12", 150, 10200, 21, [[2, 800], [3, 600], [4, 300]]);         // 21% da Argento: terzo mese da Argento dell'anno fiscale → «Oro»
   const orologio = new Date("2026-12-13T10:00:00+01:00"), n0 = errori.length;
   ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio }, "#chiave=" + chiave));
   await page.locator(".lista-oggi").waitFor();
@@ -13232,8 +13232,8 @@ const controllaModello = async (pg, chi, vp) => {
   check(qual("Settembre") === "Argento 21%", "167: settembre al 21% senza linee al 21%: «Argento 21%» (" + di("Settembre") + ")");
   check(qual("Ottobre") === "Argento 21%", "167: ottobre al 21% con due linee al 21%: «Argento 21%» (" + di("Ottobre") + ")");
   check(qual("Novembre") === "Bronze Foundation 12%", "167: novembre al 12% con 100 VP e 3 linee da 200: «Bronze Foundation 12%» (" + di("Novembre") + ")");
-  check(qual("Dicembre") === "Argento 21%" && !mesi.some(t => /Oro|Platino/.test(t)), "167: dicembre «Argento 21%», mai «Oro» nello storico dei mesi (" + di("Dicembre") + ")");
-  check(mesi.every(t => !/Percentuale 21%/.test(t) || /Qualifica: (Argento 21%|21%)$/.test(t)), "167: al 21% mai un nome sotto l'Argento (niente «Bronze Foundation 12%»)");
+  check(qual("Dicembre") === "Oro" && !mesi.some(t => /Platino/.test(t)), "167: dicembre, terzo mese da Argento dell'anno fiscale: «Oro» (la qualifica annuale vale sopra quella del mese) (" + di("Dicembre") + ")");
+  check(mesi.every(t => !/Percentuale 21%/.test(t) || /Qualifica: (Argento 21%|21%|Oro)$/.test(t)), "167: al 21% mai un nome sotto l'Argento (niente «Bronze Foundation 12%»)");
   check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "167: storico a 360 px: niente esce di lato");
   await page.locator(".sheet .storico li").nth(3).scrollIntoViewIfNeeded();
   for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120);
