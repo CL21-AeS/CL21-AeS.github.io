@@ -47,7 +47,9 @@
   oggi») entrano nella stessa lista solo per chi ha scelto «Seguimi giorno per giorno» nel **Profilo** (dove c'è anche
   la scelta di condividere con l'upline). Nel percorso di partenza la scheda Oggi resta quella di prima. **Regola**: la scheda Oggi
   sta in circa una schermata a 360 px, al massimo una e mezza (lo controlla la sezione 141 dei test con Giulia «Due mesi
-  dopo» e i Valenti: niente doppioni; nome, etichetta e «Fatto» non vanno a capo, il motivo sì, 9 dicembre 2026). Una cosa nuova per la scheda Oggi va in «Il mio mese», nella
+  dopo» e i Valenti: niente doppioni; nome, etichetta e «Fatto» non vanno a capo, il motivo sì, 9 dicembre 2026; il test gira alle
+  10 di oggi: che i Valenti della prova con un appuntamento in cima superino la schermata e mezza va bene, deciso da Stefano il
+  13 dicembre 2026). Una cosa nuova per la scheda Oggi va in «Il mio mese», nella
   scheda della persona o come motivo di una riga, non in un riquadro in più. Misure e come tornare indietro: `STATO.md`,
   «La scheda Oggi semplice». L'«Analisi della persona» è una pagina a parte, aperta solo a richiesta (da «Il mio mese» e dalla scheda
   partner): solo dati, senza calcoli né consigli.
@@ -132,11 +134,13 @@
   l'iscrizione», segnata a mano da sponsor e upline (Azioni della scheda; la persona la vede e basta; mai altre linee). Con il
   segno l'esito è «pagata» (`esitoPrimoOrdine`, `primo_ordine_esito`) e sparisce tutto quello che riguarda i 30 giorni
   (giorni, VP / 50, ambra, «!», preavviso, «non fatto», «sotto i 50», complimenti): la tappa e la fase 3 restano aperte
-  finché la mappa non porta il primo ordine (`TESTO_PAGATA`). Annullato il segno, tutto torna come prima secondo la mappa.
+  finché la mappa non porta il primo ordine (`TESTO_PAGATA`). Dopo il primo ordine, fino al giorno 30, nel Gruppo «Nuovo · ordine
+  fatto» neutra, senza ✓ verde (confermato da Stefano il 13 dicembre 2026). Annullato il segno, tutto torna come prima secondo la mappa.
 - **Il perché** (12 dicembre 2026, decisione D di Stefano, 084): il perché di una persona lo vede solo lei. Per chi non usa l'app,
   chi la segue in «I miei nuovi» segna nel suo percorso «Ne avete parlato» con la data e, se vuole, una nota (al massimo 300
   caratteri) con il perché: la vede solo chi l'ha scritta (è nella sua riga di `nuovi_seguiti`), non va nella copia dei dati né
-  negli avvisi; il passo conta come fatto in «I miei nuovi». Quando la persona entra nell'app scrive il suo perché.
+  negli avvisi; il passo conta come fatto in «I miei nuovi». Quando la persona entra nell'app scrive il suo perché. Nessun avviso
+  sui dati di salute vicino alla nota (deciso da Stefano il 13 dicembre 2026: non va aggiunto).
 - **Le mappe dei mesi chiusi** (4 dicembre 2026): Amway non le cambia più, quindi il mese di una mappa lo decide solo il report
   («Mese di competenza») e **non esiste nessun termine del giorno 5**: niente testi, scadenze o conti alla rovescia sul giorno 5.
   La mappa di chiusura (di quel mese, scaricata dal 1° del mese dopo) si importa in qualsiasi giorno; se c'è già, un nuovo import
