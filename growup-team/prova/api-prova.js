@@ -33,6 +33,16 @@
     && (!x.importato_da || x.importato_da === id || eAdmin(x.importato_da)));
   const numeroDi = (id, m) => (db.numeri || []).filter(x => x.partner_id === id && x.mese === m)
     .sort((x, y) => String(x.dati_al || "") < String(y.dati_al || "") ? -1 : 1).pop();
+  /* 086: la qualifica di un mese solo dalla mappa, come qualifica_mappa nel database: al 21% «argento» se il mese è da Argento
+     (038), al 9-18% la tappa con quella percentuale se ci sono VP personali e linee, altrimenti null (solo la percentuale) */
+  const qualificaMappa = n => {
+    if(!n || n.percentuale == null) return null;
+    const pct = Number(n.percentuale), linee = n.linee || [];
+    if(pct >= 21){ const l21 = linee.filter(l => { const q = db.partners.find(p => p.codice_amway === l.codice); const nl = q && numeroDi(q.id, n.mese);
+        return nl && Number(nl.percentuale) >= 21; });
+      return l21.length !== 1 || (Number(n.vpg) || 0) - (Number(l21[0].vpg) || 0) >= 4000 ? "argento" : null; }
+    const t = (db.stages || []).find(s => Number(s.percentuale) === pct && s.ordine > 3 && s.ordine < 8);
+    return t && (Number(n.vpp) || 0) >= (Number(t.vp_personali) || 0) && linee.filter(l => (Number(l.vpg) || 0) >= (Number(t.vp_linea) || 0)).length >= (t.linee || 0) ? t.chiave : null; };
   /* 073: il primo ordine, come primi_ordini nel database: la prima mappa con VP dal mese di iscrizione, fissata una volta
      sola. Qui si fissa al salvataggio di una mappa e alla prima lettura (i test mettono le mappe anche direttamente nei
      dati); uno salvato prima del mese di iscrizione non vale (la data di iscrizione è cambiata) */
@@ -284,7 +294,7 @@
       /* 063: solo i numeri della mappa del mese; senza mappa nessun numero (null), mai uno zero */
       return ric.map(p => { const n = num(p.id);
         return { partner_id:p.id, sponsor_id:p.sponsor_id || null, vp_personali:n ? Number(n.vpp) || 0 : null, vp_gruppo:n ? Number(n.vpg) || 0 : null,
-          linee_attive:n ? (n.linee || []).filter(l => l.vpg >= 100).length : null, percentuale:n ? n.percentuale : null, qualifica:null, chiuso:false,
+          linee_attive:n ? (n.linee || []).filter(l => l.vpg >= 100).length : null, percentuale:n ? n.percentuale : null, qualifica:qualificaMappa(n), chiuso:false,
           da_report:!!n, linee_report:n ? n.linee : null, linee_nascoste:n ? !!n.nascoste : false }; }); },
     storico: async pid => (db.storico || []).filter(r => r.partner_id === pid),
     livelli: async () => [[3,200],[6,600],[9,1200],[12,2400],[15,4000],[18,7000],[21,10000]].map(([percentuale, vp_gruppo]) => ({ percentuale, vp_gruppo })),

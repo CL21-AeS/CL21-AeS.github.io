@@ -2408,7 +2408,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   DB.persone = DB.persone.filter(x => x.id !== "cl39");
 }
 
-// 40. La barra oltre l'obiettivo e la qualifica dello storico dall'anno fiscale
+// 40. La barra oltre l'obiettivo e la qualifica dello storico (dal 13 dicembre 2026 solo dalla mappa del mese, 086)
 {
   const R = DB.partners.find(p => p.id === "R"), primaQ = R.qualifica_iniziale;
   R.qualifica_iniziale = "platino_fondatore";
@@ -2434,7 +2434,7 @@ check(DB.partners.find(p => p.id === pia.id).prossima_qualifica == null, "scende
   await ctx.close();
   numeroR(21000);
   t = await storicoR();
-  check(t.includes("Qualifica: Rubino"), "storico: un mese Rubino nell'anno fiscale (da Platino) → Rubino (" + t + ")");
+  check(t.includes("Qualifica: Argento 21%") && !t.includes("Rubino"), "086: nello storico la qualifica del mese viene solo dalla mappa (21% senza linee al 21% → Argento 21%), mai l'annuale (" + t + ")");
   await ctx.close();
   R.qualifica_iniziale = primaQ;
 }
@@ -7678,7 +7678,7 @@ for(const tema of ["light", "dark"]){
   // Franco: 14 mesi chiusi (se ne usano 12). Gino 2.000 VP al mese; Ivo 110 VP nella mappa, ma dentro la sua linea Lara è al
   // 21% negli ultimi 3 mesi chiusi con 10.000 VP (Amway li toglie dalla VPG di Ivo): Ivo vince
   io(20, "Franco Felce"); sotto(21, "Gino Gelso", 20); sotto(22, "Ivo Ibisco", 20); sotto(23, "Lara Lentisco", 22);
-  for(let k = 1; k <= 14; k++) mappa(id(20), 150, 2400, { mese:spMese(meseOra(), -k), percentuale:21, linee:linee([[21, 2000], [22, 110]]) });
+  for(let k = 1; k <= 14; k++) mappa(id(20), 150, 2400, { mese:spMese(meseOra(), -k), percentuale:12, linee:linee([[21, 2000], [22, 110]]) });   // 12% con 2.400 VP (al 21% sarebbe Argento, 086)
   for(let k = 1; k <= 3; k++){ mappa(id(22), 110, 110, { mese:spMese(meseOra(), -k), percentuale:3, linee:linee([[23, 10000]]) });
     mappa(id(23), 200, 10000, { mese:spMese(meseOra(), -k), percentuale:21 }); }
   mappa(id(20), 150, 2400, { percentuale:15, linee:linee([[21, 2000], [22, 110]]) });
@@ -13194,6 +13194,66 @@ const controllaModello = async (pg, chi, vp) => {
   check(!err.length, "166: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
   DB.partners = DB.partners.filter(p => p.id !== pid);
   DB.persone = DB.persone.filter(p => p.proprietario !== pid);
+}
+
+// 167. La qualifica di un mese solo dalla mappa (13 dicembre 2026, punto 5 di Stefano, regola F, scelta b, 086). Telefono al
+//      13 dicembre 2026. Nello storico la qualifica di ogni mese viene dalla percentuale della sua mappa: al 21% «Argento 21%»
+//      se il mese è da Argento (nessuna linea al 21%, due o più, oppure una e 4.000 VP rimanenti), altrimenti «21%»; al 12%
+//      «Bronze Foundation 12%» con i parametri di struttura, altrimenti «12%». Niente Oro (annuale) nello storico dei mesi. Lo
+//      stesso nello storico del gruppo. Anteprime a 360 px, chiaro e scuro.
+{
+  const id = n => "a1670000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const M = id(1), ora = "2026-12-13T09:00:00.000Z", chiave = "d7".repeat(16), cod = n => "7167" + String(n).padStart(3, "0");
+  DB.partners.push({ id:M, nome:"Marco Mappe", sponsor_id:"R", stato:"attivo", codice_invito:"MM167X", codice_amway:cod(1), chiave,
+    privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-10T09:00:00.000Z", data_iscrizione:"2025-01-10" });
+  for(const n of [2, 3, 4]) DB.partners.push({ id:id(n), nome:["", "", "Lina Prima", "Gino Secondo", "Tea Terza"][n], sponsor_id:M, stato:"gestito", gestore_id:M,
+    codice_invito:"MM" + n + "67X", codice_amway:cod(n), partenza_confermata_il:ora, creato_il:"2025-02-01T09:00:00.000Z" });
+  DB.numeri = DB.numeri || [];
+  const riga = (pid, mese, vpp, vpg, percentuale, linee) => DB.numeri.push({ visto_da:M, partner_id:pid, mese, vpp, vpg, percentuale,
+    linee:(linee || []).map(([n, v]) => ({ codice:cod(n), vpg:v })), dati_al:mese + "-28T09:00:00.000Z" });
+  riga(M, "2026-07", 120, 2600, 12, [[2, 900], [3, 700]]);                    // 12% con 2 linee da 200: solo 12%
+  riga(M, "2026-08", 120, 11000, 21, [[2, 9000], [3, 2500]]);                 // 21%, una linea al 21%, 2.000 rimanenti: solo 21%
+  riga(id(2), "2026-08", 150, 9000, 21); riga(id(3), "2026-08", 50, 2500, 12);
+  riga(M, "2026-09", 150, 10500, 21, [[2, 800], [3, 600], [4, 300]]);         // 21% senza linee al 21%: Argento
+  riga(M, "2026-10", 150, 20000, 21, [[2, 9500], [3, 9000]]);                 // due linee al 21%: Argento
+  riga(id(2), "2026-10", 150, 9500, 21); riga(id(3), "2026-10", 150, 9000, 21);
+  riga(M, "2026-11", 120, 2600, 12, [[2, 900], [3, 700], [4, 250]]);          // 12% con la struttura: Bronze Foundation 12%
+  riga(M, "2026-12", 150, 10200, 21, [[2, 800], [3, 600], [4, 300]]);         // 21%: Argento (terzo mese da Argento: prima diceva «Oro»)
+  const orologio = new Date("2026-12-13T10:00:00+01:00"), n0 = errori.length;
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio }, "#chiave=" + chiave));
+  await page.locator(".lista-oggi").waitFor();
+  await apriMese(page); await page.click(".card button[data-act=storico]");
+  await page.locator(".sheet .storico li").first().waitFor();
+  const mesi = await page.locator(".sheet .storico li").evaluateAll(l => l.map(e => e.innerText.replace(/\s+/g, " ")));
+  const di = nome => mesi.find(t => t.startsWith(nome)) || "";
+  const qual = nome => (di(nome).match(/Qualifica: (.+)$/) || [])[1] || "";
+  check(qual("Luglio") === "12%", "167: luglio al 12% con 2 linee da 200 VP: «Qualifica: 12%» (" + di("Luglio") + ")");
+  check(qual("Agosto") === "21%", "167: agosto al 21% con una linea al 21% e 2.000 VP rimanenti: «Qualifica: 21%» (" + di("Agosto") + ")");
+  check(qual("Settembre") === "Argento 21%", "167: settembre al 21% senza linee al 21%: «Argento 21%» (" + di("Settembre") + ")");
+  check(qual("Ottobre") === "Argento 21%", "167: ottobre al 21% con due linee al 21%: «Argento 21%» (" + di("Ottobre") + ")");
+  check(qual("Novembre") === "Bronze Foundation 12%", "167: novembre al 12% con 100 VP e 3 linee da 200: «Bronze Foundation 12%» (" + di("Novembre") + ")");
+  check(qual("Dicembre") === "Argento 21%" && !mesi.some(t => /Oro|Platino/.test(t)), "167: dicembre «Argento 21%», mai «Oro» nello storico dei mesi (" + di("Dicembre") + ")");
+  check(mesi.every(t => !/Percentuale 21%/.test(t) || /Qualifica: (Argento 21%|21%)$/.test(t)), "167: al 21% mai un nome sotto l'Argento (niente «Bronze Foundation 12%»)");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "167: storico a 360 px: niente esce di lato");
+  await page.locator(".sheet .storico li").nth(3).scrollIntoViewIfNeeded();
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120);
+    await page.screenshot({ path:S + `/e2e/167-storico-${tema}.png` }); }
+  await page.emulateMedia({ colorScheme:"light" });
+  await page.click(".sheet [data-act=chiudi]");
+  // lo storico del gruppo: agosto, Lina al 21% senza linee (Argento 21%), Gino al 12% con 50 VP personali (solo 12%)
+  await page.click(".nav-basso [data-act=vista-gruppo]"); await page.waitForTimeout(300);
+  await page.locator(`button[data-act=mese-gruppo][data-mese="2026-08"]`).click();
+  await page.locator(".sheet .storico li").first().waitFor();
+  const gruppo = await page.locator(".sheet .storico li").evaluateAll(l => l.map(e => e.innerText.replace(/\s+/g, " ")));
+  check(gruppo.some(t => t.startsWith("Lina Prima") && /Qualifica: Argento 21%$/.test(t)) && gruppo.some(t => t.startsWith("Gino Secondo") && /Qualifica: 12%$/.test(t)),
+    "167: storico del gruppo, agosto: Lina «Argento 21%», Gino «12%» (" + gruppo.join(" / ") + ")");
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120);
+    await page.screenshot({ path:S + `/e2e/167-gruppo-${tema}.png` }); }
+  await ctx.close();
+  const err = errori.slice(n0);
+  check(!err.length, "167: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  DB.partners = DB.partners.filter(p => p.id !== M && p.sponsor_id !== M);
+  DB.numeri = DB.numeri.filter(x => x.visto_da !== M);
 }
 
 await browser.close();

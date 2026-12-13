@@ -143,3 +143,11 @@
   non cambia niente e non ripete avvisi: «Mappa di novembre già presente: nessuna novità» (`mappa_chiusura_presente`, 076). Il
   promemoria «! Manca la mappa di chiusura di …: importala quando puoi» lo vede **solo l'admin** (`vPromemoriaChiusura`), senza
   date; gli altri partner non vedono promemoria di import.
+- **La qualifica di un mese viene solo dalla mappa** (13 dicembre 2026, regola F e scelta b di Stefano, 086): la mappa Amway non ha
+  una colonna con la qualifica («Qualifica Amway Partner» è il livello di profondità), quindi il nome viene dalla sua «Percentuale
+  di bonus» e dai parametri di struttura di quel mese, mai dalla tabella dei requisiti sui VP di gruppo: al 21% «Argento 21%» se il
+  mese è da Argento (038: nessuna linea al 21%, cioè 10.000 VP propri; due o più linee al 21%; oppure una e almeno 4.000 VP di
+  gruppo rimanenti), altrimenti solo «21%»; al 9-18% la tappa con quella percentuale (Bronze Foundation / Builder) se ci sono i
+  VP personali e le linee frontali con i VP minimi, altrimenti solo la percentuale. Nello storico dei mesi niente qualifiche
+  annuali (Oro, Platino…: restano nel percorso). Una regola sola, uguale in due posti: `qualificaDa` in `app.js` (il mio storico,
+  anche il mese in corso) e `qualifica_mappa` nel database (storico del gruppo, `calcola_mese`).

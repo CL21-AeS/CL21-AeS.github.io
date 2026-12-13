@@ -630,13 +630,30 @@ function tappaFatta(t){
   if(st.storico.some(r => ordineDi(r.qualifica) >= t.ordine)) return true;
   return !mancanze(t, numeriMese(meseDi(oggi()))).length;
 }
-/* la qualifica di un mese dai numeri della sua mappa (fino ad Argento; le annuali si contano sull'anno fiscale) */
+/* La qualifica di un mese (13 dicembre 2026, regola F e scelta b di Stefano; come qualifica_mappa nel database, 086): solo
+   dalla mappa di quel mese, dalla sua «Percentuale di bonus», mai dalla tabella dei requisiti sui VP di gruppo (nella mappa i
+   VP di gruppo non contano le persone al 21%). Al 21% «argento» se il mese è da Argento (038: nessuna linea al 21%, due o
+   più, oppure una e 4.000 VP di gruppo rimanenti), altrimenti null (solo «21%»); al 9-18% la tappa con quella percentuale se
+   ci sono i suoi parametri di struttura (VP personali, linee frontali con i VP minimi), altrimenti null (solo la percentuale).
+   Le qualifiche annuali (Oro, Platino…) non sono qualifiche di un mese. */
 function qualificaDa(n){
-  if(!n.mappa) return null;
-  const t = st.stages.filter(s => s.ordine >= 3 && s.ordine <= ordineDi("argento")).sort((a, b) => b.ordine - a.ordine)
-    .find(s => !mancanze(s, n).length);
-  return t ? t.chiave : null;
+  if(!n.mappa || n.mappa.percentuale == null) return null;
+  const pct = Number(n.mappa.percentuale);
+  if(pct >= 21) return argentoDelMese(n) ? "argento" : null;
+  const t = st.stages.find(s => Number(s.percentuale) === pct && s.ordine > ordineDi("path_to_bronze") && s.ordine < ordineDi("argento"));
+  return t && n.personali >= (Number(t.vp_personali) || 0)
+    && n.linee.filter(l => l.vp >= (Number(t.vp_linea) || 0)).length >= (Number(t.linee) || 0) ? t.chiave : null;
 }
+/* un mese al 21% è da Argento? Dal database (mesi_qualifica, 038) se c'è, altrimenti con la stessa regola sulle linee della
+   mappa (la percentuale di ogni linea dalle mappe dal 9% in su, st.mesiNove) */
+function argentoDelMese(n){
+  const r = (st.mesiReport || []).find(x => meseDi(x.mese) === n.mese);
+  if(r && r.argento != null) return !!r.argento;
+  const pctDi = id => { const x = ((st.mesiNove && st.mesiNove.get(id)) || []).find(y => meseDi(y.mese) === n.mese); return x ? Number(x.percentuale) || null : null; };
+  return argentoDaNumeri(n.mappa.percentuale, n.gruppo, n.linee.map(l => ({ vp:l.vp, pct:l.id ? pctDi(l.id) : null })));
+}
+/* il testo della qualifica di un mese: il nome della tappa, altrimenti solo la percentuale della mappa («21%») */
+function testoQualifica(chiave, pct){ return chiave ? nomeQualifica(chiave) : Number(pct) > 0 ? `${Number(pct)}%` : ""; }
 /* I mesi passati (063): dal primo mese con una mappa al mese scorso, con i numeri della mappa (senza: mappa null).
    Le mappe dei mesi passati non cambiano più (Amway le chiude): i totali congelati nel database non si mostrano. */
 function storicoMappe(){
@@ -3111,13 +3128,12 @@ function rigaVp(m){
 
 /* Storico (063): i mesi dalle mappe Amway, dal più recente; un mese senza mappa: «nessuna mappa di …» */
 function vStorico(){
-  const nome = chiave => { const t = st.stages.find(x => x.chiave === chiave); return t ? t.nome : ""; };
   const ora = meseDi(oggi()), n = numeriMese(ora);
   const righe = st.storico.map(r => ({ mese:meseDi(r.mese), mappa:r.mappa, personali:r.vp_personali, gruppo:r.vp_gruppo,
-    attive:r.linee_attive, pct:r.percentuale, qual:nome(r.qualifica), aperto:false }))
-    .concat([{ mese:ora, mappa:n.mappa, personali:n.personali, gruppo:n.gruppo, attive:n.attive, pct:n.percentuale, qual:nome(qualificaDa(n)), aperto:true }]);
-  /* se nell'anno fiscale, fino a quel mese, è già raggiunta una qualifica annuale (Oro, Platino, …), vale quella */
-  for(const r of righe){ const a = r.mappa && qualificaPY(r.mese); if(a) r.qual = nome(a); }
+    attive:r.linee_attive, pct:r.percentuale, qual:testoQualifica(r.qualifica, r.mappa && r.mappa.percentuale), aperto:false }))
+    .concat([{ mese:ora, mappa:n.mappa, personali:n.personali, gruppo:n.gruppo, attive:n.attive, pct:n.percentuale,
+      qual:testoQualifica(qualificaDa(n), n.mappa && n.mappa.percentuale), aperto:true }]);
+  /* la qualifica di ogni mese viene solo dalla sua mappa (regola F, 086): niente qualifiche annuali nello storico dei mesi */
   righe.sort((a, b) => a.mese < b.mese ? 1 : -1);
   return `<h2>Il mio storico</h2>
     <p class="small">I numeri di ogni mese sono quelli della mappa Amway importata (anche da chi ti segue).</p>
@@ -3162,7 +3178,6 @@ function vMeseGruppo(){
   if(g.errore) return `${titolo}<p class="errore">${esc(g.errore)}</p>${chiudi}`;
   if(!g.righe) return `${titolo}<p class="muted">Carico i numeri…</p>${chiudi}`;
   const prima = new Map((g.prima || []).map(r => [r.partner_id, r]));
-  const nomeQ = chiave => { const t = st.stages.find(x => x.chiave === chiave); return t ? t.nome : ""; };
   const persone = g.righe.filter(r => r.partner_id !== st.profilo.id && nomeDi(r.partner_id))
     .sort((a, b) => Number(b.vp_gruppo) - Number(a.vp_gruppo) || nomeDi(a.partner_id).localeCompare(nomeDi(b.partner_id)));
   /* 063: senza la mappa di quel mese, nessun numero (—) */
@@ -3177,7 +3192,7 @@ function vMeseGruppo(){
         <span>Linee attive ${freccia(r.linee_attive, p.linee_attive)}</span>
         <span>${MESI[Number(meseAvanti(g.mese, -1).slice(5)) - 1].replace(/^./, c => c.toUpperCase())} <b class="num faint">${p.vp_gruppo != null ? num(p.vp_gruppo) + " VP" : "–"}</b></span>
       </div>
-      ${r.qualifica ? `<p class="small" style="margin:4px 0 0">Qualifica: <b>${esc(nomeQ(r.qualifica))}</b></p>` : ""}</li>`; }).join("")}</ul>`
+      ${testoQualifica(r.qualifica, r.percentuale) ? `<p class="small" style="margin:4px 0 0">Qualifica: <b>${esc(testoQualifica(r.qualifica, r.percentuale))}</b></p>` : ""}</li>`; }).join("")}</ul>`
       : `<p class="muted">Nessuno nel gruppo quel mese.</p>`}
     ${chiudi}`;
 }
