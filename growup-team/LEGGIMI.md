@@ -201,6 +201,9 @@ Nel progetto: **SQL Editor → New query**. Incolla e lancia, **in quest'ordine*
 41ʕ. `supabase/085_oggi_fatti.sql` — i «Fatto» della scheda Oggi nel database (`oggi_fatti`): chi segna, la persona, il tipo
      di motivo (da un elenco fisso, niente testo) e il giorno; anche il giorno in cui l'app ha visto un complimento. Righe solo
      di chi segna (mai la persona né l'upline). Per toglierla: `supabase/085_oggi_fatti_togli.sql`
+41ʖ. `supabase/086_qualifica_mappa.sql` — la qualifica di un mese solo dalla mappa (regola F): al 21% «Argento» se il mese è
+     da Argento (regola della 038), altrimenti solo «21%»; al 9-18% la tappa con quella percentuale se ci sono i parametri di
+     struttura, altrimenti solo la percentuale. Cambia `calcola_mese` (storico del gruppo). Per toglierla: `supabase/086_qualifica_mappa_togli.sql`
 41n. `supabase/055b_contatti_cron.sql` — l'attività pianificata della cancellazione, ogni notte (solo su Supabase, come la 050b)
 42. `supabase/010_etichette.sql` — le soglie delle etichette del gruppo (Non aggiorna, Contatti / Piani / VP sotto soglia)
 20. `supabase/006b_chiusura_pianificata.sql` — non serve più: dal 4 dicembre 2026 non c'è un termine del giorno 5 (075b la ferma)

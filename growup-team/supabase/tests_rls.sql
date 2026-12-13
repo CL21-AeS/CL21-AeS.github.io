@@ -511,7 +511,7 @@ begin
   select * into x from public.riepilogo_mese(current_date) where partner_id = r;
   perform growup_test.ok(x.da_report and x.vp_gruppo = 9500 and x.percentuale = 18 and x.linee_attive = 3,
                          'R: VPG, percentuale e linee dal report');
-  perform growup_test.ok(x.qualifica = 'foundation_12', 'R: qualifica calcolata sulla struttura del report (' || coalesce(x.qualifica, '-') || ')');
+  perform growup_test.ok(x.qualifica is null, '086: R al 18% con 120 VP personali (ne servono 200): nessun nome, solo «18%» (' || coalesce(x.qualifica, '-') || ')');
   select * into x from public.riepilogo_mese(current_date) where partner_id = h;
   perform growup_test.ok(x.vp_gruppo = 5300 and x.percentuale = 15 and x.linee_nascoste, 'Platino: VPG ufficiale, linee nascoste');
   select * into x from public.riepilogo_mese(current_date) where partner_id = a;
@@ -3380,6 +3380,51 @@ begin
                            '085: A annulla il suo Fatto (Annulla)');
     execute 'reset role';
     perform growup_test.ok((select count(*) from public.oggi_fatti where partner_id = b) = 2, '085: l''annullo di A non tocca il Fatto di R');
+  end;
+
+  -- ---- 086: la qualifica di un mese solo dalla mappa (percentuale della mappa e parametri di struttura) ----
+  declare
+    m86 date := (date_trunc('month', current_date) - interval '2 months')::date;
+    x86 uuid := (select id from public.partners where codice_amway = '3000002');
+    tre jsonb := '[{"codice":"9100001","vpg":900},{"codice":"9100002","vpg":700},{"codice":"9100003","vpg":250}]';
+  begin
+    execute 'reset role';
+    perform growup_test.ok(public.qualifica_mappa(12, 120, 2600, tre, m86) = 'foundation_12', '086: 12% con 100 VP personali e 3 linee da 200: Bronze Foundation 12%');
+    perform growup_test.ok(public.qualifica_mappa(12, 80, 2600, tre, m86) is null, '086: 12% senza i 100 VP personali: solo 12%');
+    perform growup_test.ok(public.qualifica_mappa(12, 120, 2600, '[{"vpg":900},{"vpg":700},{"vpg":150}]', m86) is null, '086: 12% con 2 linee da 200: solo 12%');
+    perform growup_test.ok(public.qualifica_mappa(9, 120, 1500, tre, m86) = 'foundation_9', '086: 9% con la struttura: Bronze Foundation 9%');
+    perform growup_test.ok(public.qualifica_mappa(18, 250, 7500, '[{"vpg":2000},{"vpg":900},{"vpg":650}]', m86) = 'builder_18', '086: 18% con 200 VP e 3 linee da 600: Bronze Builder 18%');
+    perform growup_test.ok(public.qualifica_mappa(15, 250, 4500, '[{"vpg":2000},{"vpg":900},{"vpg":500}]', m86) is null, '086: 15% con 2 linee da 600: solo 15%');
+    perform growup_test.ok(public.qualifica_mappa(6, 120, 700, tre, m86) is null and public.qualifica_mappa(null, 120, 2600, tre, m86) is null,
+                           '086: sotto il 9% o senza percentuale: nessun nome');
+    perform growup_test.ok(public.qualifica_mappa(21, 0, 9200, tre, m86) = 'argento', '086: 21% senza linee al 21% (10.000 VP propri): Argento');
+    -- una linea al 21% (3000002) nel mese m86
+    delete from public.numeri_mese where mese = m86 and partner_id = x86;
+    insert into public.numeri_mese (partner_id, mese, vpg, percentuale, dati_al) values (x86, m86, 9000, 21, now());
+    perform growup_test.ok(public.qualifica_mappa(21, 100, 12000, '[{"codice":"3000002","vpg":9000}]', m86) is null,
+                           '086: 21% con una linea al 21% e 3.000 VP rimanenti: solo 21%');
+    perform growup_test.ok(public.qualifica_mappa(21, 100, 12000, '[{"codice":"3000002","vpg":7000}]', m86) = 'argento',
+                           '086: 21% con una linea al 21% e 5.000 VP rimanenti: Argento');
+    perform growup_test.ok(public.qualifica_mappa(21, 100, 12000, '[{"codice":"3000002","vpg":7000}]', (m86 - interval '1 month')::date) = 'argento',
+                           '086: la linea conta al 21% solo nel suo mese (un altro mese: nessuna linea al 21%, Argento)');
+    -- lo storico del gruppo (riepilogo_mese) usa la stessa regola
+    delete from public.numeri_mese where mese = m86 and partner_id = b;
+    insert into public.numeri_mese (partner_id, mese, vpp, vpg, percentuale, linee, dati_al)
+      values (b, m86, 100, 12000, 21, '[{"codice":"3000002","vpg":9000}]', now());
+    perform growup_test.come(u5);  -- A, sponsor di B
+    perform growup_test.ok((select qualifica is null and percentuale = 21 from public.riepilogo_mese(m86) where partner_id = b),
+                           '086: nello storico del gruppo B al 21% con una linea al 21% e 3.000 VP rimanenti: solo 21%');
+    perform growup_test.deve_fallire(format('select public.qualifica_mappa(21, 0, 0, %L, %L)', '[{"codice":"3000002","vpg":0}]', m86),
+                                     '086: dall''app nessuno chiama qualifica_mappa (non dice la percentuale di altre linee)');
+    perform growup_test.come(null);
+    perform growup_test.deve_fallire(format('select public.qualifica_mappa(21, 0, 0, %L, %L)', '[]', m86), '086: anon non la chiama');
+    execute 'reset role';
+    update public.numeri_mese set linee = '[{"codice":"3000002","vpg":7000}]' where partner_id = b and mese = m86;
+    perform growup_test.come(u5);
+    perform growup_test.ok((select qualifica = 'argento' from public.riepilogo_mese(m86) where partner_id = b),
+                           '086: con 5.000 VP rimanenti nello storico del gruppo B è Argento');
+    execute 'reset role';
+    delete from public.numeri_mese where mese = m86 and partner_id in (b, x86);
   end;
 
   -- ---- Nessuna tabella senza RLS ----
