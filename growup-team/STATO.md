@@ -1,6 +1,6 @@
 # Growup Team — a che punto siamo
 
-Ultimo aggiornamento: 12 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
+Ultimo aggiornamento: 13 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
@@ -43,8 +43,13 @@ niente. Per tornare indietro: `supabase/087_linee_sotto_togli.sql`.
   085 (con i loro script `_togli`, RLS e controlli in `tests_rls.sql`). Controllo di sicurezza prima dei punti 1, 3 e 4: nessun
   problema da correggere.
 - **Punto 5**: scelta b di Stefano del 13 dicembre, fatto (PR 325, app v197, migrazione 086; correzione di sicurezza 087): vedi la sezione qui sopra.
-- **Altre cose aperte da chiedere**: la scheda Oggi dei Valenti con un appuntamento in cima supera la schermata e mezza (sezione
-  141, già prima); l'avviso sui dati di salute vicino alla nota del perché («da decidere»).
+- **Le tre cose rimaste aperte, decise da Stefano il 13 dicembre** (niente da cambiare nell'app):
+  1. iscrizione pagata: nel Gruppo, dopo il primo ordine e fino al giorno 30, «Nuovo · ordine fatto» neutra (senza ✓ verde):
+     confermata, resta così;
+  2. «Il suo perché»: nessun avviso sui dati di salute vicino alla nota; non va aggiunto;
+  3. la scheda Oggi dei Valenti (prova) con un appuntamento in cima supera la schermata e mezza (sezione 141): va bene così,
+     non è un problema da correggere.
+  Non resta niente di aperto da questo giro.
 
 ## Il motivo dell'appuntamento si legge tutto (12 dicembre 2026, punto 6 di Stefano, app v196)
 
@@ -95,7 +100,8 @@ segna nel suo percorso «Ne avete parlato», con la data e, se vuole, una nota c
   come fatto in «I miei nuovi» (fase, «Manca: …»). Quando la persona entra nell'app scrive il suo perché (la card sparisce).
 - **Chi la vede**: solo chi l'ha scritta (una colonna `perche_nota` nella sua riga di `nuovi_seguiti`, 082): non la persona, non
   l'upline, non gli altri che la seguono (hanno la loro riga). Non va nella copia dei dati (`copia_dati` non legge `nuovi_seguiti`)
-  né negli avvisi. Nell'informativa la riga «Il perché di chi segui».
+  né negli avvisi. Nell'informativa la riga «Il perché di chi segui». Nessun avviso sui dati di salute vicino alla nota
+  (deciso da Stefano il 13 dicembre: non va aggiunto).
 - **Quando si cancella** (le regole di `nuovi_seguiti`): togliendo il segno («Togli il segno»: data e nota insieme; il database non
   tiene una nota senza segno); con la persona o con chi segue, quando il profilo si cancella (`on delete cascade`: per esempio 12
   mesi dopo l'uscita dalla mappa, 050). Con × («Non lo seguo più») la riga resta (`tolto_il`, così non rientra da sola) e la nota
@@ -138,15 +144,16 @@ cambia niente (promozione, sotto i 50, non fatto, dalla mappa come prima).
   ordine», niente in Oggi né nei Prossimi 7 giorni.
 - **Quando arriva il primo ordine** (qualsiasi VP, in qualsiasi momento): la fase 3 si chiude con la festa di sempre, la
   tappa passa alla successiva senza ✓ e senza «Tappa raggiunta», all'upline l'avviso «… ha fatto il primo ordine.» (database),
-  la card «Primo ordine · VP · mappa del …» neutra fino al giorno 30 come oggi. **Scelta mia, da confermare**: nel Gruppo,
-  dopo l'ordine e fino al giorno 30, «Nuovo · ordine fatto» neutra (senza ✓ verde, che è il segno della promozione).
+  la card «Primo ordine · VP · mappa del …» neutra fino al giorno 30 come oggi. **Confermato da Stefano il 13 dicembre**: nel
+  Gruppo, dopo l'ordine e fino al giorno 30, «Nuovo · ordine fatto» neutra (senza ✓ verde, che è il segno della promozione).
 - **Annullato**: tutto torna come prima secondo la mappa.
 - **Database (083)**: tabella `iscrizioni_pagate` (persona, chi, quando), RLS: la leggono la persona, lo sponsor e l'upline
   (`vedo`), la scrivono e la cancellano solo sponsor e upline; nessun update; `primi_ordini` non toccata.
   `primo_ordine_esito` dà «pagata». Per toglierla: `083_iscrizione_pagata_togli.sql`.
 - **Test 141**: il controllo dell'altezza della scheda Oggi dipendeva dall'ora (dopo le 16:30 l'appuntamento della prova sale
   in cima e i Valenti arrivano a 1.287 px, 1,6 schermate; succedeva anche su `main`): ora il test gira alle 10 di oggi.
-  **Da decidere con Stefano**: con un appuntamento in cima la scheda Oggi dei Valenti supera la schermata e mezza.
+  **Deciso da Stefano il 13 dicembre**: che con un appuntamento in cima la scheda Oggi dei Valenti superi la schermata e
+  mezza va bene così, non è un problema da correggere.
 **Test**: `sh test/db.sh` (controlli «083»); interfaccia sezione 162 nuova (anteprime `162-iscrizione-pagata-light/dark.png`,
 `162-chi-ha-pagato-light/dark.png`). **Per tornare indietro**: `supabase/083_iscrizione_pagata_togli.sql`, poi Revert della PR.
 
