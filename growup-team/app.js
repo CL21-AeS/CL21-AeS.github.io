@@ -2335,7 +2335,8 @@ function annoPY(fino){
 }
 /* I mesi del Performance Year dai report importati: mesi da Argento (21%), Rubino (VPG ≥ 20.000), Zaffiro (VPG ≥ 4.000
    e 2 linee al 21%, oppure 3 linee al 21%) e, per ogni linea frontale, i mesi al 21% */
-function contaPY(fino){
+function contaPY(fino, pid){
+  if(pid && st.profilo && pid !== st.profilo.id) return contaPYDi(pid, fino);
   const mesi = annoPY(fino), mio = new Map(st.mesiReport.map(x => [meseDi(x.mese), x]));
   const linee = [...st.mesiLinee.values()].map(l => {
     const per = new Map(l.righe.map(x => [meseDi(x.mese), Number(x.percentuale) || 0]));
@@ -2351,12 +2352,39 @@ function contaPY(fino){
   }
   return { mesi:mesi.length, report:mesi.filter(m => mio.has(m)).length, argento, rubino, zaffiro, linee };
 }
+/* Gli stessi conti per un'altra persona della mia struttura (13 dicembre 2026, Stefano: la qualifica annuale anche nello
+   storico del gruppo), dalle sue mappe dal 9% in su (st.mesiNove): mese da Argento con la regola della 038 sulle linee della
+   sua mappa (la percentuale di ogni linea dalla sua mappa di quel mese), Rubino e Zaffiro dal suo VPG, le linee al 21% dai
+   codici delle linee nelle sue mappe. */
+function contaPYDi(pid, fino){
+  const mesi = annoPY(fino), righe = new Map(mesiMappaDi(pid).map(r => [meseDi(r.mese), r]));
+  const idDi = cod => (st.struttura.find(x => x.codice_amway === cod) || {}).id;
+  const pctDi = (cod, m) => { const id = idDi(cod), r = id && mesiMappaDi(id).find(x => meseDi(x.mese) === m); return r ? Number(r.percentuale) || 0 : 0; };
+  const lineeDi = r => Array.isArray(r.linee) ? r.linee : [];
+  const per = new Map();
+  for(const m of mesi){ const r = righe.get(m); if(!r) continue;
+    for(const l of lineeDi(r)){ if(!per.has(l.codice)) per.set(l.codice, new Map()); per.get(l.codice).set(m, pctDi(l.codice, m)); } }
+  const linee = [...per.entries()].map(([codice, p]) => ({ nome:codice, per:p, mesi21:mesi.filter(m => (p.get(m) || 0) >= 21).length, ora:null }))
+    .sort((a, b) => b.mesi21 - a.mesi21);
+  let argento = 0, rubino = 0, zaffiro = 0;
+  for(const m of mesi){
+    const r = righe.get(m); if(!r) continue;
+    const vpg = Number(r.vpg) || 0, conPct = lineeDi(r).map(l => ({ vp:Number(l.vpg) || 0, pct:(per.get(l.codice) || new Map()).get(m) || 0 }));
+    const l21 = conPct.filter(l => l.pct >= 21).length;
+    if(argentoDaNumeri(r.percentuale, vpg, conPct)) argento++;
+    if(Number(r.percentuale) >= 21 && vpg >= RUBINO_VP) rubino++;
+    if((vpg >= 4000 && l21 >= 2) || l21 >= 3) zaffiro++;
+  }
+  return { mesi:mesi.length, report:mesi.filter(m => righe.has(m)).length, argento, rubino, zaffiro, linee };
+}
 /* La qualifica dell'anno fiscale raggiunta fino al mese m (dai report importati da settembre): Oro 3 mesi da Argento,
    Platino 6, Platino Fondatore 12; da Platino: Rubino (un mese Rubino; 12 Fondatore), Zaffiro 6 (12), Smeraldo 3 linee
-   al 21% per 6 mesi (12), Diamante 6 linee per 6 mesi (12). Null se non ne ha ancora nessuna. */
-function qualificaPY(m){
-  const c = contaPY(m), lineeDa = min => c.linee.filter(l => l.mesi21 >= min).length;
-  const platino = c.argento >= MESI_ARGENTO.platino || daPlatino(st.profilo.qualifica_iniziale);
+   al 21% per 6 mesi (12), Diamante 6 linee per 6 mesi (12). Null se non ne ha ancora nessuna. pid: un'altra persona della
+   mia struttura (con la sua qualifica dichiarata), altrimenti io. */
+function qualificaPY(m, pid){
+  const altro = pid && st.profilo && pid !== st.profilo.id, p = altro ? st.struttura.find(x => x.id === pid) || {} : st.profilo;
+  const c = contaPY(m, altro ? pid : null), lineeDa = min => c.linee.filter(l => l.mesi21 >= min).length;
+  const platino = c.argento >= MESI_ARGENTO.platino || daPlatino(p.qualifica_iniziale);
   const regole = [
     ["diamante_fondatore", platino && lineeDa(12) >= 6], ["diamante", platino && lineeDa(6) >= 6],
     ["smeraldo_fondatore", platino && lineeDa(12) >= 3], ["smeraldo", platino && lineeDa(6) >= 3],
@@ -3172,6 +3200,12 @@ function vStoricoGruppo(){
     : `<p class="muted" style="margin:8px 0 0">Ancora nessuna mappa di un mese passato.</p>`}
   </div>`;
 }
+/* la qualifica di una persona in un mese dello storico del gruppo: quella annuale raggiunta nell'anno fiscale fino a quel mese
+   (Oro, Platino…, qualificaPY), altrimenti quella del mese dalla mappa (086: «Argento 21%» / «21%», …) */
+function qualificaNelMese(r, mese){
+  const a = r.vp_gruppo != null && qualificaPY(mese, r.partner_id);
+  return a ? nomeQualifica(a) : testoQualifica(r.qualifica, r.percentuale);
+}
 function vMeseGruppo(){
   const g = st.meseGruppo;
   if(!g) return "";
@@ -3194,7 +3228,7 @@ function vMeseGruppo(){
         <span>Linee attive ${freccia(r.linee_attive, p.linee_attive)}</span>
         <span>${MESI[Number(meseAvanti(g.mese, -1).slice(5)) - 1].replace(/^./, c => c.toUpperCase())} <b class="num faint">${p.vp_gruppo != null ? num(p.vp_gruppo) + " VP" : "–"}</b></span>
       </div>
-      ${testoQualifica(r.qualifica, r.percentuale) ? `<p class="small" style="margin:4px 0 0">Qualifica: <b>${esc(testoQualifica(r.qualifica, r.percentuale))}</b></p>` : ""}</li>`; }).join("")}</ul>`
+      ${qualificaNelMese(r, g.mese) ? `<p class="small" style="margin:4px 0 0">Qualifica: <b>${esc(qualificaNelMese(r, g.mese))}</b></p>` : ""}</li>`; }).join("")}</ul>`
       : `<p class="muted">Nessuno nel gruppo quel mese.</p>`}
     ${chiudi}`;
 }

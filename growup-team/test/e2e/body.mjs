@@ -13200,7 +13200,7 @@ const controllaModello = async (pg, chi, vp) => {
 //      13 dicembre 2026. Nello storico la qualifica di ogni mese viene dalla percentuale della sua mappa: al 21% «Argento 21%»
 //      se il mese è da Argento (nessuna linea al 21%, due o più, oppure una e 4.000 VP rimanenti), altrimenti «21%»; al 12%
 //      «Bronze Foundation 12%» con i parametri di struttura, altrimenti «12%». Dal terzo mese da Argento dell'anno fiscale vale
-//      «Oro» (qualifica annuale, sopra quella del mese). Lo stesso nello storico del gruppo. Anteprime a 360 px, chiaro e scuro.
+//      «Oro» (qualifica annuale, sopra quella del mese). Lo stesso nello storico del gruppo (Lina «Oro» a novembre). Anteprime a 360 px, chiaro e scuro.
 {
   const id = n => "a1670000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
   const M = id(1), ora = "2026-12-13T09:00:00.000Z", chiave = "d7".repeat(16), cod = n => "7167" + String(n).padStart(3, "0");
@@ -13217,6 +13217,7 @@ const controllaModello = async (pg, chi, vp) => {
   riga(M, "2026-09", 150, 10500, 21, [[2, 800], [3, 600], [4, 300]]);         // 21% senza linee al 21%: Argento
   riga(M, "2026-10", 150, 20000, 21, [[2, 9500], [3, 9000]]);                 // due linee al 21%: Argento
   riga(id(2), "2026-10", 150, 9500, 21); riga(id(3), "2026-10", 150, 9000, 21);
+  riga(id(2), "2026-09", 150, 10000, 21); riga(id(2), "2026-11", 150, 10000, 21);   // Lina: settembre, ottobre, novembre da Argento → Oro a novembre
   riga(M, "2026-11", 120, 2600, 12, [[2, 900], [3, 700], [4, 250]]);          // 12% con la struttura: Bronze Foundation 12%
   riga(M, "2026-12", 150, 10200, 21, [[2, 800], [3, 600], [4, 300]]);         // 21% da Argento: terzo mese da Argento dell'anno fiscale → «Oro»
   const orologio = new Date("2026-12-13T10:00:00+01:00"), n0 = errori.length;
@@ -13247,6 +13248,12 @@ const controllaModello = async (pg, chi, vp) => {
   const gruppo = await page.locator(".sheet .storico li").evaluateAll(l => l.map(e => e.innerText.replace(/\s+/g, " ")));
   check(gruppo.some(t => t.startsWith("Lina Prima") && /Qualifica: Argento 21%$/.test(t)) && gruppo.some(t => t.startsWith("Gino Secondo") && /Qualifica: 12%$/.test(t)),
     "167: storico del gruppo, agosto: Lina «Argento 21%», Gino «12%» (" + gruppo.join(" / ") + ")");
+  await page.click(".sheet [data-act=chiudi]");
+  // novembre: Lina al terzo mese da Argento dell'anno fiscale → «Oro» (la qualifica annuale anche nello storico del gruppo)
+  await page.locator(`button[data-act=mese-gruppo][data-mese="2026-11"]`).click();
+  await page.locator(".sheet .storico li", { hasText:"Lina Prima" }).waitFor();
+  const nov = await page.locator(".sheet .storico li").evaluateAll(l => l.map(e => e.innerText.replace(/\s+/g, " ")));
+  check(nov.some(t => t.startsWith("Lina Prima") && /Qualifica: Oro$/.test(t)), "167: storico del gruppo, novembre: Lina al terzo mese da Argento «Oro» (" + nov.join(" / ") + ")");
   for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120);
     await page.screenshot({ path:S + `/e2e/167-gruppo-${tema}.png` }); }
   await ctx.close();

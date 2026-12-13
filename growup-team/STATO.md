@@ -17,6 +17,9 @@ persone al 21%, quindi sotto i 10.000 dell'Argento), e da tre mesi da Argento ne
 - **sopra vale la qualifica annuale** (correzione di Stefano del 13 dicembre, app v198: «quella è la qualifica, la percentuale si
   vede già»): dal mese in cui nell'anno fiscale si arriva a 3 mesi da Argento compare «Oro», da 6 «Platino» (`qualificaPY`, come
   prima). Con la v197 l'avevo tolta per sbaglio.
+- **anche nello storico del gruppo** (Stefano, 13 dicembre, app v199): per ogni persona, toccando un mese, la qualifica annuale
+  raggiunta nell'anno fiscale fino a quel mese (Oro, Platino…) con la stessa regola sulle sue mappe (`contaPYDi`: mesi da Argento con
+  la regola della 038 sulle linee della sua mappa, dalle mappe dal 9% in su), altrimenti quella del mese dalla mappa.
 Vale nel mio storico (anche il mese in corso, `qualificaDa`), nello storico del gruppo e quindi nelle fotografie dei mesi chiusi e
 nello storico delle altre persone (`qualifica_mappa` nel database, 086, usata da `calcola_mese` / `riepilogo_mese`). Siccome il
 percorso guarda la qualifica dei mesi chiusi, una tappa conta come fatta da un mese chiuso solo con la qualifica vera di quel mese
