@@ -14,7 +14,9 @@ persone al 21%, quindi sotto i 10.000 dell'Argento), e da tre mesi da Argento ne
   gruppo rimanenti), altrimenti «Qualifica: 21%»;
 - al 9, 12, 15, 18%: il nome della tappa (Bronze Foundation / Builder) se ci sono i VP personali e le 3 linee frontali con i VP
   minimi, altrimenti solo la percentuale («Qualifica: 12%»); sotto il 9% o senza percentuale nessuna riga;
-- niente Oro o Platino nello storico dei mesi (le qualifiche annuali restano nel percorso dell'Obiettivo).
+- **sopra vale la qualifica annuale** (correzione di Stefano del 13 dicembre, app v198: «quella è la qualifica, la percentuale si
+  vede già»): dal mese in cui nell'anno fiscale si arriva a 3 mesi da Argento compare «Oro», da 6 «Platino» (`qualificaPY`, come
+  prima). Con la v197 l'avevo tolta per sbaglio.
 Vale nel mio storico (anche il mese in corso, `qualificaDa`), nello storico del gruppo e quindi nelle fotografie dei mesi chiusi e
 nello storico delle altre persone (`qualifica_mappa` nel database, 086, usata da `calcola_mese` / `riepilogo_mese`). Siccome il
 percorso guarda la qualifica dei mesi chiusi, una tappa conta come fatta da un mese chiuso solo con la qualifica vera di quel mese
@@ -23,7 +25,7 @@ VP veri delle linee): non cambia.
 **Reimportare** le mappe di settembre e ottobre non serve: un nuovo import di un mese chiuso non cambia niente (076) e la
 qualifica ora si legge da sola dalla mappa già salvata.
 **Test**: `sh test/db.sh` (controlli «086», e il controllo di R del 017 aggiornato: 18% con 120 VP personali → solo «18%»);
-interfaccia sezione 167 nuova (sei mesi con tutti i casi, lo storico del gruppo), 40 aggiornata. Anteprime `167-storico`,
+interfaccia sezione 167 nuova (sei mesi con tutti i casi, «Oro» al terzo mese da Argento, lo storico del gruppo), 40 come prima (Rubino). Anteprime `167-storico`,
 `167-gruppo` (chiaro e scuro).
 **Per tornare indietro**: `supabase/086_qualifica_mappa_togli.sql`, poi Revert della PR.
 **Correzione di sicurezza (087, stesso giorno)**: il controllo automatico dopo la PR ha trovato che, con una mappa scritta a mano

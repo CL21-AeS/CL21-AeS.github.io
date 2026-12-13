@@ -148,7 +148,8 @@
   di bonus» e dai parametri di struttura di quel mese, mai dalla tabella dei requisiti sui VP di gruppo: al 21% «Argento 21%» se il
   mese è da Argento (038: nessuna linea al 21%, cioè 10.000 VP propri; due o più linee al 21%; oppure una e almeno 4.000 VP di
   gruppo rimanenti), altrimenti solo «21%»; al 9-18% la tappa con quella percentuale (Bronze Foundation / Builder) se ci sono i
-  VP personali e le linee frontali con i VP minimi, altrimenti solo la percentuale. Nello storico dei mesi niente qualifiche
-  annuali (Oro, Platino…: restano nel percorso). Una regola sola, uguale in due posti: `qualificaDa` in `app.js` (il mio storico,
+  VP personali e le linee frontali con i VP minimi, altrimenti solo la percentuale. **Sopra la qualifica del mese vale quella
+  annuale** (Stefano, 13 dicembre 2026: «quella è la qualifica, la percentuale si vede già»): nel mio storico, dal mese in cui
+  nell'anno fiscale si arriva a 3 mesi da Argento compare «Oro», da 6 «Platino», e così via (`qualificaPY`). Una regola sola, uguale in due posti: `qualificaDa` in `app.js` (il mio storico,
   anche il mese in corso) e `qualifica_mappa` nel database (storico del gruppo, `calcola_mese`). Nel database una linea conta al 21%
   solo se la persona sta sotto chi ha la mappa (`sotto_di`, 087).

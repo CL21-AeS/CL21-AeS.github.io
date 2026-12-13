@@ -635,7 +635,7 @@ function tappaFatta(t){
    VP di gruppo non contano le persone al 21%). Al 21% «argento» se il mese è da Argento (038: nessuna linea al 21%, due o
    più, oppure una e 4.000 VP di gruppo rimanenti), altrimenti null (solo «21%»); al 9-18% la tappa con quella percentuale se
    ci sono i suoi parametri di struttura (VP personali, linee frontali con i VP minimi), altrimenti null (solo la percentuale).
-   Le qualifiche annuali (Oro, Platino…) non sono qualifiche di un mese. */
+   Nello storico, dal mese in cui si raggiunge una qualifica annuale (Oro, Platino…), vale quella (qualificaPY, vStorico). */
 function qualificaDa(n){
   if(!n.mappa || n.mappa.percentuale == null) return null;
   const pct = Number(n.mappa.percentuale);
@@ -3133,7 +3133,9 @@ function vStorico(){
     attive:r.linee_attive, pct:r.percentuale, qual:testoQualifica(r.qualifica, r.mappa && r.mappa.percentuale), aperto:false }))
     .concat([{ mese:ora, mappa:n.mappa, personali:n.personali, gruppo:n.gruppo, attive:n.attive, pct:n.percentuale,
       qual:testoQualifica(qualificaDa(n), n.mappa && n.mappa.percentuale), aperto:true }]);
-  /* la qualifica di ogni mese viene solo dalla sua mappa (regola F, 086): niente qualifiche annuali nello storico dei mesi */
+  /* la qualifica del mese viene dalla sua mappa (regola F, 086); ma se nell'anno fiscale, fino a quel mese, è già raggiunta una
+     qualifica annuale (Oro con 3 mesi da Argento, Platino con 6, …), vale quella (13 dicembre 2026, Stefano: la percentuale si vede già) */
+  for(const r of righe){ const a = r.mappa && qualificaPY(r.mese); if(a) r.qual = nomeQualifica(a); }
   righe.sort((a, b) => a.mese < b.mese ? 1 : -1);
   return `<h2>Il mio storico</h2>
     <p class="small">I numeri di ogni mese sono quelli della mappa Amway importata (anche da chi ti segue).</p>
