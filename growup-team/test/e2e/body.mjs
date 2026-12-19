@@ -13318,6 +13318,57 @@ const controllaModello = async (pg, chi, vp) => {
   DB.persone = DB.persone.filter(p => p.proprietario !== pid);
 }
 
+// 169. «Come lo conosci?», Dettaglio e note nella scheda del cliente (19 dicembre 2026, punto 2 di Stefano). Nella riga dei dati
+//      sotto il nome, dopo telefono e social, la scritta di «Come lo conosci?» e il Dettaglio, solo se compilati; le note in fondo
+//      alla prima card, per intero, come nella scheda della Lista, solo se ci sono. Il resto non cambia. Anteprime a 360 px.
+{
+  const id = n => "a1690000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const pid = id(1), chiave = "d9".repeat(16), ora = "2026-12-19T09:00:00.000Z";
+  const NOTE = "Preferisce essere sentita la sera dopo le 19.\nHa due figli piccoli: chiedere dei prodotti per la casa.";
+  DB.partners.push({ id:pid, nome:"Carla Clienti", sponsor_id:"R", stato:"attivo", codice_invito:"CC169X", codice_amway:"7169001", chiave,
+    privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-10T09:00:00.000Z", data_iscrizione:"2025-01-10" });
+  DB.persone = DB.persone || [];
+  const cliente = (n, nome, extra) => DB.persone.push(Object.assign({ id:id(n), proprietario:pid, nome, fase:"lista", esito:"cliente", contatto:null, social:null,
+    origine:null, fonte:null, note:null, codice_cliente:null, compleanno:null, non_compra:false, prossima_data:null, prossima_nota:null, prossima_per:null,
+    prossima_come:null, prossima_ora:null, creato_il:"2026-11-0" + n + "T09:00:00.000Z" }, extra));
+  cliente(2, "Ada Cliente", { contatto:"333 000 1690", social:"@ada.cliente", fonte:"conoscenza", origine:"vicina di casa", note:NOTE });
+  cliente(3, "Bea Social", { fonte:"social" });
+  cliente(4, "Ciro Dettaglio", { contatto:"333 000 1691", origine:"palestra" });
+  cliente(5, "Dino Senza", { contatto:"333 000 1692" });
+  const orologio = new Date("2026-12-19T10:00:00+01:00"), n0 = errori.length;
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio }, "#chiave=" + chiave));
+  await page.locator(".nav-basso [data-act=vista-persone]").waitFor();
+  await page.click(".nav-basso [data-act=vista-persone]");
+  await page.click(".nav-basso [data-act=sez-persone][data-sez=clienti]");
+  const card = () => page.locator("#app .card").first();
+  const apriC = async n => { await page.locator(`button.persona[data-act=apri-cliente][data-id="${id(n)}"]`).click(); await card().locator("h2 .nome-modifica").waitFor(); };
+  const dati = async () => (await card().locator("p.dati-persona").innerText()).replace(/\s+/g, " ").trim();
+  const torna = async () => { await page.click("#app [data-act=torna-clienti]"); await page.locator("ul.persone").waitFor(); };
+  await apriC(2);
+  const a = await dati();
+  check(/^333 000 1690 · @ada\.cliente · Lo conoscevo · vicina di casa( · |$)/.test(a), "169: telefono · social · «Lo conoscevo» · dettaglio (" + a + ")");
+  // le note: ultima cosa della prima card, per intero e con gli a capo, come nella Lista
+  const ultima = card().locator(":scope > *").last();
+  check(await ultima.evaluate(e => e.tagName) === "P" && await ultima.innerText() === NOTE && await ultima.evaluate(e => getComputedStyle(e).whiteSpace) === "pre-wrap",
+    "169: le note in fondo alla prima card, intere, con gli a capo (" + (await ultima.innerText()).replace(/\n/g, " / ") + ")");
+  check(await card().locator("[data-act=ordine-nuovo]").count() === 1 && await card().locator("[data-act=compleanno-cliente]").count() === 1, "169: i pulsanti della card restano dove erano");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "169: scheda a 360 px: niente esce di lato");
+  await card().scrollIntoViewIfNeeded();
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120);
+    await page.screenshot({ path:S + `/e2e/169-cliente-dati-${tema}.png` }); }
+  await page.emulateMedia({ colorScheme:"light" });
+  await torna();
+  await apriC(3); const b = await dati(); check(/^Dai social( · |$)/.test(b) && !/null|undefined/.test(b), "169: solo «Dai social» (" + b + ")");
+  check(await card().locator(":scope > p.small[style*=pre-wrap]").count() === 0, "169: senza note nessuna riga di note"); await torna();
+  await apriC(4); const c = await dati(); check(/^333 000 1691 · palestra( · |$)/.test(c), "169: telefono e solo il Dettaglio (" + c + ")"); await torna();
+  await apriC(5); const d = await dati(); check(/^333 000 1692( · |$)/.test(d) && !/Lo conoscevo|Di recente|Dai social/.test(d), "169: senza «Come lo conosci?» né Dettaglio la riga resta come prima (" + d + ")");
+  await ctx.close();
+  const err = errori.slice(n0);
+  check(!err.length, "169: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  DB.partners = DB.partners.filter(p => p.id !== pid);
+  DB.persone = DB.persone.filter(p => p.proprietario !== pid);
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }
