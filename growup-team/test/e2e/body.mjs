@@ -13263,6 +13263,61 @@ const controllaModello = async (pg, chi, vp) => {
   DB.numeri = DB.numeri.filter(x => x.visto_da !== M);
 }
 
+// 168. «Come lo conosci?» nella scheda della Lista (19 dicembre 2026, punto 1 di Stefano). Nella riga dei dati sotto il nome
+//      («telefono · social · dettaglio») c'è anche la scritta della scelta di «Come lo conosci?» («Lo conoscevo», «Di recente»,
+//      «Dai social»), prima del Dettaglio, solo se è compilata. Il resto della scheda non cambia. Anteprime a 360 px, chiaro e scuro.
+{
+  const id = n => "a1680000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const pid = id(1), chiave = "d8".repeat(16), ora = "2026-12-19T09:00:00.000Z";
+  DB.partners.push({ id:pid, nome:"Paola Fonti", sponsor_id:"R", stato:"attivo", codice_invito:"PF168X", codice_amway:"7168001", chiave,
+    privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-10T09:00:00.000Z", data_iscrizione:"2025-01-10" });
+  DB.persone = DB.persone || [];
+  const persona = (n, nome, extra) => DB.persone.push(Object.assign({ id:id(n), proprietario:pid, nome, fase:"lista", esito:null, contatto:null, social:null,
+    origine:null, fonte:null, note:null, prossima_data:null, prossima_nota:null, prossima_per:null, prossima_come:null, prossima_ora:null,
+    creato_il:"2026-12-0" + n + "T09:00:00.000Z" }, extra));
+  persona(2, "Ada Tutto", { contatto:"333 000 1680", social:"@ada.tutto", fonte:"conoscenza", origine:"collega", note:"Le piace camminare in montagna." });
+  persona(3, "Bea Social", { fonte:"social" });
+  persona(4, "Ciro Recente", { contatto:"333 000 1681", fonte:"dal_vivo" });
+  persona(5, "Dino Senza", { contatto:"333 000 1682", origine:"palestra" });
+  persona(6, "Elio Vuoto", {});
+  const orologio = new Date("2026-12-19T10:00:00+01:00"), n0 = errori.length;
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, orologio }, "#chiave=" + chiave));
+  await page.locator(".nav-basso [data-act=vista-persone]").waitFor();
+  await page.click(".nav-basso [data-act=vista-persone]");
+  const dati = async n => {
+    await page.locator(`button.persona[data-act=apri-persona][data-id="${id(n)}"]`).click();
+    await page.locator(".card h2 .nome-modifica").waitFor();
+    const p = page.locator("#app .card").first().locator("p.dati-persona");
+    const t = await p.count() ? (await p.innerText()).replace(/\s+/g, " ").trim() : "";
+    return t;
+  };
+  const torna = async () => { await page.click("#app [data-act=torna-lista]"); await page.locator("ul.persone").waitFor(); };
+  const a = await dati(2);
+  check(a === "333 000 1680 · @ada.tutto · Lo conoscevo · collega", "168: telefono · social · «Lo conoscevo» · dettaglio (" + a + ")");
+  check(await page.locator("#app .card").first().getByText("Le piace camminare in montagna.").count() === 1, "168: le note restano in fondo alla card, come prima");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "168: scheda a 360 px: niente esce di lato");
+  await page.locator("#app .card").first().scrollIntoViewIfNeeded();
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120);
+    await page.screenshot({ path:S + `/e2e/168-lista-fonte-${tema}.png` }); }
+  await page.emulateMedia({ colorScheme:"light" });
+  await torna();
+  const b = await dati(3); check(b === "Dai social", "168: solo «Come lo conosci?»: «Dai social» (" + b + ")"); await torna();
+  const c = await dati(4); check(c === "333 000 1681 · Di recente", "168: telefono e «Di recente» (" + c + ")"); await torna();
+  const d = await dati(5); check(d === "333 000 1682 · palestra", "168: senza «Come lo conosci?» la riga resta come prima (" + d + ")"); await torna();
+  const e = await dati(6); check(e === "", "168: senza nessun dato la riga non c'è (" + e + ")"); await torna();
+  // la modifica non cambia: «Come lo conosci?» e il Dettaglio sono ancora lì, con la scelta segnata
+  await page.locator(`button.persona[data-act=apri-persona][data-id="${id(2)}"]`).click();
+  await page.click(".card h2 .nome-modifica");
+  await page.locator('#sheet form[data-form="persona-modifica"]').waitFor();
+  check(await page.locator('#sheet input[name=fonte][value=conoscenza]').isChecked() && await page.locator("#sheet input[name=origine]").inputValue() === "collega",
+    "168: nella modifica «Come lo conosci?» e il Dettaglio restano come prima");
+  await ctx.close();
+  const err = errori.slice(n0);
+  check(!err.length, "168: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  DB.partners = DB.partners.filter(p => p.id !== pid);
+  DB.persone = DB.persone.filter(p => p.proprietario !== pid);
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }
