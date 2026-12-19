@@ -8160,7 +8160,7 @@ function vCliente(){
   ${vPerche(p.id)}
   <div class="card">
     <div class="spread"><h2><button class="nome-modifica" data-act="persona-modifica" aria-label="Modifica i dati di ${esc(p.nome)}">${esc(p.nome)} <span aria-hidden="true">✎</span></button></h2><span class="etichette">${etichetteOrdini(p)}<span class="pill ${s.cl}">${esc(s.txt)}</span></span></div>
-    <p class="small" style="margin:2px 0 0">${[p.contatto, p.social, abitudine(p), c ? `compleanno ${c.testo}` : "", p.codice_cliente ? `codice cliente ${p.codice_cliente}` : ""].filter(Boolean).map(esc).join(" · ")}</p>
+    <p class="small dati-persona" style="margin:2px 0 0">${[p.contatto, p.social, nomeFonte(p.fonte), p.origine, abitudine(p), c ? `compleanno ${c.testo}` : "", p.codice_cliente ? `codice cliente ${p.codice_cliente}` : ""].filter(Boolean).map(esc).join(" · ")}</p>
     ${cerchiePersona(p, "clienti")}
     ${avvisoScadenza(p)}
     ${tel ? `<div class="row" style="gap:6px;margin-top:8px">
@@ -8178,6 +8178,7 @@ function vCliente(){
       <button class="btn small" data-act="messaggio-cliente">Scrivigli</button>
       <button class="btn small ghost" data-act="rimanda-cliente">Rimanda</button>
       <button class="btn small ghost" data-act="compleanno-cliente">${p.compleanno ? "Compleanno" : "+ Compleanno"}</button></div>
+    ${p.note ? `<p class="small" style="margin:10px 0 0;white-space:pre-wrap">${esc(p.note)}</p>` : ""}
   </div>
   ${v ? `<div class="card avviso-cliente verifica-cliente"><b>Come si è trovato?</b>
     <p class="small" style="margin:4px 0 8px">Sono passati ${v.giorni} giorni da quando ha preso ${esc(v.nuovi.map(r => r.nome).join(" e "))}: è il momento di chiederglielo.</p>

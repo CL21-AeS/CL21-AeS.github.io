@@ -4,6 +4,15 @@ Ultimo aggiornamento: 19 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## «Come lo conosci?», Dettaglio e note nella scheda del cliente (19 dicembre 2026, punto 2 di Stefano, app v201, database non toccato)
+
+Nella scheda del cliente la riga dei dati sotto il nome ora è «telefono · social · Come lo conosci? · dettaglio · abitudine ·
+compleanno · codice cliente»: «Come lo conosci?» (`nomeFonte`, come nella Lista) e il Dettaglio solo se compilati. Le **note**,
+prima visibili solo nella modifica, stanno in fondo alla prima card (dopo «Metti in agenda · Scrivigli · Rimanda · Compleanno»),
+per intero e con gli a capo, come nella scheda della Lista, solo se ci sono. Niente altro cambia.
+**Test**: sezione 169 nuova. Anteprime `169-cliente-dati-light/dark.png`.
+**Per tornare indietro**: Revert della PR.
+
 ## «Come lo conosci?» nella scheda della Lista (19 dicembre 2026, punto 1 di Stefano, app v200, database non toccato)
 
 Nella scheda di una persona della Lista (e del filtro Partner, che usa la stessa scheda) la riga dei dati sotto il nome ora è
