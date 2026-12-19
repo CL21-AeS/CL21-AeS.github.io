@@ -1,8 +1,18 @@
 # Growup Team — a che punto siamo
 
-Ultimo aggiornamento: 13 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
+Ultimo aggiornamento: 19 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+
+## «Come lo conosci?» nella scheda della Lista (19 dicembre 2026, punto 1 di Stefano, app v200, database non toccato)
+
+Nella scheda di una persona della Lista (e del filtro Partner, che usa la stessa scheda) la riga dei dati sotto il nome ora è
+«telefono · social · Come lo conosci? · dettaglio»: la scritta della scelta («Lo conoscevo», «Di recente», «Dai social», le
+stesse del modulo: `nomeFonte`), prima del Dettaglio, solo se è compilata. Prima si vedeva solo aprendo la modifica. Niente altro
+cambia (né la posizione delle cose, né i testi, né la modifica). Con tutti i dati la riga può andare su due righe a 360 px, come
+già succedeva con un dettaglio lungo.
+**Test**: sezione 168 nuova (i cinque casi, la modifica invariata). Anteprime `168-lista-fonte-light/dark.png`.
+**Per tornare indietro**: Revert della PR.
 
 ## La qualifica di un mese solo dalla mappa (13 dicembre 2026, punto 5 di Stefano, regola F, scelta b, app v197, migrazione 086)
 

@@ -2853,6 +2853,9 @@ function vFesta(){
 const FONTI = [["conoscenza", "Lo conoscevo", "lo conoscevi già", "lo conoscevi già"],
   ["dal_vivo", "Di recente", "incontrato di recente", "incontrati di recente"],
   ["social", "Dai social", "dai social", "dai social"]];
+/* la scritta della scelta di «Come lo conosci?» («Lo conoscevo», «Di recente», «Dai social»), vuota se non è compilata:
+   nella riga dei dati sotto il nome, prima del Dettaglio (19 dicembre 2026, scelta di Stefano) */
+function nomeFonte(k){ const f = FONTI.find(x => x[0] === k); return f ? f[1] : ""; }
 function nomiNuoviSettimana(){
   const l = st.persone.filter(p => p.esito !== "cliente" && String(p.creato_il || "").slice(0, 10) >= settimana());
   return { n:l.length, fonti:FONTI.map(([k, , uno, tanti]) => { const n = l.filter(p => p.fonte === k).length; return [n === 1 ? uno : tanti, n]; }).filter(x => x[1]) };
@@ -6318,7 +6321,7 @@ function vPersona(){
   ${vPerche(p.id)}
   <div class="card">
     <div class="spread"><h2><button class="nome-modifica" data-act="persona-modifica" aria-label="Modifica i dati di ${esc(p.nome)}">${esc(p.nome)} <span aria-hidden="true">✎</span></button></h2>${maiComprato(p) ? `<span class="pill g">Mai comprato</span>` : ""}${p.esito ? `<span class="pill ${p.esito === "partner" || p.esito === "cliente" ? "v" : p.esito === "no" ? "r" : "g"}">${ESITI[p.esito]}</span>` : ""}</div>
-    ${p.contatto || p.social || p.origine ? `<p class="small" style="margin:2px 0 0">${[p.contatto, p.social, p.origine].filter(Boolean).map(esc).join(" · ")}</p>` : ""}
+    ${p.contatto || p.social || nomeFonte(p.fonte) || p.origine ? `<p class="small dati-persona" style="margin:2px 0 0">${[p.contatto, p.social, nomeFonte(p.fonte), p.origine].filter(Boolean).map(esc).join(" · ")}</p>` : ""}
     ${cerchiePersona(p, "lista")}
     ${avvisoScadenza(p)}
     ${vFermo(p)}
