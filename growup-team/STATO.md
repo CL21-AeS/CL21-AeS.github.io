@@ -12,7 +12,7 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
   è, si conferma, e resta la scheda che c'era: campi vuoti riempiti, note in fondo, agenda solo se mancava, risposte e consenso. Non si annulla.
 - **«‹ Experience»**: la scheda aperta da Experience resta in quella sezione (titolo e voce accesa) e ci torna, anche con il gesto e con
   Indietro. Dalla Lista tutto come prima.
-**Database vero**: la 093 è **da applicare con l'ok di Stefano**, prima di unire la PR (senza, gli stati e le persone nuove non si aggiornano).
+**Database vero**: 093 applicata il 24 dicembre 2026 con l'ok di Stefano.
 **Test**: sezione 176 nuova e controlli «093» in `tests_rls.sql`. Anteprime `176-*.png`.
 **Per tornare indietro**: Revert della PR, poi `093_experience_scheda_togli.sql`.
 
