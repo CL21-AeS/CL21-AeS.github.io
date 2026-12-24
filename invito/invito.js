@@ -1,0 +1,188 @@
+/* Experience: la pagina di chi riceve l'invito.
+   FASE 2, solo grafica e testi: niente si salva e niente parte dal telefono (lo vieta anche la CSP). Si guarda con
+     …/invito/#prova           chi è stato invitato (il primo telefono)
+     …/invito/#prova-girato    chi ha ricevuto il link da un'altra persona
+   con nomi di esempio; qualsiasi altro indirizzo dice «non è disponibile». Dalla fase 4 dopo # ci sarà il codice.
+   Regole: ogni testo entra come testo (textContent), mai come HTML; questa pagina sta sullo stesso sito dell'app e non legge
+   né scrive le sue chiavi sul telefono né la sua sessione. I testi delle domande sono quelli del PDF, identici. */
+"use strict";
+(function(){
+
+const DOMANDE = [
+  { foto:1, sopra:"Le tue scelte quotidiane", titolo:"Quanto valore dai alle tue scelte?",
+    testo:"Dal risveglio alla sera, ci prendiamo cura di noi, delle persone che amiamo e della casa. Sono piccoli gesti che si ripetono ogni giorno. E se potessimo scegliere con maggiore consapevolezza?",
+    chiedo:"Quando acquisti i prodotti che utilizzi ogni giorno, quanto sei aperto a valutare nuove alternative?",
+    aiuto:"Scegli la risposta che senti più vicina a te.", max:1,
+    scelte:["Sono abituato ai prodotti che utilizzo.", "Ogni tanto mi piace provare qualcosa di nuovo.",
+      "Sono sempre interessato a conoscere alternative migliori.", "Sto cercando un modo per migliorare i miei acquisti."] },
+  { foto:2, sopra:"Dietro ogni prodotto", titolo:"La qualità fa la differenza.",
+    testo:"L’azienda che ti invito a conoscere sviluppa prodotti per le esigenze quotidiane, con attenzione alla ricerca, alla qualità e al loro utilizzo. Comprendere ciò che scegliamo ci aiuta a valutare meglio il suo valore.",
+    chiedo:"Quando scegli un prodotto, quali aspetti sono più importanti per te?",
+    aiuto:"Scegli al massimo due risposte.", max:2,
+    scelte:["La qualità", "L’efficacia e i risultati", "Il prezzo", "Gli ingredienti e la composizione", "La fiducia in chi lo produce", "La durata del prodotto"] },
+  { foto:3, sopra:"Le tue esigenze", titolo:"Tutto ciò di cui hai già bisogno.",
+    testo:"Dal benessere alla cura di sé, dai gesti di bellezza alla casa: esistono alternative da esplorare nelle categorie che fanno già parte della nostra vita.",
+    chiedo:"In quali ambiti della tua quotidianità ti piacerebbe scoprire qualcosa di nuovo?",
+    aiuto:"Puoi scegliere più risposte.", max:4,
+    scelte:["Nutrizione e benessere", "Bellezza", "Cura della persona", "Cura della casa"] },
+  { foto:4, sopra:"Il consumo intelligente", titolo:"Oltre il prezzo, il valore.",
+    testo:"Due prodotti possono avere prezzi diversi e durate diverse. Guardare al dosaggio, al costo per utilizzo e ai risultati aiuta a capire quale sia davvero più adatto alle proprie esigenze.",
+    chiedo:"Se due prodotti soddisfano la stessa esigenza, come scegli quale acquistare?",
+    aiuto:"Scegli la risposta che senti più vicina a te.", max:1,
+    scelte:["Scelgo quello che costa meno al momento dell’acquisto.", "Cerco il miglior rapporto tra qualità e prezzo.",
+      "Valuto anche quanto dura e quanto mi costa utilizzarlo.", "Preferisco quello che mi offre i risultati migliori."] },
+  { foto:5, sopra:"Un modo diverso di consumare", titolo:"Il cambiamento può iniziare da poco.",
+    testo:"Non serve cambiare tutto. Si può provare un prodotto, valutarne l’esperienza e, se si è soddisfatti, sostituire progressivamente ciò che si usa già. Senza acquistare più del necessario.",
+    chiedo:"Se scoprissi prodotti in grado di soddisfare meglio le tue esigenze, come preferiresti iniziare?",
+    aiuto:"Scegli la risposta che senti più vicina a te.", max:1,
+    scelte:["Provando un singolo prodotto.", "Provando alcuni prodotti che mi interessano.",
+      "Sostituendo gradualmente alcuni prodotti che utilizzo abitualmente.", "Valutando un nuovo modo di gestire i miei acquisti quotidiani."] },
+  { foto:6, sopra:"La libertà di scegliere", titolo:"Una possibilità da conoscere.",
+    testo:"C’è chi preferisce provare qualcosa di nuovo, chi desidera conoscere più prodotti e chi vuole valutare una modalità di acquisto continuativa. Il punto di partenza è ciò che interessa a te.",
+    chiedo:"Se esistesse una modalità di acquisto con vantaggi dedicati a chi utilizza abitualmente questi prodotti, quanto ti interesserebbe conoscerla?",
+    aiuto:"Scegli la risposta che senti più vicina a te.", max:1,
+    scelte:["Per il momento mi interessa solamente conoscere i prodotti.", "Potrebbe interessarmi dopo averli provati.",
+      "Mi piacerebbe capire quali vantaggi potrei avere.", "Vorrei approfondire questa possibilità."] }
+];
+const FINE = DOMANDE.length + 1;   // le pagine: 0 copertina, 1-6 domande, 7 fine
+
+/* gli esempi della fase 2 */
+const ESEMPI = { "#prova":{ nome:"Massimo", firma:"Stefano" }, "#prova-girato":{ nome:"", firma:"Stefano", girato:true } };
+
+const st = { invito:null, pagina:0, tardi:false, risposte:DOMANDE.map(() => []), dati:{ nome:"", whatsapp:"", social:"", consenso:false } };
+
+/* un elemento: attributi, funzioni (onclick…) e figli; i testi sono sempre nodi di testo */
+function el(tag, attr, ...figli){
+  const e = document.createElement(tag);
+  for(const [k, v] of Object.entries(attr || {})){
+    if(v == null || v === false) continue;
+    if(k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if(k === "checked" || k === "disabled" || k === "value") e[k] = v;
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  e.append(...figli.filter(f => f != null && f !== false));
+  return e;
+}
+const foto = n => el("img", { class:"foto" + (n === 2 || n === 6 ? " alta" : ""), src:`img/foto-${n}.webp`, alt:"", width:510, height:510 });
+const testa = destra => el("header", { class:"testa" }, el("span", { class:"marca" }, "growup."), destra);
+const personale = () => el("span", {}, "Un invito personale");
+const piede = () => el("footer", { class:"piede" }, el("span", { class:"marca" }, "growup."), el("span", {}, "Scopri. Valuta. Scegli."));
+const titolone = () => el("h1", {}, "Le piccole scelte.", " ", el("em", {}, "Il grande valore."));
+const pulsante = (testo, classe, onclick, altro) => el("button", Object.assign({ type:"button", class:classe, onclick }, altro), testo);
+
+/* ---- le pagine ---- */
+function vCopertina(){
+  const i = st.invito;
+  return [testa(personale()), el("main", { tabindex:-1 }, el("div", { class:"copertina" }, foto(1), el("div", { class:"dentro" },
+    el("p", { class:"etichetta" }, "Il consumo intelligente"),
+    el("p", { class:"saluto" }, `Ciao ${i.nome}!`),
+    el("p", { class:"da" }, `Un invito da ${i.firma}, pensato per te.`),
+    titolone(),
+    el("p", { class:"grande" }, "Ogni giorno scegli qualcosa per te, per chi ami e per la tua casa. E se da quelle stesse scelte potessi ottenere qualcosa in più?"),
+    el("p", { class:"piccolo" }, "Un percorso di 6 domande, fatto per te. Scopri cosa conta davvero nei tuoi acquisti."),
+    pulsante("Inizia a scoprire", "btn oro", () => vai(1)),
+    el("p", { class:"nota" }, `Il tuo nome e le tue risposte arrivano solo a ${i.firma}, che ti ha invitato.`),
+    st.tardi ? vTardi() : pulsante("Guarda più tardi", "testuale", () => { st.tardi = true; disegna(); document.querySelector(".tardi").focus(); }),
+    el("p", { class:"nota" }, "Circa 3 minuti · Nessun impegno")))), piede()];
+}
+/* chi ha inquadrato il QR non ha un messaggio da riaprire: il link se lo salva da qui */
+function vTardi(){
+  const copia = pulsante("Copia", "btn menta", async () => {
+    try{ await navigator.clipboard.writeText(location.href); copia.textContent = "Copiato"; }
+    catch(e){ window.prompt("Copia", location.href); }
+  });
+  return el("div", { class:"tardi", tabindex:-1, role:"status" }, el("p", {}, "Va bene. Salva il link per riaprirlo quando vuoi."),
+    el("div", { class:"due" }, navigator.share ? pulsante("Salva il link", "btn menta", () => { navigator.share({ url:location.href }).catch(() => {}); }) : null, copia));
+}
+
+/* chi arriva dal link girato: il nome di chi l'ha ricevuto per primo non compare mai */
+function vContatti(){
+  const f = st.invito.firma, d = st.dati;
+  const errore = el("p", { class:"errore", role:"alert" });
+  const campo = (nome, testo, altro) => el("label", { class:"campo" }, el("span", {}, testo),
+    el("input", Object.assign({ name:nome, maxlength:80, value:d[nome], oninput:e => { d[nome] = e.target.value; e.target.removeAttribute("aria-invalid"); } }, altro)));
+  const invia = e => {
+    e.preventDefault();
+    const m = e.target, no = (testo, ...campi) => { errore.textContent = testo; campi.forEach(c => c.setAttribute("aria-invalid", "true")); campi[0].focus(); };
+    m.querySelectorAll("[aria-invalid]").forEach(x => x.removeAttribute("aria-invalid")); errore.textContent = "";
+    const tel = d.whatsapp.trim();
+    if(!d.nome.trim()) return no("Scrivi il tuo nome.", m.elements.nome);
+    if(!tel && !d.social.trim()) return no("Lascia almeno un contatto.", m.elements.whatsapp, m.elements.social);
+    if(tel && !numeroOk(tel)) return no("Controlla il numero.", m.elements.whatsapp);
+    if(!d.consenso) return no("Per continuare serve il tuo consenso.", m.elements.consenso);
+    vai(1);
+  };
+  return [testa(personale()), el("main", { tabindex:-1 }, el("div", { class:"copertina breve" }, foto(1), el("div", { class:"dentro" },
+      el("p", { class:"etichetta" }, "Il consumo intelligente"), titolone(),
+      el("p", { class:"grande" }, `Hai ricevuto un invito da ${f}. Scrivi chi sei e inizia: sono 6 domande.`))),
+    el("form", { class:"modulo", novalidate:true, onsubmit:invia },
+      campo("nome", "Il tuo nome", { autocomplete:"name", required:true }),
+      campo("whatsapp", "WhatsApp", { type:"tel", autocomplete:"tel", placeholder:"es. 333 1234567", maxlength:30 }),
+      campo("social", "Instagram o altro contatto social", { autocomplete:"off", autocapitalize:"off", spellcheck:"false" }),
+      el("p", { class:"info" }, "Basta uno dei due contatti."),
+      el("p", { class:"info" }, `Nome, contatti e risposte arrivano solo a ${f}, che ti ha fatto avere questo invito e vedrà da quale invito arrivi. Puoi chiedere di cancellarli quando vuoi.`),
+      el("label", { class:"consenso" }, el("input", { type:"checkbox", name:"consenso", checked:d.consenso,
+        onchange:e => { d.consenso = e.target.checked; e.target.removeAttribute("aria-invalid"); } }), el("span", {}, `Acconsento a essere ricontattato/a da ${f}.`)),
+      errore,
+      el("button", { class:"btn" }, "Inizia a scoprire"),
+      el("p", { class:"nota" }, "Circa 3 minuti · Nessun impegno"))), piede()];
+}
+/* un numero di telefono plausibile: solo cifre (con spazi, trattini, punti, barre, parentesi e + o 00 davanti), da 6 a 15 */
+function numeroOk(t){ return /^\+?\d{6,15}$/.test(t.replace(/[\s\u200e\u200f\u202a-\u202e\-().\/]/g, "").replace(/^00/, "+")); }
+
+function vDomanda(n){
+  const d = DOMANDE[n - 1], scelte = st.risposte[n - 1];
+  const avanti = pulsante(n === DOMANDE.length ? "Concludi" : "Continua", "btn", () => vai(n + 1), { disabled:!scelte.length });
+  /* con più risposte possibili, arrivati al massimo le altre si fermano finché non se ne toglie una */
+  const aggiorna = () => { avanti.disabled = !scelte.length;
+    if(d.max > 1) righe.forEach((r, k) => { const no = scelte.length >= d.max && !scelte.includes(k); r.firstChild.disabled = no; r.classList.toggle("ferma", no); }); };
+  const righe = d.scelte.map((t, k) => el("label", { class:"scelta" }, el("input", { type:d.max > 1 ? "checkbox" : "radio", name:"r" + n, checked:scelte.includes(k),
+    onchange:e => { if(d.max === 1) scelte.splice(0, 9, k); else if(e.target.checked) scelte.push(k); else scelte.splice(scelte.indexOf(k), 1); scelte.sort(); aggiorna(); } }), el("span", {}, t)));
+  aggiorna();
+  const barra = el("i"); barra.style.width = n / DOMANDE.length * 100 + "%";
+  return [testa(el("span", { class:"passo" }, `${n} di ${DOMANDE.length}`)), el("div", { class:"barra", "aria-hidden":"true" }, barra),
+    el("main", { class:"domanda", tabindex:-1 }, foto(d.foto),
+      el("div", { class:"scheda" }, el("p", { class:"etichetta" }, d.sopra), el("h1", {}, d.titolo), el("p", {}, d.testo)),
+      el("div", { class:"punto", role:"group", "aria-labelledby":"chiedo", "aria-describedby":"aiuto" }, el("p", { class:"etichetta" }, "Il tuo punto di vista"),
+        el("h2", { id:"chiedo" }, d.chiedo), el("p", { class:"aiuto", id:"aiuto" }, d.aiuto), ...righe),
+      el("div", { class:"comandi" }, pulsante("Indietro", "btn menta", () => history.back()), avanti)), piede()];
+}
+
+function vFine(){
+  return [testa(personale()), el("main", { class:"fine", tabindex:-1 }, foto(6),
+    el("p", { class:"etichetta" }, "Il prossimo passo"),
+    el("h1", {}, `Grazie, ${st.invito.nome || primaParola(st.dati.nome)}.`),
+    el("p", { class:"testo" }, "Le scelte migliori iniziano da ciò che conta per te. Ora puoi approfondire con la persona che ti ha invitato e scoprire insieme a lei quali soluzioni sono adatte alle tue esigenze."),
+    el("div", { class:"chi" }, el("b", {}, st.invito.firma), el("span", {}, "La persona che ti ha invitato")),
+    pulsante("Rivedi le risposte", "testuale", () => vai(1))), piede()];
+}
+function primaParola(n){ return n.trim().split(/\s+/)[0]; }
+
+function vNonDisponibile(){
+  return [testa(personale()), el("main", { class:"vuota", tabindex:-1 }, el("p", {}, "Questo invito non è disponibile. Chiedi un nuovo link a chi te l'ha mandato.")), piede()];
+}
+
+/* ---- girare le pagine: ogni pagina è un passo della cronologia, così Indietro del telefono torna alla domanda prima ---- */
+function disegna(){
+  const i = st.invito, n = st.pagina;
+  document.getElementById("pagina").replaceChildren(...(!i ? vNonDisponibile() : n === 0 ? (i.girato ? vContatti() : vCopertina()) : n === FINE ? vFine() : vDomanda(n)));
+}
+function mostra(n){ st.pagina = n; st.tardi = false; disegna(); window.scrollTo(0, 0); document.querySelector("main").focus({ preventScroll:true }); }
+function vai(n){ history.pushState({ pagina:n }, ""); mostra(n); }
+function parti(){
+  st.invito = ESEMPI[location.hash] || null;
+  st.risposte = DOMANDE.map(() => []); st.dati = { nome:"", whatsapp:"", social:"", consenso:false }; st.pagina = 0; st.tardi = false;
+  history.replaceState({ pagina:0 }, "");
+  disegna();
+}
+/* si torna solo a una pagina a cui si può arrivare: le domande prima devono avere una risposta */
+window.addEventListener("popstate", e => {
+  if(!e.state) return;
+  let n = e.state.pagina;
+  for(let k = 1; k < n; k++) if(!st.risposte[k - 1].length){ n = 0; break; }
+  mostra(n);
+});
+window.addEventListener("hashchange", parti);
+parti();
+
+})();

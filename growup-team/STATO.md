@@ -4,6 +4,19 @@ Ultimo aggiornamento: 24 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## Experience, fase 2: la landing, solo grafica e testi (24 dicembre 2026, app non cambiata, database non toccato)
+
+La cartella nuova `invito/` alla radice: copertina, 6 domande una per pagina, pagina finale, il modulo di chi arriva dal link girato e il
+link non valido. Testi e proporzioni sono quelli del PDF, senza le parti che valgono solo per il PDF. **Non salva e non invia niente** (lo
+vieta anche la CSP) e non legge le chiavi dell'app sul telefono. Si guarda con `invito/#prova` e `invito/#prova-girato` (nomi di esempio);
+ogni altro indirizzo dice «Questo invito non è disponibile».
+- «Continua» si accende con almeno una scelta; Indietro del telefono torna alla domanda prima; «Rivedi le risposte» riparte dalla prima.
+- Titolo e anteprima del link propri, senza nomi (`img/anteprima.jpg`), e `noindex`.
+- Il PDF usa Georgia: c'è su iPhone, non su Android, dove si usa Gelasio (stesse misure, licenza OFL in `invito/fonti/`).
+- Foto prese dal PDF, 510×510: al rilascio gli originali.
+**Test**: sezione 171 nuova. Anteprime `171-*.png`.
+**Per tornare indietro**: Revert della PR.
+
 ## Experience, fase 1: l'interruttore e la barra a 5 voci (24 dicembre 2026, piano di Stefano, app v202, migrazione 088)
 
 **Il piano, le decisioni, i testi e la lista «da fare prima del rilascio» sono in `EXPERIENCE.md`.** Experience è la sezione degli

@@ -13454,6 +13454,118 @@ const controllaModello = async (pg, chi, vp) => {
   DB.partners = DB.partners.filter(p => p.id !== id(1) && p.id !== id(2));
 }
 
+// 171. Experience, fase 2 (24 dicembre 2026): la landing invito/, solo grafica e testi. Testi del PDF identici, le parti del solo
+//      PDF non ci sono, mai Amway, attività o guadagno; le scelte (una, al massimo due, più di una), Indietro del telefono, il link
+//      girato con nome, un contatto e consenso non spuntato, il link non valido. Niente parte dal telefono, niente si scrive sul
+//      telefono, le chiavi dell'app non si toccano. 390, 360 e 320 px.
+{
+  const INVITO = new URL("../invito/", BASE).href, err = [], richieste = [];
+  const apriI = async (hash, w = 390) => { const c = await browser.newContext({ viewport:{ width:w, height:844 }, locale:"it-IT", reducedMotion:"reduce", hasTouch:true, isMobile:true });
+    /* il telefono di chi usa l'app: la landing non deve leggere né toccare queste chiavi */
+    await c.addInitScript(() => { try{ if(!localStorage.getItem("growup-team.chiave")) localStorage.setItem("growup-team.chiave", "non-toccare"); }catch(e){}
+      window.__letti = []; const g = Storage.prototype.getItem, s = Storage.prototype.setItem; Storage.prototype.getItem = function(k){ window.__letti.push(k); return g.call(this, k); }; Storage.prototype.setItem = function(k, v){ window.__letti.push(k); return s.call(this, k, v); }; });
+    const p = await c.newPage(); p.on("pageerror", e => err.push(String(e))); p.on("console", m => { if(m.type() === "error") err.push(m.text()); });
+    p.on("request", r => richieste.push(r.url())); p.on("response", r => { if(r.status() >= 400) err.push(r.status() + " " + r.url()); });
+    await p.goto(INVITO + hash); await p.locator("main").waitFor(); return { c, p }; };
+  const testo = async p => (await p.locator("body").evaluate(b => b.textContent)).replace(/\s+/g, " ");
+  const scegli = (p, t) => p.locator(".scelta", { hasText:t }).first().click();
+  const avanti = p => p.locator(".comandi .btn").last();
+  const VIETATI = /amway|guadagn|attività|business|opportunità|network|versione web|invito online|dimostrativa|nessun dato/i;
+  let tutto = "";
+  let { c, p } = await apriI("#prova");
+  let t = await testo(p); tutto += t;
+  for(const x of ["Il consumo intelligente", "Ciao Massimo!", "Un invito da Stefano, pensato per te.", "Le piccole scelte. Il grande valore.",
+    "Ogni giorno scegli qualcosa per te, per chi ami e per la tua casa. E se da quelle stesse scelte potessi ottenere qualcosa in più?",
+    "Un percorso di 6 domande, fatto per te. Scopri cosa conta davvero nei tuoi acquisti.", "Inizia a scoprire", "Circa 3 minuti · Nessun impegno", "Scopri. Valuta. Scegli.",
+    "Il tuo nome e le tue risposte arrivano solo a Stefano, che ti ha invitato.", "Versione di prova"])
+    check(t.includes(x), "171: nella copertina «" + x + "»");
+  await p.getByText("Guarda più tardi").click();
+  check(await p.getByText("Va bene. Salva il link per riaprirlo quando vuoi.").isVisible() && await p.getByRole("button", { name:"Copia" }).isVisible(), "171: «Guarda più tardi» fa salvare il link");
+  await p.screenshot({ path:S + "/e2e/171-copertina.png", fullPage:true });
+  await p.getByText("Inizia a scoprire").click();
+  check(await avanti(p).isDisabled(), "171: senza una scelta «Continua» è fermo");
+  await scegli(p, "Ogni tanto mi piace"); await scegli(p, "Sto cercando un modo");
+  check(await p.locator(".scelta input:checked").count() === 1, "171: domanda 1, una sola risposta");
+  const alta = () => p.locator(".foto").evaluate(i => i.getBoundingClientRect().height / i.getBoundingClientRect().width);
+  check(Math.abs(await alta() - 180 / 432) < 0.01, "171: nelle domande la foto è larga e bassa, come nel PDF (" + (await alta()).toFixed(2) + ")");
+  const taglio = () => p.locator(".foto").evaluate(i => getComputedStyle(i).objectPosition);
+  check(await taglio() === "50% 50%", "171: domanda 1, taglio della foto al centro");
+  await p.screenshot({ path:S + "/e2e/171-domanda-1.png", fullPage:true }); tutto += await testo(p); await avanti(p).click();
+  check((await p.locator(".passo").innerText()) === "2 di 6" && await p.evaluate(() => scrollY) === 0, "171: si passa alla 2 di 6, dall'inizio della pagina");
+  await scegli(p, "La qualità"); await scegli(p, "Il prezzo");
+  check(await p.locator(".scelta input:disabled").count() === 4, "171: domanda 2, scelte due risposte le altre si fermano");
+  check(await taglio() === "50% 18%", "171: domanda 2, il taglio del PDF: il volto si vede intero");
+  await p.screenshot({ path:S + "/e2e/171-domanda-2.png", fullPage:true });
+  await scegli(p, "Il prezzo"); check(await p.locator(".scelta input:disabled").count() === 0, "171: tolta una, si può scegliere di nuovo"); await scegli(p, "La durata del prodotto");
+  tutto += await testo(p); await avanti(p).click();
+  for(const x of ["Nutrizione", "Bellezza", "Cura della persona", "Cura della casa"]) await scegli(p, x);
+  check(await p.locator(".scelta input:checked").count() === 4, "171: domanda 3, anche tutte"); tutto += await testo(p); await avanti(p).click();
+  await p.goBack(); check((await p.locator(".passo").innerText()) === "3 di 6" && await p.locator(".scelta input:checked").count() === 4, "171: Indietro del telefono torna alla domanda prima con le scelte");
+  await avanti(p).click(); await scegli(p, "Cerco il miglior rapporto"); tutto += await testo(p); await avanti(p).click();
+  await scegli(p, "Provando un singolo"); tutto += await testo(p); await avanti(p).click();
+  check((await avanti(p).innerText()) === "Concludi", "171: all'ultima domanda «Concludi»");
+  await scegli(p, "Potrebbe interessarmi"); await p.screenshot({ path:S + "/e2e/171-domanda-6.png", fullPage:true }); tutto += await testo(p); await avanti(p).click();
+  t = await testo(p); tutto += t;
+  check(t.includes("Grazie, Massimo.") && t.includes("La persona che ti ha invitato") && t.includes("scoprire insieme a lei quali soluzioni sono adatte alle tue esigenze."), "171: la pagina finale");
+  check(Math.abs(await alta() - 280 / 432) < 0.01, "171: alla fine la foto ha le proporzioni del PDF (" + (await alta()).toFixed(2) + ")");
+  await p.screenshot({ path:S + "/e2e/171-fine.png", fullPage:true });
+  await p.getByText("Rivedi le risposte").click();
+  check((await p.locator(".passo").innerText()) === "1 di 6" && await p.locator(".scelta", { hasText:"Sto cercando un modo" }).locator("input").isChecked(), "171: «Rivedi le risposte» riparte dalla prima, con le scelte");
+  /* i testi del PDF, uno per uno (senza spazi e a capo) */
+  const PDF = ["Quanto valore dai alle tue scelte?", "Dal risveglio alla sera, ci prendiamo cura di noi, delle persone che amiamo e della casa. Sono piccoli gesti che si ripetono ogni giorno. E se potessimo scegliere con maggiore consapevolezza?",
+    "Quando acquisti i prodotti che utilizzi ogni giorno, quanto sei aperto a valutare nuove alternative?", "Sono abituato ai prodotti che utilizzo.", "Sono sempre interessato a conoscere alternative migliori.",
+    "L’azienda che ti invito a conoscere sviluppa prodotti per le esigenze quotidiane, con attenzione alla ricerca, alla qualità e al loro utilizzo. Comprendere ciò che scegliamo ci aiuta a valutare meglio il suo valore.",
+    "Gli ingredienti e la composizione", "La fiducia in chi lo produce", "Dal benessere alla cura di sé, dai gesti di bellezza alla casa: esistono alternative da esplorare nelle categorie che fanno già parte della nostra vita.",
+    "Due prodotti possono avere prezzi diversi e durate diverse. Guardare al dosaggio, al costo per utilizzo e ai risultati aiuta a capire quale sia davvero più adatto alle proprie esigenze.",
+    "Valuto anche quanto dura e quanto mi costa utilizzarlo.", "Non serve cambiare tutto. Si può provare un prodotto, valutarne l’esperienza e, se si è soddisfatti, sostituire progressivamente ciò che si usa già. Senza acquistare più del necessario.",
+    "Valutando un nuovo modo di gestire i miei acquisti quotidiani.", "C’è chi preferisce provare qualcosa di nuovo, chi desidera conoscere più prodotti e chi vuole valutare una modalità di acquisto continuativa. Il punto di partenza è ciò che interessa a te.",
+    "Se esistesse una modalità di acquisto con vantaggi dedicati a chi utilizza abitualmente questi prodotti, quanto ti interesserebbe conoscerla?", "Vorrei approfondire questa possibilità."];
+  for(const x of PDF) check(tutto.includes(x), "171: il testo del PDF «" + x.slice(0, 50) + "…»");
+  const letti = await p.evaluate(() => [window.__letti.filter(k => k !== "growup-team.chiave"), Object.keys(localStorage), Object.keys(sessionStorage)]);
+  check(!letti[0].length && letti[1].join() === "growup-team.chiave" && !letti[2].length, "171: sul telefono non scrive e non legge niente (" + JSON.stringify(letti) + ")");
+  await c.close();
+  // chi ha ricevuto il link da un'altra persona
+  ({ c, p } = await apriI("#prova-girato"));
+  t = await testo(p); tutto += t;
+  check(!/massimo/i.test(t) && t.includes("Hai ricevuto un invito da Stefano. Scrivi chi sei e inizia: sono 6 domande."), "171: link girato, il nome del primo invitato non compare");
+  check(!(await p.locator("input[name=consenso]").isChecked()), "171: la casella del consenso non è già spuntata");
+  const via = () => p.getByRole("button", { name:"Inizia a scoprire" }).click(), dice = async x => (await p.locator(".errore").innerText()) === x;
+  await via(); check(await dice("Scrivi il tuo nome."), "171: serve il nome");
+  await p.fill("input[name=nome]", "  <img src=x onerror=alert(1)> Rossi "); await via(); check(await dice("Lascia almeno un contatto."), "171: serve un contatto");
+  await p.fill("input[name=whatsapp]", "12ab"); await via(); check(await dice("Controlla il numero."), "171: il numero sbagliato si ferma");
+  await p.fill("input[name=whatsapp]", "+39 333 000-1710"); await via(); check(await dice("Per continuare serve il tuo consenso."), "171: serve il consenso");
+  await p.screenshot({ path:S + "/e2e/171-girato.png", fullPage:true });
+  await p.fill("input[name=whatsapp]", ""); await p.fill("input[name=social]", "@laura.esempio"); await p.locator(".consenso").click(); await via();
+  check((await p.locator(".passo").innerText()) === "1 di 6", "171: con nome, social e consenso si parte");
+  await p.goBack(); check(await p.inputValue("input[name=social]") === "@laura.esempio", "171: tornando indietro i dati restano"); await via();
+  for(let k = 0; k < 6; k++){ await p.locator(".scelta").first().click(); await avanti(p).click(); }
+  check((await p.locator(".fine h1").innerText()) === "Grazie, <img." && !(await p.locator("main img[src=x]").count()), "171: quello che si scrive resta testo, mai codice");
+  await c.close();
+  // nessun codice o un codice sconosciuto
+  for(const h of ["", "#" + "ab".repeat(16)]){ ({ c, p } = await apriI(h));
+    check((await testo(p)).includes("Questo invito non è disponibile. Chiedi un nuovo link a chi te l'ha mandato.") && !(await p.locator("button").count()), "171: link non valido (" + (h || "senza codice") + ")"); await c.close(); }
+  check(!VIETATI.test(tutto), "171: mai Amway, attività o guadagno, né le parti del solo PDF (" + (tutto.match(VIETATI) || [""])[0] + ")");
+  // la testa della pagina: titolo e anteprima senza nomi
+  ({ c, p } = await apriI("#prova", 320));
+  const meta = await p.evaluate(() => [document.title, ...[...document.querySelectorAll("meta[content]")].filter(m => !m.httpEquiv).map(m => m.content)].join(" | "));
+  check(!VIETATI.test(meta) && !/massimo|stefano|alessia|growup-team/i.test(meta) && /noindex/.test(meta), "171: titolo e anteprima del link senza nomi (" + meta + ")");
+  const img = await p.evaluate(async u => { const i = new Image(); i.src = u; await i.decode(); return [i.naturalWidth, i.naturalHeight].join("x"); }, INVITO + "img/anteprima.jpg");
+  check(img === "1200x630", "171: l'immagine dell'anteprima c'è (" + img + ")");
+  check(await p.evaluate(async () => { try{ return (await navigator.serviceWorker.getRegistrations()).length === 0; }catch(e){ return true; } }), "171: nessun service worker");
+  await c.close();
+  for(const w of [360, 320]) for(const h of ["#prova", "#prova-girato"]){ ({ c, p } = await apriI(h, w));
+    const largo = () => p.evaluate(() => document.documentElement.scrollWidth); let max = await largo();
+    if(h === "#prova-girato"){ await p.fill("input[name=nome]", "Laura"); await p.fill("input[name=social]", "@laura"); await p.locator(".consenso").click(); }
+    await p.getByText("Inizia a scoprire").click(); let basso = 99;
+    for(let k = 0; k < 6; k++){ max = Math.max(max, await largo()); basso = Math.min(basso, await p.locator("button, .scelta").evaluateAll(l => Math.min(...l.map(e => e.getBoundingClientRect().height))));
+      await p.locator(".scelta").first().click(); await avanti(p).click(); }
+    max = Math.max(max, await largo());
+    check(max <= w && basso >= 44, `171: a ${w} px (${h}) niente esce di lato e tutto si tocca bene (${max} px, ${basso} px)`); await c.close(); }
+  const fuori = richieste.filter(u => !u.startsWith(INVITO));
+  check(!fuori.length, "171: la pagina non chiede niente fuori dalla sua cartella (" + fuori.slice(0, 3).join(" ") + ")");
+  check(!err.length, "171: nessun errore nella pagina (" + err.slice(0, 3).join(" | ") + ")");
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }
