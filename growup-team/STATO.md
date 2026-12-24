@@ -4,6 +4,20 @@ Ultimo aggiornamento: 24 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## Experience a sé (24 dicembre 2026, scelta di Stefano, app v208, migrazione 094)
+
+**In questa fase Experience è separata dal resto dell'app**; l'integrazione si studia dopo (`EXPERIENCE.md`).
+- **Le persone di Experience stanno solo lì** (`experience_persone`): non entrano nella Lista, non contano come contatti né nei 30 nomi, e
+  l'upline non le vede nemmeno nei numeri. Mandare un invito segna solo la data.
+- **L'elenco «Le persone»** mostra tutti, anche chi è arrivato dal link girato. Toccando si apre la **pagina della persona**: ✎, stato,
+  contatti, da quale invito arriva, consenso, QR e link, «È una persona che ho già qui», «Le sue risposte», «Togli da Experience».
+- **Le schede di Lista e Clienti tornano com'erano** prima della fase 7.
+- **I suggerimenti** andranno nella stessa pagina, sopra le risposte.
+**Database vero**: la 094 è **da applicare con l'ok di Stefano**, prima di unire la PR (senza, l'elenco resta vuoto). Copia in Experience le
+persone già invitate, con lo stesso id e senza le note; quelle nella Lista restano lì con i loro passi.
+**Test**: sezioni 172-176 rifatte, controlli «094» in `tests_rls.sql`, `experience-vero.mjs` con il controllo che niente finisca nella Lista.
+**Per tornare indietro**: Revert della PR, poi `094_experience_a_se_togli.sql` (le persone di Experience entrano nella Lista).
+
 ## Experience, fase 8: il controllo finale (24 dicembre 2026, app e database non cambiati)
 
 - **Safari**: le sezioni 170-176 provate anche con WebKit, il motore di iPhone. Tutto bene; i gesti con il dito (170) lì non si possono

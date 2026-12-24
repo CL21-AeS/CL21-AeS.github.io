@@ -3483,12 +3483,12 @@ begin
     i1 uuid; i2 uuid; pe uuid; altra uuid; k text; n0 int; oggi_it date := (now() at time zone 'Europe/Rome')::date;
   begin
     execute 'reset role';
-    insert into public.persone (proprietario, nome) values (b, 'Persona Di B') returning id into altra;
+    insert into public.experience_persone (proprietario, nome) values (b, 'Persona Di B') returning id into altra;
     select count(*) into n0 from public.activities where partner_id = a and tipo = 'contatto' and data = oggi_it;
     perform growup_test.come(u5);  -- A, spento
     perform growup_test.deve_fallire('select public.experience_crea(null, ''Massimo Prova'', ''Anna'')', '089: chi non è abilitato non crea inviti, nemmeno a mano');
     execute 'reset role';
-    perform growup_test.ok(not exists (select 1 from public.persone where nome = 'Massimo Prova'), '089: e la persona non entra nella Lista');
+    perform growup_test.ok(not exists (select 1 from public.experience_persone where nome = 'Massimo Prova'), '089: e la persona non entra nella Lista');
     insert into public.experience_impostazioni (partner_id, attiva) values (a, true);
     perform growup_test.come(null);
     perform growup_test.deve_fallire('select public.experience_crea(null, ''X'', ''Y'')', '089: anon non crea inviti');
@@ -3498,7 +3498,7 @@ begin
     select persona_id, codice into pe, k from public.experience_inviti where id = i1;
     perform growup_test.ok((select saluto = 'Massimo' and firma = 'Anna' and inviato_il is null from public.experience_inviti where id = i1) and k ~ '^[0-9a-f]{32}$',
                            '089: saluto con la prima parola, firma, codice da 32 caratteri, da inviare');
-    perform growup_test.ok((select fase = 'lista' and esito is null from public.persone where id = pe), '089: la persona è nella Lista di A, «In lista»');
+    perform growup_test.ok((select nome = 'Massimo   Prova' from public.experience_persone where id = pe) and not exists (select 1 from public.persone where id = pe or nome ilike 'Massimo%Prova'), '089: la persona sta in Experience, non nella Lista (094)');
     perform growup_test.ok(public.experience_crea(pe, null, 'Altro') = i1 and (select firma from public.experience_inviti where id = i1) = 'Anna',
                            '089: per la stessa persona si riapre lo stesso invito');
     perform growup_test.deve_fallire(format('select public.experience_crea(%L, null, ''Anna'')', altra), '089: A non invita una persona della Lista di B');
@@ -3511,23 +3511,14 @@ begin
     update public.experience_inviti set saluto = 'Max' where id = i1;
     perform growup_test.ok((select saluto from public.experience_inviti where id = i1) = 'Max', '089: il saluto si cambia');
     perform growup_test.deve_fallire(format('update public.experience_inviti set saluto = '' '' where id = %L', i1), '089: il saluto non può essere vuoto');
-    -- il primo tocco segna il contatto, una volta sola
-    perform public.experience_inviato(i1); perform public.experience_inviato(i1);
-    perform growup_test.ok((select count(*) from public.passi where persona_id = pe) = 1
-                           and exists (select 1 from public.passi where persona_id = pe and tipo = 'contatto' and come = 'Experience' and data = oggi_it)
-                           and (select fase from public.persone where id = pe) = 'contattato', '089: inviato due volte, un solo passo Contatto «Experience»');
-    execute 'reset role';
-    perform growup_test.ok((select count(*) from public.activities where partner_id = a and tipo = 'contatto' and data = oggi_it) = n0 + 1, '089: un contatto solo nella settimana');
-    -- tolto il passo e toccato di nuovo: non ritorna
-    perform growup_test.come(u5);
-    delete from public.passi where persona_id = pe;
+    -- l'invio segna la data una volta sola e nient'altro (094: niente passi né contatti della settimana)
     perform public.experience_inviato(i1);
-    perform growup_test.ok(not exists (select 1 from public.passi where persona_id = pe), '089: tolto a mano, il passo non si ricrea');
-    -- chi è già più avanti non riceve il passo
-    insert into public.passi (persona_id, tipo) values (pe, 'invito');
-    execute 'reset role'; update public.experience_inviti set inviato_il = null where id = i1; select count(*) into n0 from public.passi where persona_id = pe;
+    execute 'reset role'; update public.experience_inviti set inviato_il = now() - interval '1 day' where id = i1;
     perform growup_test.come(u5); perform public.experience_inviato(i1);
-    perform growup_test.ok((select count(*) from public.passi where persona_id = pe) = n0, '089: chi non è più «In lista» non riceve un altro contatto');
+    perform growup_test.ok((select inviato_il < now() - interval '23 hours' from public.experience_inviti where id = i1), '089: inviato due volte, resta la prima data');
+    execute 'reset role';
+    perform growup_test.ok((select count(*) from public.activities where partner_id = a and tipo = 'contatto' and data = oggi_it) = n0
+                           and not exists (select 1 from public.passi where persona_id = pe), '094: mandare l''invito non segna passi né contatti');
     -- gli altri: né sponsor (R, admin) né downline (B)
     execute 'reset role'; insert into public.experience_impostazioni (partner_id, attiva) values (r, true), (b, true) on conflict (partner_id) do update set attiva = true;
     perform growup_test.come(u6);  -- R, admin e upline di A
@@ -3548,13 +3539,13 @@ begin
     perform growup_test.come(u5);
     for j in 1..29 loop perform public.experience_crea(null, 'Limite ' || j, 'Anna'); end loop;
     perform growup_test.deve_fallire('select public.experience_crea(null, ''Limite 30'', ''Anna'')', '089: al massimo 30 inviti al giorno');
-    perform growup_test.ok(not exists (select 1 from public.persone where nome = 'Limite 30'), '089: oltre il limite la persona non si crea');
+    perform growup_test.ok(not exists (select 1 from public.experience_persone where nome = 'Limite 30'), '089: oltre il limite la persona non si crea');
     perform growup_test.ok(public.experience_crea(pe, null, 'Anna') = i1, '089: oltre il limite un invito che c''è già si riapre');
     -- tolta la persona, via l'invito
-    delete from public.persone where id = pe;
-    perform growup_test.ok(not exists (select 1 from public.experience_inviti where id = i1), '089: tolta la persona dalla Lista, l''invito si cancella');
+    delete from public.experience_persone where id = pe;
+    perform growup_test.ok(not exists (select 1 from public.experience_inviti where id = i1), '089: tolta la persona, l''invito si cancella');
     execute 'reset role';
-    delete from public.persone where proprietario = a and nome like 'Limite %'; delete from public.persone where id = altra;
+    delete from public.experience_persone where proprietario = a and nome like 'Limite %'; delete from public.experience_persone where id = altra;
     perform growup_test.ok(not exists (select 1 from public.experience_inviti), '089: nessun invito senza persona');
     delete from public.experience_impostazioni;
   end;
@@ -3605,7 +3596,7 @@ begin
     execute 'reset role';
     perform growup_test.ok((select count(*) = 1 and bool_and(risposte = '[[0],[1],[2],[3],[0],[1]]' and persona_id = pe and proprietario = a and invii = 5 and telefono_hash <> t1)
                               from public.experience_risposte where invito_id = i1), '090: una riga sola, con le ultime risposte e solo l''impronta del telefono');
-    perform growup_test.ok((select fase from public.persone where id = pe) = 'lista' and not exists (select 1 from public.passi where persona_id = pe), '090: aprire e rispondere non segna passi');
+    perform growup_test.ok(not exists (select 1 from public.passi where persona_id = pe), '090: aprire e rispondere non segna passi');
     -- chi vede cosa
     perform growup_test.come(u5);
     perform growup_test.ok((select count(finito_il) from public.experience_risposte where invito_id = i1) = 1 and (select aperto_il is not null from public.experience_inviti where id = i1), '090: A vede che ha aperto e finito');
@@ -3635,16 +3626,18 @@ begin
     perform growup_test.come(null); perform public.experience_rispondi(k, t2, buone, 1);
     -- i 24 mesi: le risposte contano; tolto solo l'invito restano; tolta la persona spariscono
     execute 'reset role';
-    alter table public.persone disable trigger user;
-    update public.persone set creato_il = now() - interval '30 months', aggiornato_il = now() - interval '30 months' where id = pe;
-    alter table public.persone enable trigger user;
+    alter table public.experience_persone disable trigger user;
+    update public.experience_persone set creato_il = now() - interval '30 months', aggiornato_il = now() - interval '30 months' where id = pe;
+    alter table public.experience_persone enable trigger user;
     update public.experience_risposte set creato_il = now() - interval '30 months', finito_il = now() - interval '2 months' where persona_id = pe;
-    perform growup_test.ok((select si_cancella_il > now() + interval '20 months' from public.contatti_scadenze() c where c.persona_id = pe), '090: chi ha risposto 2 mesi fa non si cancella');
+    update public.experience_inviti set creato_il = now() - interval '30 months', aperto_il = now() - interval '30 months', inviato_il = null where persona_id = pe;
+    perform public.pulisci_contatti_scaduti();
+    perform growup_test.ok(exists (select 1 from public.experience_persone where id = pe), '090: chi ha risposto 2 mesi fa non si cancella');
     delete from public.experience_inviti where id = i1;
     perform growup_test.ok((select count(*) from public.experience_risposte where persona_id = pe and invito_id is null) = 1, '090: tolto solo l''invito, le risposte restano alla persona');
     update public.experience_risposte set finito_il = now() - interval '25 months' where persona_id = pe;
     perform public.pulisci_contatti_scaduti();
-    perform growup_test.ok(not exists (select 1 from public.persone where id = pe) and not exists (select 1 from public.experience_risposte), '090: dopo 24 mesi spariscono la persona e le sue risposte');
+    perform growup_test.ok(not exists (select 1 from public.experience_persone where id = pe) and not exists (select 1 from public.experience_risposte), '090: dopo 24 mesi spariscono la persona e le sue risposte');
     delete from public.experience_impostazioni;
   end;
 
@@ -3660,9 +3653,11 @@ begin
       and public.experience_cifre(null) = '', '091: le cifre di un numero come nell''app');
     insert into public.experience_impostazioni (partner_id, attiva) values (a, true);
     perform growup_test.come(u5);
-    insert into public.persone (nome, contatto, social, note) values ('Davide Prova', '333 000 0910', '@davide', 'nota mia') returning id into da;
+    execute 'reset role'; insert into public.experience_persone (proprietario, nome, contatto, social, note) values (a, 'Davide Prova', '333 000 0910', '@davide', 'nota mia') returning id into da;
+    -- nella Lista di A c'è già il numero di Laura: Experience non lo guarda e non lo tocca (094)
+    insert into public.persone (proprietario, nome, contatto) values (a, 'In Lista 94', '3330000912'); perform growup_test.come(u5);
     i1 := public.experience_crea(null, 'Massimo Prova', 'Anna'); select persona_id, codice into pe, k from public.experience_inviti where id = i1;
-    execute 'reset role'; insert into public.persone (proprietario, nome, contatto) values (b, 'Di B', '3330000911');
+    execute 'reset role'; insert into public.experience_persone (proprietario, nome, contatto) values (b, 'Di B', '3330000911');
     select count(*) into n0 from public.activities;
     perform growup_test.come(null);
     fp := repeat('2b', 16);
@@ -3685,8 +3680,9 @@ begin
     perform growup_test.ok(public.experience_apri(k, fp) = '{"stato":"altro","firma":"Anna","entrato":true}', '091: riaprendo è già entrata, senza dati salvati');
     execute 'reset role';
     select persona_id into la from public.experience_risposte where invito_id = i1 and girato;
-    perform growup_test.ok((select nome = 'Laura <b>Bianchi</b>' and contatto = '+39 333 000 0912' and social = '@laura' and fase = 'lista' and proprietario = a from public.persone where id = la)
-      and (select count(*) from public.persone where proprietario = a and nome ilike '%laura%') = 1 and not exists (select 1 from public.persone where nome = 'Altro Nome'), '091: una persona sola, nella Lista di A, «In lista», con il testo ripulito dagli invisibili');
+    perform growup_test.ok((select nome = 'Laura <b>Bianchi</b>' and contatto = '+39 333 000 0912' and social = '@laura' and proprietario = a from public.experience_persone where id = la)
+      and (select count(*) from public.experience_persone where proprietario = a and nome ilike '%laura%') = 1 and not exists (select 1 from public.experience_persone where nome = 'Altro Nome')
+      and not exists (select 1 from public.persone where nome ilike '%laura%') and (select count(*) from public.persone where nome = 'In Lista 94' and contatto = '3330000912') = 1, '091: una persona sola, in Experience, con il testo ripulito dagli invisibili');
     perform growup_test.ok((select girato and not gia_in_lista and consenso_il is not null and consenso_versione = 1 and visto_il is null and finito_il is null from public.experience_risposte where persona_id = la),
       '091: con data e versione del consenso');
     perform growup_test.ok((select count(*) from public.activities) = n0 and not exists (select 1 from public.passi where persona_id = la), '091: non segna nessun contatto');
@@ -3697,9 +3693,9 @@ begin
     -- il numero di una persona di B non si riconosce (altra Lista)
     perform growup_test.ok(public.experience_entra(k, repeat('4d', 16), 'Di Fuori', '3330000911', null, true, 1) = ok, '091: un numero della Lista di un altro Partner non si riconosce');
     execute 'reset role';
-    perform growup_test.ok((select nome = 'Davide Prova' and contatto = '333 000 0910' and social = '@davide' and note = 'nota mia' from public.persone where id = da), '091: la scheda di Davide non cambia');
+    perform growup_test.ok((select nome = 'Davide Prova' and contatto = '333 000 0910' and social = '@davide' and note = 'nota mia' from public.experience_persone where id = da), '091: la scheda di Davide non cambia');
     perform growup_test.ok((select gia_in_lista and nome_scritto = 'Finto Davide' and social_scritto = '@finto' from public.experience_risposte where persona_id = da), '091: quello che ha scritto resta da mostrare ad A');
-    perform growup_test.ok((select count(*) from public.persone where proprietario = b and nome = 'Di Fuori') = 0 and (select count(*) from public.persone where proprietario = a and nome = 'Di Fuori') = 1, '091: e B non se ne accorge');
+    perform growup_test.ok((select count(*) from public.experience_persone where proprietario = b and nome = 'Di Fuori') = 0 and (select count(*) from public.experience_persone where proprietario = a and nome = 'Di Fuori') = 1, '091: e B non se ne accorge');
     -- Laura risponde
     perform growup_test.come(null);
     perform growup_test.ok(public.experience_rispondi(k, fp, r1, 1) = ok, '091: Laura risponde alle domande');
@@ -3710,21 +3706,21 @@ begin
     perform growup_test.ok(public.experience_entra(k, repeat('70', 16), 'S', null, '@s', true, 1) = '{"stato":"limite"}', '091: al massimo 5 persone l''ora per link');
     execute 'reset role'; update public.experience_risposte set creato_il = now() - interval '2 hours' where girato;
     for n in 1..15 loop
-      insert into public.persone (proprietario, nome) values (a, 'Tanti ' || n) returning id into x_id;
+      insert into public.experience_persone (proprietario, nome) values (a, 'Tanti ' || n) returning id into x_id;
       insert into public.experience_risposte (proprietario, persona_id, invito_id, telefono_hash, girato, nome_scritto, consenso_il, consenso_versione, creato_il) values (a, x_id, i1, 'h' || n, true, 'T', now(), 1, now() - interval '3 days');
     end loop;
     perform growup_test.come(null); perform growup_test.ok(public.experience_entra(k, repeat('70', 16), 'S', null, '@s', true, 1) = '{"stato":"limite"}', '091: al massimo 20 persone per link');
-    execute 'reset role'; delete from public.persone where nome like 'Tanti %';
+    execute 'reset role'; delete from public.experience_persone where nome like 'Tanti %';
     for n in 1..25 loop
-      insert into public.persone (proprietario, nome) values (a, 'Tanti ' || n) returning id into x_id;
+      insert into public.experience_persone (proprietario, nome) values (a, 'Tanti ' || n) returning id into x_id;
       insert into public.experience_risposte (proprietario, persona_id, invito_id, telefono_hash, girato, nome_scritto, consenso_il, consenso_versione, creato_il) values (a, x_id, null, 'g' || n, true, 'T', now(), 1, now() - interval '2 hours');
     end loop;
     perform growup_test.come(null); perform growup_test.ok(public.experience_entra(k, repeat('70', 16), 'S', null, '@s', true, 1) = '{"stato":"limite"}', '091: al massimo 30 persone al giorno per Partner');
-    execute 'reset role'; delete from public.persone where nome like 'Tanti %';
+    execute 'reset role'; delete from public.experience_persone where nome like 'Tanti %';
     -- chi vede, «Fatto», «L'ho aperto io»
     insert into public.experience_impostazioni (partner_id, attiva) values (r, true);
     perform growup_test.come(u6);
-    perform growup_test.ok(growup_test.righe('select id from public.experience_risposte') = 0 and not exists (select 1 from public.persone where id = la), '091: l''admin e upline non vede né le righe né Laura');
+    perform growup_test.ok(growup_test.righe('select id from public.experience_risposte') = 0 and not exists (select 1 from public.experience_persone where id = la), '091: l''admin e upline non vede né le righe né Laura');
     perform growup_test.ok(public.copia_dati()::text !~ 'Laura|@laura|0912', '091: Laura non va nella copia dei dati');
     execute 'reset role'; select id into x_id from public.experience_risposte where persona_id = la;
     perform growup_test.come(u6); perform growup_test.deve_fallire(format('select public.experience_visto(%L)', x_id), '091: né segna «Fatto»');
@@ -3742,11 +3738,11 @@ begin
     execute 'reset role'; update public.experience_impostazioni set attiva = false where partner_id = a;
     perform growup_test.come(null); perform growup_test.ok(public.experience_entra(k, repeat('70', 16), 'S', null, '@s', true, 1) = niente, '091: interruttore spento, non si entra');
     execute 'reset role'; update public.experience_impostazioni set attiva = true where partner_id = a;
-    perform growup_test.come(u5); delete from public.persone where id = pe;
+    perform growup_test.come(u5); delete from public.experience_persone where id = pe;
     perform growup_test.ok((select invito_id is null and finito_il is not null and consenso_il is not null from public.experience_risposte where id = x_id), '091: tolto Massimo, Laura resta con il suo consenso');
-    delete from public.persone where id = la;
+    delete from public.experience_persone where id = la;
     perform growup_test.ok(not exists (select 1 from public.experience_risposte where id = x_id), '091: tolta Laura spariscono le sue risposte');
-    execute 'reset role'; delete from public.persone where proprietario in (a, b) and nome in ('Davide Prova', 'Di Fuori', 'Di B', 'Q', 'R');
+    execute 'reset role'; delete from public.experience_persone where proprietario in (a, b) and nome in ('Davide Prova', 'Di Fuori', 'Di B', 'Q', 'R'); delete from public.persone where nome = 'In Lista 94';
     delete from public.experience_impostazioni;
   end;
 
@@ -3786,21 +3782,20 @@ begin
     execute 'reset role'; alter table public.notifiche_eventi drop constraint prova92;
     perform growup_test.ok((select count(*) from public.notifiche_eventi where partner_id = a) = 2, '092: (in quel caso l''avviso non c''è)');
     perform growup_test.come(u5); perform growup_test.deve_fallire('select public.experience_avvisa()', '092: dal telefono non si chiama');
-    execute 'reset role'; delete from public.persone where proprietario = a and nome in ('Massimo Prova', 'Laura Segreta', 'Due', 'Tre', 'Quattro');
+    execute 'reset role'; delete from public.experience_persone where proprietario = a and nome in ('Massimo Prova', 'Laura Segreta', 'Due', 'Tre', 'Quattro');
     delete from public.notifiche_telefoni where endpoint like '%prova-a92'; delete from public.experience_impostazioni;
   end;
 
   -- ---- 093: Experience, la scheda della persona ----
   declare
-    i1 uuid; k text; la uuid; lb uuid; al uuid; ce uuid; r1 constant jsonb := '[[0],[1],[2],[3],[0],[1]]';
+    i1 uuid; k text; la uuid; lb uuid; al uuid; r1 constant jsonb := '[[0],[1],[2],[3],[0],[1]]';
   begin
     execute 'reset role';
     insert into public.experience_impostazioni (partner_id, attiva) values (a, true), (b, true);
-    insert into public.persone (proprietario, nome) values (b, 'Di B 93') returning id into al;
+    insert into public.experience_persone (proprietario, nome) values (b, 'Di B 93') returning id into al;
     perform growup_test.come(u5);
     i1 := public.experience_crea(null, 'Massimo Prova', 'Anna'); select codice into k from public.experience_inviti where id = i1;
-    insert into public.persone (nome, note, social) values ('Laura Bianchi', 'la mia nota', '@mia') returning id into lb;
-    insert into public.cerchie (id, nome) values (gen_random_uuid(), 'Palestra 93') returning id into ce;
+    execute 'reset role'; insert into public.experience_persone (proprietario, nome, note, social) values (a, 'Laura Bianchi', 'la mia nota', '@mia') returning id into lb;
     perform growup_test.come(null);
     perform public.experience_apri(k, repeat('1a', 16)); perform public.experience_entra(k, repeat('2b', 16), 'Laura', '3330000930', '@nuovo', true, 1); perform public.experience_rispondi(k, repeat('2b', 16), r1, 1);
     perform growup_test.come(u5);
@@ -3817,23 +3812,54 @@ begin
     perform growup_test.deve_fallire(format('select public.experience_unisci(%L, %L)', la, lb), '093: né unisce le sue persone');
     perform growup_test.ok(position('0930' in public.copia_dati()::text) = 0, '093: niente nella copia dei dati');
     perform growup_test.come(null); perform growup_test.deve_fallire(format('select public.experience_unisci(%L, %L)', la, lb), '093: anon non unisce');
-    -- con un passo non si unisce più; tolto il passo sì
-    perform growup_test.come(u5); insert into public.passi (persona_id, tipo) values (la, 'contatto');
-    perform growup_test.deve_fallire(format('select public.experience_unisci(%L, %L)', la, lb), '093: chi ha già passi non si unisce');
-    delete from public.passi where persona_id = la;
-    update public.persone set note = 'nota nuova', prossima_data = date '2027-01-10', prossima_per = 'contatto' where id = la;
-    insert into public.persone_cerchie (persona_id, cerchia_id) values (la, ce);
+    perform growup_test.come(u5); update public.experience_persone set note = 'nota nuova' where id = la;
     perform public.experience_unisci(la, lb);
-    perform growup_test.ok(not exists (select 1 from public.persone where id = la)
-      and (select nome = 'Laura Bianchi' and contatto = '3330000930' and social = '@mia' and note = E'la mia nota\nnota nuova' and prossima_data = date '2027-01-10' and fase = 'lista' from public.persone where id = lb),
-      '093: resta la scheda che c''era: il numero vuoto si riempie, il social non cambia, le note si sommano, l''agenda passa');
+    perform growup_test.ok(not exists (select 1 from public.experience_persone where id = la)
+      and (select nome = 'Laura Bianchi' and contatto = '3330000930' and social = '@mia' and note = E'la mia nota\nnota nuova' from public.experience_persone where id = lb),
+      '093: resta la scheda che c''era: il numero vuoto si riempie, il social non cambia, le note si sommano');
     perform growup_test.ok((select persona_id = lb and risposte = r1 and consenso_il is not null and social_scritto = '@nuovo' and visto_il is not null from public.experience_risposte where girato), '093: con le risposte, il consenso e quello che aveva scritto');
-    perform growup_test.ok(exists (select 1 from public.persone_cerchie where persona_id = lb and cerchia_id = ce), '093: e le cerchie');
-    perform growup_test.deve_fallire(format('select public.experience_unisci(%L, (select id from public.persone where nome = ''Massimo Prova''))', lb), '093: la scheda che c''era prima non si può a sua volta unire (e perdere)');
+    perform growup_test.deve_fallire(format('select public.experience_unisci(%L, (select id from public.experience_persone where nome = ''Massimo Prova''))', lb), '093: la scheda che c''era prima non si può a sua volta unire (e perdere)');
     execute 'reset role'; update public.experience_impostazioni set attiva = false where partner_id = a;
     perform growup_test.come(u5); perform growup_test.deve_fallire(format('select public.experience_unisci(%L, %L)', lb, la), '093: a interruttore spento non si unisce');
-    execute 'reset role'; delete from public.persone where nome in ('Laura Bianchi', 'Massimo Prova', 'Di B 93') and proprietario in (a, b); delete from public.cerchie where id = ce;
+    execute 'reset role'; delete from public.experience_persone where nome in ('Laura Bianchi', 'Massimo Prova', 'Di B 93') and proprietario in (a, b);
     delete from public.notifiche_eventi where chiave like 'experience-%'; delete from public.experience_impostazioni;
+  end;
+
+  -- ---- 094: Experience a sé: le persone di Experience ----
+  declare
+    pe uuid; li uuid; prima jsonb; vecchia uuid;
+  begin
+    execute 'reset role';
+    insert into public.experience_impostazioni (partner_id, attiva) values (a, true), (r, true);
+    insert into public.persone (proprietario, nome, contatto) values (a, 'Solo Lista 94', '3330000940') returning id into li;
+    perform growup_test.come(u6); prima := public.numeri_persone(a);
+    perform growup_test.come(u5);
+    pe := public.experience_crea(null, 'Solo Experience', 'Anna'); select persona_id into pe from public.experience_inviti where id = pe;
+    perform growup_test.deve_fallire(format('select public.experience_crea(%L, null, ''Anna'')', li), '094: una persona della Lista non si invita per id: Experience ha le sue');
+    perform growup_test.deve_fallire('insert into public.experience_persone (nome) values (''A mano'')', '094: niente inserimenti diretti');
+    perform growup_test.deve_fallire(format('update public.experience_persone set proprietario = %L where id = %L', b, pe), '094: il proprietario non si cambia');
+    perform growup_test.deve_fallire(format('update public.experience_persone set nome = '' '' where id = %L', pe), '094: il nome non può essere vuoto');
+    update public.experience_persone set nome = 'Solo Experience 2', contatto = '333', fonte = 'social', note = 'mia' where id = pe;
+    perform growup_test.ok((select nome = 'Solo Experience 2' and fonte = 'social' and aggiornato_il >= creato_il from public.experience_persone where id = pe), '094: A cambia i dati della sua persona');
+    -- l'upline: né la persona, né un numero in più
+    perform growup_test.come(u6);
+    perform growup_test.ok(growup_test.righe('select id from public.experience_persone') = 0 and public.numeri_persone(a) = prima, '094: l''upline e admin non la vede, nemmeno nei numeri');
+    perform growup_test.ok(growup_test.righe(format('update public.experience_persone set nome = ''X'' where id = %L', pe)) = 0 and growup_test.righe(format('delete from public.experience_persone where id = %L', pe)) = 0, '094: né la cambia o la toglie');
+    perform growup_test.ok(position('Solo Experience' in public.copia_dati()::text) = 0, '094: non va nella copia dei dati');
+    perform growup_test.come(null); perform growup_test.deve_fallire('select * from public.experience_persone', '094: anon non legge le persone');
+    -- a interruttore spento non si cambia, ma si può togliere
+    execute 'reset role'; update public.experience_impostazioni set attiva = false where partner_id = a; perform growup_test.come(u5);
+    perform growup_test.ok(growup_test.righe(format('update public.experience_persone set nome = ''X'' where id = %L', pe)) = 0, '094: a interruttore spento non si cambia');
+    delete from public.experience_persone where id = pe;
+    perform growup_test.ok(not exists (select 1 from public.experience_persone where id = pe) and not exists (select 1 from public.experience_inviti where persona_id = pe) and exists (select 1 from public.persone where id = li), '094: tolta da Experience, via l''invito; la Lista non cambia');
+    -- 24 mesi: conta l'ultima cosa successa
+    execute 'reset role';
+    insert into public.experience_persone (proprietario, nome, creato_il, aggiornato_il) values (a, 'Vecchia 94', now() - interval '30 months', now() - interval '30 months') returning id into vecchia;
+    insert into public.experience_persone (proprietario, nome, creato_il, aggiornato_il) values (a, 'Viva 94', now() - interval '30 months', now() - interval '30 months') returning id into pe;
+    insert into public.experience_inviti (proprietario, persona_id, codice, saluto, firma, creato_il, aperto_il) values (a, pe, repeat('9', 32), 'V', 'A', now() - interval '30 months', now() - interval '1 month');
+    perform public.pulisci_contatti_scaduti();
+    perform growup_test.ok(not exists (select 1 from public.experience_persone where id = vecchia) and exists (select 1 from public.experience_persone where id = pe), '094: dopo 24 mesi senza niente si cancella; chi ha aperto un mese fa resta');
+    delete from public.experience_persone where proprietario = a; delete from public.persone where id = li; delete from public.experience_impostazioni;
   end;
 
   -- ---- Nessuna tabella senza RLS ----
