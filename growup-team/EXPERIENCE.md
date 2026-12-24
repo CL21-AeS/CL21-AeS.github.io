@@ -1,0 +1,74 @@
+# Experience — il piano (approvato da Stefano il 24 dicembre 2026)
+
+Il Partner invita una persona a una landing con 6 domande e segue l'invito dall'app. **Versione di prova: solo per il profilo di
+Stefano e Alessia, tra loro, con dati inventati. Nessun prospect vero finché non è fatto il rilascio (fase 9).**
+
+## Le fasi (una PR ciascuna, la unisce Stefano; prima di ogni migrazione sul database vero serve il suo ok)
+
+| Fase | Cosa | Stato |
+|---|---|---|
+| 1 | Interruttore nel database (088), barra a 5 voci, sezione vuota, firma | fatta (24 dicembre 2026) |
+| 2 | Landing `invito/`, solo grafica e testi: non salva niente | da fare |
+| 3 | Creare l'invito (089): nome, doppioni, QR e link, condivisione, altri dettagli, «da inviare» / «inviato» | da fare |
+| 4 | Il primo telefono (090): saluto, ripresa, risposte salvate, «aperto» / «domande finite», 24 mesi, «L'ho aperto io» | da fare |
+| 5 | Il link girato (091): contatti, consenso, doppioni per numero, limiti, «Persone nuove», numero sulla barra | da fare |
+| 6 | Notifica «persona nuova» (092) | da fare |
+| 7 | Scheda della persona (093): da quale invito, consenso, «Le sue risposte», unione, «‹ Experience» | da fare |
+| 8 | Controllo finale: sicurezza, Android e iPhone, chiaro e scuro, 360 px | da fare |
+| 9 | Rilascio agli altri | **NON adesso** |
+
+## Decisioni di Stefano
+- **Firma**: un solo nome, scritta una volta **su ogni telefono** (il profilo è di coppia); ogni invito conserva la sua.
+- **Saluto**: solo la prima parola del nome, modificabile sotto il QR.
+- **Risposte**: si salvano solo con «Concludi»; prima restano sul telefono. I contatti di chi arriva dal link girato arrivano subito.
+  Si leggono nella scheda della persona, «Le sue risposte» (domanda e scelta, senza consigli); Risultati e Consigli più avanti.
+- **Notifiche**: solo per una persona nuova, non quando finisce le domande.
+- **«L'ho aperto io»** nell'invito: lo riporta a «inviato» finché nessuno ha risposto (su iPhone l'app sulla Home e Safari hanno
+  memorie separate, quindi il telefono del Partner può non essere riconosciuto).
+- **«Guarda più tardi»**: «Va bene. Salva il link per riaprirlo quando vuoi.» con «Salva il link» (condivisione del telefono) e «Copia»:
+  chi ha scansionato il QR non ha un messaggio da riaprire.
+- **Unione** («È una persona che ho già in lista»): resta la scheda che c'era; si riempiono solo i campi vuoti, le note si aggiungono in
+  fondo. Solo per chi non ha ancora passi.
+- **Contattato**: una volta sola e solo se era «In lista», toccando WhatsApp, Condividi, Copia o «Fatto» (passo contatto, «Experience»).
+  Chi arriva dal link girato resta «In lista».
+- **Chi vede**: solo il Partner; mai sponsor, upline o admin; niente in `copia_dati`.
+- **Se si toglie una persona** spariscono il suo invito e le sue risposte; chi era arrivato dal suo link resta («Da un invito che hai tolto»).
+- **Foto**: per la prova quelle del PDF (510×510); al rilascio gli originali, se ci sono, con il diritto di pubblicarle.
+- **Limiti**: per link 20 persone in tutto e 5 l'ora; per Partner 30 persone nuove e 30 inviti al giorno; 5 invii delle risposte per telefono.
+
+## Regole tecniche
+- Nomi nuovi con il prefisso `experience_`; non si toccano `inviti`, `inviti_target`, `avvisa()`.
+- Ogni funzione controlla `experience_abilitato(proprietario)`: interruttore spento o profilo bloccato = niente inviti e link chiusi.
+- `invito/` è sullo stesso sito dell'app: niente sessione, niente chiavi `growup-team.*`, niente librerie esterne, niente service worker,
+  CSP stretta, testi sempre come testo. L'app segna il telefono del Partner con una chiave a parte.
+- Nel link solo il codice (32 caratteri, dopo `#`), mai il nome. Il QR si genera sul telefono.
+- Mai Amway, attività o guadagno nella pagina, nel titolo o nell'anteprima del link.
+
+## Testi nuovi della landing (approvati per la prova; quelli del PDF restano identici)
+- Link girato: «Hai ricevuto un invito da [firma]. Scrivi chi sei e inizia: sono 6 domande.» · «Il tuo nome» · «WhatsApp» · «Instagram o altro
+  contatto social» · «Basta uno dei due contatti.» · «Nome, contatti e risposte arrivano solo a [firma], che ti ha fatto avere questo invito e
+  vedrà da quale invito arrivi. Puoi chiedere di cancellarli quando vuoi.» · casella vuota «Acconsento a essere ricontattato/a da [firma].»
+- Errori: «Scrivi il tuo nome.» · «Lascia almeno un contatto.» · «Controlla il numero.» · «Per continuare serve il tuo consenso.»
+- Primo telefono, sotto «Inizia a scoprire»: «Il tuo nome e le tue risposte arrivano solo a [firma], che ti ha invitato.»
+- Non valido: «Questo invito non è disponibile. Chiedi un nuovo link a chi te l'ha mandato.» · troppi invii: «Per ora non è possibile
+  continuare. Riprova più tardi.» · senza rete: «Non riesco a inviare. Controlla la connessione e riprova: le tue risposte sono ancora qui.»
+- Partner: «Anteprima: la vedi così perché sei tu a invitare. Non viene salvato niente.» · su ogni pagina «Versione di prova»
+- Anteprima del link: «Le piccole scelte. Il grande valore.» / «Un invito personale: 6 domande, circa 3 minuti.»
+- WhatsApp: «Ho pensato a te per questo invito: sono 6 domande, circa 3 minuti. Aprilo quando vuoi: [link]»
+
+## Testi nuovi dell'app
+- QR: «Fai inquadrare il QR adesso, oppure manda il link. ✓ È già nella tua Lista.» · nome già presente: «[Nome] è già nella tua Lista.» con
+  «Invita questa persona» / «È un'altra persona»
+- Persona nuova: «Dall'invito di Massimo · ha lasciato i suoi contatti» · numero già presente: «Il numero è già nella tua Lista. Ha scritto:
+  [nome, contatti]. La scheda non è cambiata.»
+- Scheda: «Dall'invito di Massimo» · «✓ Consenso a essere ricontattato/a: 24 dicembre»
+- Notifica: «Growup · Experience» / «Una persona nuova è arrivata da un tuo invito.»
+
+## Da fare prima del rilascio (fase 9)
+- [ ] Email per la privacy; informativa e `PRIVACY.md`; testo definitivo del consenso
+- [ ] Turnstile sulla landing
+- [ ] Schermata Risultati
+- [ ] Experience anche nella versione semplificata dei primi 30 giorni
+- [ ] Verificare con il consulente e con le regole Amway se la pagina debba dichiarare lo scopo commerciale
+- [ ] Togliere «Versione di prova», cancellare i dati finti
+- [ ] Accendere l'interruttore generale: `settings` → `experience_per_tutti` = `true`

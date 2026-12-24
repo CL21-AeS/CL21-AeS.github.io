@@ -3,8 +3,14 @@
 - Leggi prima `STATO.md` (a che punto siamo) e `METODO.md` (come lavoriamo e la tecnica usata).
 - `ADMIN.md` elenca tutto quello che può fare un admin: aggiornalo quando aggiungi o togli una funzione da admin.
 - Tutto in italiano. Prima il piano e l'ok di Stefano, poi il codice; una PR per consegna, la unisce Stefano.
-- Lavora solo in `growup-team/`: le altre cartelle del repository non si toccano.
-- **Chi usa l'app oggi** (12 novembre 2026): solo Stefano (admin). Nessun partner ha ancora fatto il primo ingresso:
+- Lavora solo in `growup-team/`: le altre cartelle del repository non si toccano. Unica eccezione (Stefano, 24 dicembre 2026): `invito/`
+  alla radice, la landing di Experience.
+- **Experience** (24 dicembre 2026): piano, decisioni e testi in `EXPERIENCE.md`, da leggere prima di toccarla. È una prova solo per il
+  profilo di Stefano e Alessia: il blocco sta nel database (`experience_abilitato`, 088), da controllare in ogni funzione nuova; per chi non
+  è abilitato l'app resta identica. Risposte e contatti li vede solo il Partner. I consigli sul prospect sono ammessi solo dentro la
+  scheda della persona, e più avanti: per ora non si fanno.
+- **Chi usa l'app oggi** (24 dicembre 2026): il profilo admin e altri 2 profili che hanno già un telefono collegato. Al 12 novembre 2026 era
+  solo Stefano, e nessun partner aveva ancora fatto il primo ingresso:
   entreranno tutti più avanti, prima alcuni tester e poi tutti. Non servono passaggi, adattamenti o migrazioni per
   utenti già esistenti; il primo ingresso (nuovi iscritti e partner in attività da anni) è l'esperienza più importante.
 - **La pagina «Io» si chiama «Oggi»** (5 dicembre 2026, scelta di Stefano): nella scheda in alto e in tutti i testi che si
@@ -99,7 +105,8 @@
   (gli stessi numeri della striscia di Oggi, `numeriMese`) con sotto «mappa del …»; dentro ogni pallino, sotto i VP, la
   percentuale della linea con la tabella delle percentuali (`pctLinea`, sui VP della mappa), «21% ✓» in verde dalla soglia
   più alta in su (`lineaQualificata`); niente «mancano» sotto i pallini (non ci sta a 360 px, scelta di Stefano).
-- **La barra in basso** (11 dicembre 2026, app v191): Oggi · Persone · Gruppo · Obiettivo, fissa in fondo, icona e nome sempre
+- **La barra in basso** (11 dicembre 2026, app v191): Oggi · Persone · Gruppo · Obiettivo (per chi ha Experience accesa 5 voci, con
+  Experience dopo Persone: `sezioniNav()`, 24 dicembre 2026), fissa in fondo, icona e nome sempre
   visibili, la sezione accesa in pesca con l'icona piena e il nome in grassetto (`vNav`, `vSelettore`, `ICONE_NAV`). Le
   sotto-schede (Il mio giorno · Il mio mese; Lista · Clienti · Target) stanno in una striscia fissa subito sopra, solo dove
   ci sono (`vSottoschede`); in alto resta solo il titolo, che scorre via. Ogni sezione ricorda l'ultima sotto-scheda; toccare

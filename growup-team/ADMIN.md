@@ -26,6 +26,9 @@ giorno»: se per il mese appena chiuso manca la mappa di chiusura (una mappa di 
 «! Manca la mappa di chiusura di novembre: importala quando puoi», con «Importa da Amway». Nessuna data né scadenza; sparisce
 appena la mappa c'è, perché il suo import vale per tutto il gruppo. Gli altri partner non vedono nessun promemoria di import.
 
+**Experience** (088): l'interruttore non è un pulsante dell'app. Si accende per un profilo sul database (tabella
+`experience_impostazioni`), con l'ok di Stefano; per tutti, al rilascio, con `experience_per_tutti` in `settings` (`EXPERIENCE.md`).
+
 Gli admin **non vedono le liste, gli inviti Target né i clienti** (pagina Persone) di nessuno, neanche nella copia di sicurezza: di ogni partner
 vedono solo i numeri della lista nella sua scheda, come ogni upline.
 

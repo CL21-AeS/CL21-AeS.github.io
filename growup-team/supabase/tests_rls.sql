@@ -3441,6 +3441,40 @@ begin
     delete from public.numeri_mese where mese = m86 and partner_id in (b, x86, r);
   end;
 
+  -- ---- 088: Experience, l'interruttore (spento per tutti; si accende solo sul database) ----
+  execute 'reset role';
+  perform growup_test.ok(not exists (select 1 from public.experience_impostazioni)
+                         and (select valore = 'false'::jsonb from public.settings where chiave = 'experience_per_tutti'),
+                         '088: dopo l''installazione Experience è spenta per tutti');
+  perform growup_test.come(u5);  -- A
+  perform growup_test.ok(not public.experience_attiva(), '088: A non è abilitato');
+  perform growup_test.deve_fallire('select * from public.experience_impostazioni', '088: dal telefono non si legge chi è abilitato');
+  perform growup_test.deve_fallire(format('insert into public.experience_impostazioni (partner_id, attiva) values (%L, true)', a), '088: A non si abilita da solo');
+  perform growup_test.deve_fallire(format('select public.experience_abilitato(%L)', a), '088: dal telefono non si chiede se un profilo è abilitato');
+  -- chi non è admin non accende l'interruttore generale (RLS di settings: nessuna riga cambiata)
+  update public.settings set valore = 'true'::jsonb where chiave = 'experience_per_tutti';
+  perform growup_test.ok(not public.experience_attiva(), '088: A non accende l''interruttore generale');
+  perform growup_test.come(null);
+  perform growup_test.deve_fallire('select public.experience_attiva()', '088: anon non chiama experience_attiva');
+  perform growup_test.deve_fallire('select * from public.experience_impostazioni', '088: anon non legge la tabella');
+  execute 'reset role';
+  insert into public.experience_impostazioni (partner_id, attiva) values (a, true);
+  perform growup_test.ok(public.experience_abilitato(a) and not public.experience_abilitato(b) and not public.experience_abilitato(null),
+                         '088: acceso solo per A, solo A è abilitato');
+  perform growup_test.come(u5);
+  perform growup_test.ok(public.experience_attiva(), '088: A vede che è abilitato');
+  perform growup_test.deve_fallire(format('update public.experience_impostazioni set attiva = false where partner_id = %L', a), '088: nemmeno chi è abilitato scrive la tabella');
+  execute 'reset role';
+  update public.partners set bloccato_il = now() where id = a;
+  perform growup_test.ok(not public.experience_abilitato(a), '088: un profilo bloccato non è abilitato');
+  update public.partners set bloccato_il = null where id = a;
+  update public.experience_impostazioni set attiva = false where partner_id = a;
+  perform growup_test.ok(not public.experience_abilitato(a), '088: spento, A non è più abilitato');
+  update public.settings set valore = 'true'::jsonb where chiave = 'experience_per_tutti';
+  perform growup_test.ok(public.experience_abilitato(a) and public.experience_abilitato(b), '088: con l''interruttore generale vale per tutti');
+  update public.settings set valore = 'false'::jsonb where chiave = 'experience_per_tutti';
+  delete from public.experience_impostazioni where partner_id = a;
+
   -- ---- Nessuna tabella senza RLS ----
   execute 'reset role';
   perform growup_test.ok(not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity),

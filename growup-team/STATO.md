@@ -1,8 +1,25 @@
 # Growup Team — a che punto siamo
 
-Ultimo aggiornamento: 19 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
+Ultimo aggiornamento: 24 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+
+## Experience, fase 1: l'interruttore e la barra a 5 voci (24 dicembre 2026, piano di Stefano, app v202, migrazione 088)
+
+**Il piano, le decisioni, i testi e la lista «da fare prima del rilascio» sono in `EXPERIENCE.md`.** Experience è la sezione degli
+inviti con la landing e le 6 domande. Per ora è una prova: la usa solo il profilo di Stefano e Alessia, con dati inventati.
+- **L'interruttore sta nel database** (088): `experience_impostazioni`, spento per tutti; si accende solo sul database, con l'ok di
+  Stefano (nel repository niente nomi né id). `settings.experience_per_tutti` (false) è l'interruttore generale del rilascio.
+- **Chi è abilitato** vede 5 voci, Oggi · Persone · Experience · Gruppo · Obiettivo, e i gesti seguono la barra. **Gli altri** hanno le 4 voci
+  di sempre, senza nessuna differenza; se la 088 non c'è o il database non risponde vale lo stesso.
+- **La sezione** per ora ha «I miei inviti», vuota, e la **firma** («Un invito da …»): parte dalla prima parola del nome del profilo, si
+  cambia una volta e resta su quel telefono, perché il profilo è di coppia.
+**Database vero**: 088 applicata il 24 dicembre 2026 con l'ok di Stefano; interruttore acceso solo per il profilo admin, quello generale spento.
+**Confronto del 24 dicembre 2026**: colonne, regole RLS e logica delle funzioni del database vero sono uguali al repository fino alla 087
+(nel registro mancano 016-018, 041-044 e 068, ma ci sono). Oltre all'admin, altri 2 profili hanno già un telefono collegato.
+**Test**: sezione 170 nuova e controlli «088» in `tests_rls.sql`. Nel giro completo del 24 dicembre fallisce il controllo «153: 0% a 0 VP
+e sotto la prima soglia»: fallisce uguale anche prima di questa fase, i dati della versione di prova cambiano con la data. Da sistemare a parte. Anteprime `170-experience-light/dark.png`, `170-firma-light.png`.
+**Per tornare indietro**: Revert della PR; `088_experience_interruttore_togli.sql` toglie la parte del database.
 
 ## «Come lo conosci?», Dettaglio e note nella scheda del cliente (19 dicembre 2026, punto 2 di Stefano, app v201, database non toccato)
 
