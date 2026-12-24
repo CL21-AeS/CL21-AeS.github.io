@@ -10779,8 +10779,7 @@ function vExperience(){
     <button class="btn small" data-act="experience-firma" aria-label="Cambia la firma">Cambia</button>
   </div>`;
 }
-/* la pagina di una persona, dentro Experience: contatti, provenienza, consenso, le sue risposte. I suggerimenti su come muoversi
-   andranno qui, sopra le risposte (più avanti, con i testi di Stefano) */
+/* la pagina di una persona, dentro Experience: contatti, provenienza, consenso, «Come muoverti» e le sue risposte */
 function vPersonaExp(){
   const p = st.expPersone.find(y => y.id === st.expPersonaId), s = statoPersonaExp(p), x = invitoDi(p), tel = numeroWa(p.contatto), n = scadeExp(p);
   const arrivati = x ? new Set(st.expRisposte.filter(r => r.invito_id === x.id && r.girato && r.persona_id !== p.id).map(r => r.persona_id)).size : 0;
@@ -10797,6 +10796,7 @@ function vPersonaExp(){
     ${unibileExp(p) ? `<button class="btn small" style="margin-top:8px" data-act="experience-unisci">È una persona che ho già qui</button>` : ""}
     ${p.note ? `<p class="small" style="margin:10px 0 0;white-space:pre-wrap">${esc(p.note)}</p>` : ""}
   </div>
+  ${vSuggerimentiExp(p)}
   ${vRisposteExp(p)}
   <div class="row" style="justify-content:center"><button class="btn small ghost" data-act="experience-togli">Togli da Experience</button></div>`;
 }
@@ -10845,6 +10845,34 @@ function vRisposteExp(p){
   return arriviExp(p).filter(r => r.finito_il && Array.isArray(r.risposte) && DOMANDE_EXP[r.versione]).map(r => `<div class="card risposte-exp">
     <div class="spread"><span class="eyebrow">Le sue risposte</span><span class="small">${esc(dataIt(giornoExp(r.finito_il)))}</span></div>
     <dl>${DOMANDE_EXP[r.versione].map((x, k) => `<dt>${esc(x.d)}</dt>${(Array.isArray(r.risposte[k]) ? r.risposte[k] : []).filter(n => x.s[n]).map(n => `<dd>${esc(x.s[n])}</dd>`).join("")}`).join("")}</dl></div>`).join("");
+}
+/* «Come muoverti» (24 dicembre 2026): i suggerimenti, con i testi approvati da Stefano (EXPERIENCE.md: si cambiano solo con il suo ok),
+   scelti dalle risposte, per versione delle domande come DOMANDE_EXP. Tre righe: da cosa partire (domande 3 e 5), come parlarne (2 e 4),
+   il prossimo passo (6). La domanda 1 non si usa. Pensati per una persona appena conosciuta; niente salute, niente guadagni */
+const SUGGERIMENTI_EXP = { 1:{
+  ambiti:[["Nutrizione e benessere", "chiedi come si prende cura di sé ogni giorno."], ["Bellezza", "chiedi com'è la sua routine e cosa cambierebbe."],
+    ["Cura della persona", "chiedi quali prodotti usa tutti i giorni."], ["Cura della casa", "chiedi cosa usa per le pulizie e cosa non la convince."]],
+  piuAmbiti:"Ha scelto più ambiti: chiedi da quale vorrebbe iniziare.",
+  inizio:["Proponi un prodotto solo.", "Proponi due o tre prodotti dello stesso ambito.", "Parti da un prodotto che sta per finire.", "Guardate insieme cosa compra in un mese."],
+  conta:["Racconta un dettaglio concreto di come è fatto il prodotto.", "Fai provare, invece di descrivere.", "Parla di costo per utilizzo, non solo di prezzo.",
+    "Guardate insieme l'etichetta.", "Racconta l'azienda e da quanto usi i prodotti.", "Di' quanto dura una confezione."],
+  sceglie:["Porta un conto semplice sul costo per utilizzo.", "Confronta con quello che usa già.", "Ragiona già sui numeri: portali.", "Lascia che giudichi dopo la prova."],
+  passo:["Resta sui prodotti. Della modalità di acquisto parla solo se te lo chiede.", "Prima la prova. Risentitevi dopo che l'ha usato e riparti da com'è andata.",
+    "Proponi una chiacchierata breve e spiega i vantaggi con un esempio.", "Proponi un giorno e un'ora, entro un paio di giorni."] } };
+function suggerimentiExp(r){
+  const s = r && SUGGERIMENTI_EXP[r.versione], ris = k => r && Array.isArray(r.risposte) && Array.isArray(r.risposte[k]) ? r.risposte[k] : [];
+  if(!s) return [];
+  const uno = (l, k) => ris(k).map(n => l[n]).filter(Boolean), a = uno(s.ambiti, 2), conta = uno(s.conta, 1);
+  /* il prezzo e «costa meno» direbbero due volte il costo per utilizzo: basta la prima */
+  const sceglie = ris(1).includes(2) && ris(3).includes(0) ? [] : uno(s.sceglie, 3);
+  return [["Da cosa partire", [a.length > 1 ? s.piuAmbiti : a.length ? `${a[0][0]}: ${a[0][1]}` : ""].concat(uno(s.inizio, 4))], ["Come parlarne", conta.concat(sceglie)], ["Il prossimo passo", uno(s.passo, 5)]]
+    .map(([t, l]) => [t, l.filter(Boolean).join(" ")]).filter(x => x[1]);
+}
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { suggerimentiExp });
+/* se ha risposto più volte (da due telefoni) valgono le ultime risposte */
+function vSuggerimentiExp(p){
+  const r = arriviExp(p).filter(x => x.finito_il).sort((a, b) => a.finito_il < b.finito_il ? 1 : -1)[0], l = suggerimentiExp(r);
+  return l.length ? `<div class="card suggerimenti-exp"><span class="eyebrow">Come muoverti</span>${l.map(([t, x]) => `<p><b>${t}.</b> ${esc(x)}</p>`).join("")}</div>` : "";
 }
 /* a chi unirla: prima chi ha la stessa prima parola del nome, poi in ordine; con la ricerca */
 function personeUnisci(q){

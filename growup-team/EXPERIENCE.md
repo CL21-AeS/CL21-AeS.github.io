@@ -28,7 +28,7 @@ tutto con la Lista e il resto dell'app si studia dopo: **non anticiparlo**. Dove
 | 7 | Scheda della persona (093): da quale invito, consenso, «Le sue risposte», unione, «‹ Experience» | fatta (24 dicembre 2026) |
 | 8 | Controllo finale: sicurezza, motore di Safari, database vero in locale (fatti il 24 dicembre 2026). Resta il collaudo dai telefoni, qui sotto | in parte |
 | 8b | Experience a sé (094): persone separate dalla Lista, pagina della persona in Experience | fatta (24 dicembre 2026) |
-| — | Suggerimenti su come muoversi, nella pagina della persona, sopra le risposte | da decidere con Stefano |
+| 8c | «Come muoverti»: i suggerimenti nella pagina della persona, sopra le risposte | fatta (24 dicembre 2026) |
 | — | Integrazione con il resto dell'app | da studiare dopo |
 | 9 | Rilascio agli altri | **NON adesso** |
 
@@ -110,6 +110,22 @@ Il telefono con l'app riconosce i propri inviti e mostra solo l'anteprima: per f
 - [ ] Il numero di Laura scritto da un terzo posto: «Il numero è già in Experience…» e la scheda non cambia.
 - [ ] Unione con una scheda inventata (non si annulla). «L'ho aperto io».
 - [ ] La Lista e i contatti della settimana non cambiano. Alla fine: «Togli da Experience» per i nomi di prova.
+
+## «Come muoverti»: i suggerimenti (testi approvati da Stefano il 24 dicembre 2026, si cambiano solo con il suo ok)
+
+Tre righe, dalle risposte; in `app.js` `SUGGERIMENTI_EXP`, per versione delle domande. Pensati per una persona appena conosciuta. Niente domande
+sulla salute, promesse di risultati o accenni a guadagni. La domanda 1 non si usa. Se ha risposto due volte valgono le ultime risposte.
+- **Da cosa partire** (domanda 3): Nutrizione e benessere: «chiedi come si prende cura di sé ogni giorno.» · Bellezza: «chiedi com'è la sua routine
+  e cosa cambierebbe.» · Cura della persona: «chiedi quali prodotti usa tutti i giorni.» · Cura della casa: «chiedi cosa usa per le pulizie e
+  cosa non la convince.» · più di uno: «Ha scelto più ambiti: chiedi da quale vorrebbe iniziare.» Poi (domanda 5): «Proponi un prodotto solo.» ·
+  «Proponi due o tre prodotti dello stesso ambito.» · «Parti da un prodotto che sta per finire.» · «Guardate insieme cosa compra in un mese.»
+- **Come parlarne** (domanda 2, una o due): «Racconta un dettaglio concreto di come è fatto il prodotto.» · «Fai provare, invece di descrivere.» ·
+  «Parla di costo per utilizzo, non solo di prezzo.» · «Guardate insieme l'etichetta.» · «Racconta l'azienda e da quanto usi i prodotti.» · «Di'
+  quanto dura una confezione.» Poi (domanda 4): «Porta un conto semplice sul costo per utilizzo.» (non se alla 2 c'è già il prezzo) ·
+  «Confronta con quello che usa già.» · «Ragiona già sui numeri: portali.» · «Lascia che giudichi dopo la prova.»
+- **Il prossimo passo** (domanda 6): «Resta sui prodotti. Della modalità di acquisto parla solo se te lo chiede.» · «Prima la prova. Risentitevi dopo
+  che l'ha usato e riparti da com'è andata.» · «Proponi una chiacchierata breve e spiega i vantaggi con un esempio.» · «Proponi un giorno e
+  un'ora, entro un paio di giorni.»
 
 ## Da fare prima del rilascio (fase 9)
 
