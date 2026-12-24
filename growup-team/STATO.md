@@ -13,8 +13,8 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
   contatti, da quale invito arriva, consenso, QR e link, «È una persona che ho già qui», «Le sue risposte», «Togli da Experience».
 - **Le schede di Lista e Clienti tornano com'erano** prima della fase 7.
 - **I suggerimenti** andranno nella stessa pagina, sopra le risposte.
-**Database vero**: la 094 è **da applicare con l'ok di Stefano**, prima di unire la PR (senza, l'elenco resta vuoto). Copia in Experience le
-persone già invitate, con lo stesso id e senza le note; quelle nella Lista restano lì con i loro passi.
+**Database vero**: 094 applicata il 24 dicembre 2026 con l'ok di Stefano. Ha copiato in Experience le
+persone già invitate, con lo stesso id e senza le note; quelle nella Lista sono rimaste lì con i loro passi.
 **Test**: sezioni 172-176 rifatte, controlli «094» in `tests_rls.sql`, `experience-vero.mjs` con il controllo che niente finisca nella Lista.
 **Per tornare indietro**: Revert della PR, poi `094_experience_a_se_togli.sql` (le persone di Experience entrano nella Lista).
 
