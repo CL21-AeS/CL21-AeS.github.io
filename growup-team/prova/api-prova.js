@@ -728,6 +728,10 @@
       if(r && ("perche" in campi ? campi.perche : r.perche) == null && ("perche_nota" in campi ? campi.perche_nota : r.perche_nota) != null) throw new Error("check constraint");
       if(r) Object.keys(campi).filter(k => ["tolto_il", "perche", "perche_nota", "incontro", "lista", "piano", "cliente"].includes(k)).forEach(k => { r[k] = campi[k]; });
       salva(); },
+    /* 088: Experience è accesa per me? Come nel database: spenta per tutti, salvo chi è in db.experience (id dei partner) o
+       con l'interruttore generale (settings «experience_per_tutti») */
+    experienceAttiva: async () => { const io = mio();
+      return !!io && ((db.experience || []).includes(io.id) || (db.settings || []).some(s => s.chiave === "experience_per_tutti" && s.valore === true)); },
     /* 083: «Ha pagato l'iscrizione»: la vedono la persona, lo sponsor e l'upline (vedo); la segnano e la tolgono solo sponsor e
        upline (vedo, mai sé stessi); chi e quando li mette il database */
     iscrizioniPagate: async () => { const io = mio(); if(!io) throw new Error("non_autenticato");

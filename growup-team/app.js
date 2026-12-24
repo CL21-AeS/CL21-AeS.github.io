@@ -210,6 +210,8 @@ function creaApi(){
     segnaOggiFatto: r => q(sb.from("oggi_fatti").insert({ partner_id:r.partner_id, motivo:r.motivo, cosa:r.cosa, giorno:r.giorno })),
     cambiaOggiFatto: r => q(sb.from("oggi_fatti").update({ giorno:r.giorno }).match({ partner_id:r.partner_id, motivo:r.motivo, cosa:r.cosa })),
     togliOggiFatto: r => q(sb.from("oggi_fatti").delete().match({ partner_id:r.partner_id, motivo:r.motivo, cosa:r.cosa })),
+    /* 088: Experience è accesa per me? (l'interruttore sta nel database: dal telefono si può solo chiedere) */
+    experienceAttiva: () => q(sb.rpc("experience_attiva")),
     contattiInScadenza: () => q(sb.rpc("contatti_in_scadenza")),
     mostraTanti:  (io, ids) => q(sb.from("nascosti").delete().eq("partner_id", io).in("nascosto_id", ids)),
     stages:       () => q(sb.from("stage_requirements").select("*").order("ordine")),
@@ -280,6 +282,7 @@ const st = {
   mesiLinee: new Map(),
   inAttesa: [],            // chi usa l'app nella mia downline ma non è ancora nella mappa (solo il nome)
   attesaReport: [],        // 042: di quelli, chi è nel report che sto importando: { id, nome, codice }    // da Platino in su: i mesi dei report delle mie linee frontali (per Smeraldo, Diamante, Zaffiro)  // "Come arrivarci" aperto (per persona), così resta aperto quando la pagina si ridisegna
+  experience: false,      // 088: la sezione Experience è accesa per me (lo dice il database; senza risposta: spenta)
   inviti: [], sezPersone: "lista", invitoId: null, archiviatiT: false,  // il Target (solo miei)
   ct: null,               // la pagina del contatto (le otto domande)
   listino: [],            // il listino Amway (dal database; una copia sul telefono)
@@ -970,6 +973,7 @@ async function caricaTutto(){
   await caricaOrdiniMiei();
   await caricaGuida();
   await caricaOggiFatti();
+  await caricaExperience();
 
   /* nuova settimana / nuovo mese: si riparte dall'ultimo obiettivo scelto */
   const g = (goals || [])[0];
@@ -1313,6 +1317,8 @@ function render(){
   /* 072: lasciando il Gruppo si torna a questo mese */
   if(st.foto && st.vista !== "gruppo" && st.vista !== "scheda") esciFoto();
   if(st.confronto && st.vista !== "gruppo") st.confronto = null;
+  /* 088: senza l'interruttore la sezione Experience non esiste */
+  if(st.vista === "experience" && !st.experience) st.vista = "io";
   /* «‹ Oggi» vale solo per la scheda aperta da Oggi, finché resta aperta */
   if(st.vista !== "persone" || !st.personaId) st.personaDa = null;
   /* la riga «perché» resta solo sulla scheda aperta dalla lista di Oggi o da «Prossimi 7 giorni» (vPerche) */
@@ -1650,8 +1656,8 @@ function vNav(){
    telefono e lo scorrimento verso destra riportano lì, allo stesso punto della pagina. La partenza (st.schedaDa: lo stato
    della pagina con lo scorrimento) si ricorda quando si apre la prima scheda; da una scheda all'altra resta quella. Aperta da
    altre pagine (Profilo, Analisi) la partenza è il Gruppo, come prima. Solo in memoria. */
-const SEZIONI_BASE = ["obiettivo", "io", "persone", "gruppo"];
-const NOMI_SEZIONE = { obiettivo:"Obiettivo", io:"Oggi", persone:"Persone", gruppo:"Il mio gruppo" };
+const SEZIONI_BASE = ["obiettivo", "io", "persone", "experience", "gruppo"];
+const NOMI_SEZIONE = { obiettivo:"Obiettivo", io:"Oggi", persone:"Persone", experience:"Experience", gruppo:"Il mio gruppo" };
 function sezioneAccesa(){ return st.vista === "scheda" ? (st.schedaDa ? st.schedaDa.vista : "gruppo") : st.vista; }
 function ricordaPartenzaScheda(){
   if(st.vista === "scheda") return;
@@ -1682,13 +1688,16 @@ function chiudiScheda(){
 const ICONE_NAV = {
   io:on => `<circle cx="12" cy="12" r="4.2"${on ? ` fill="currentColor"` : ""}/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>`,
   persone:on => `<circle cx="9" cy="8" r="3.6"${on ? ` fill="currentColor"` : ""}/><path d="M2.5 20.5c0-3.9 2.9-6.4 6.5-6.4s6.5 2.5 6.5 6.4z"${on ? ` fill="currentColor"` : ""}/><path d="M15.6 4.8a3.4 3.4 0 0 1 0 6.5M18 14.6c2.2.8 3.5 2.9 3.5 5.9"/>`,
+  experience:on => `<path d="M10 4.2c.9 4.6 2.7 6.4 7.3 7.3-4.6.9-6.4 2.7-7.3 7.3-.9-4.6-2.7-6.4-7.3-7.3 4.6-.9 6.4-2.7 7.3-7.3z"${on ? ` fill="currentColor"` : ""}/><path d="M18.8 2.6v4.2M16.7 4.7h4.2M18.8 17v4.2M16.7 19.1h4.2"/>`,
   gruppo:on => `<rect x="9" y="2.8" width="6" height="5.4" rx="1.6"${on ? ` fill="currentColor"` : ""}/><rect x="2.8" y="15.8" width="6" height="5.4" rx="1.6"${on ? ` fill="currentColor"` : ""}/><rect x="15.2" y="15.8" width="6" height="5.4" rx="1.6"${on ? ` fill="currentColor"` : ""}/><path d="M12 8.2v3.8M5.8 15.8V12h12.4v3.8"/>`,
   obiettivo:on => `<path d="M5.5 21.5V3"/><path d="M5.5 3.8h12.6l-2.6 4.3 2.6 4.3H5.5"${on ? ` fill="currentColor"` : ""}/>`
 };
-const SEZIONI_NAV = [["io", "Oggi"], ["persone", "Persone"], ["gruppo", "Gruppo"], ["obiettivo", "Obiettivo"]];
+/* 24 dicembre 2026 (088): per chi ha Experience accesa le voci sono 5, con Experience dopo Persone; per gli altri restano 4 */
+const SEZIONI_NAV = [["io", "Oggi"], ["persone", "Persone"], ["experience", "Experience"], ["gruppo", "Gruppo"], ["obiettivo", "Obiettivo"]];
+function sezioniNav(){ return SEZIONI_NAV.filter(([k]) => k !== "experience" || st.experience); }
 function vSelettore(){
-  const acc = sezioneAccesa();
-  return `<div class="schede" role="tablist" aria-label="Sezioni">${SEZIONI_NAV.map(([k, t]) => `<button role="tab" aria-selected="${acc === k}" class="${acc === k ? "on" : ""}" data-act="vista-${k}">
+  const acc = sezioneAccesa(), voci = sezioniNav();
+  return `<div class="schede${voci.length === 5 ? " cinque" : ""}" role="tablist" aria-label="Sezioni">${voci.map(([k, t]) => `<button role="tab" aria-selected="${acc === k}" class="${acc === k ? "on" : ""}" data-act="vista-${k}">
     <span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONE_NAV[k](acc === k)}</svg></span><span class="nav-t">${t}</span></button>`).join("")}
   </div>`;
 }
@@ -1764,6 +1773,13 @@ function vHome(){
     ${omino()}
   </div>
   ${vPersone()}
+  `;
+  if(st.vista === "experience") return `
+  <div class="testata">
+    <div>${marchio()}<h1>Experience</h1></div>
+    ${omino()}
+  </div>
+  ${vExperience()}
   `;
   if(st.vista === "analisi") return `
   <div class="testata">
@@ -5158,7 +5174,7 @@ function toastImport(e){
 /* ---- 10. Fogli in basso ---- */
 function vSheet(){
   const s = st.sheet;
-  const sp = vSheetAgenda(s) || vSheetIncontro(s) || vSheetAvvisoPredefinito(s) || vSheetPersone(s) || vSheetTarget(s) || vSheetClienti(s) || vSheetOrdiniAmway(s) || vSheetListino(s) || vSheetMiei(s) || vSheetGuida(s) || vSheetStrategia(s) || vSheetStruttura(s);
+  const sp = vSheetAgenda(s) || vSheetIncontro(s) || vSheetAvvisoPredefinito(s) || vSheetPersone(s) || vSheetTarget(s) || vSheetClienti(s) || vSheetOrdiniAmway(s) || vSheetListino(s) || vSheetMiei(s) || vSheetGuida(s) || vSheetStrategia(s) || vSheetStruttura(s) || vSheetExperience(s);
   if(sp) return sp;
   if(s === "installa") return `<h2>Installa l'app</h2>${corpoInstalla()}`;
   if(s === "codici-tolti") return `<h2>Codici Amway tolti</h2>
@@ -9985,7 +10001,7 @@ const SOBRIA = { dur:180, ease:"cubic-bezier(.2,.7,.2,1)" };
 const SCORRE = { dur:340, ease:"cubic-bezier(.32,.72,0,1)" };
 const VIVACE = { dur:280, ease:"cubic-bezier(.34,1.56,.64,1)", salto:1.32 };
 const FESTE = { piccola:{ pezzi:130, misura:[7, 12], tempo:1900, cannoni:false }, grande:{ pezzi:240, misura:[7, 13], tempo:2600, cannoni:true } };
-const ORDINE_PAGINE = ["io", "persone", "gruppo", "obiettivo", "scheda"], ORDINE_SEZIONI = ["target", "lista", "clienti"];
+const ORDINE_PAGINE = ["io", "persone", "experience", "gruppo", "obiettivo", "scheda"], ORDINE_SEZIONI = ["target", "lista", "clienti"];
 const fermo = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 function anima(el, frame, m, opz){
   if(!el || !el.animate || fermo()) return Promise.resolve();
@@ -10317,7 +10333,7 @@ document.addEventListener("click", e => {
 /* Tornare indietro con il dito: chi arriva in una schermata da un collegamento (la Lista dalla Verifica, una persona da
    «Oggi per te», una scheda partner) trascinando verso destra torna da dove era partito, allo stesso punto della pagina.
    Le schede principali e i pulsanti di sezione (Il mio giorno · Verifica, Lista · Clienti · Target) azzerano la strada. */
-const AZIONI_MENU = new Set(["vista-obiettivo", "vista-io", "vista-persone", "vista-gruppo", "sez-io", "sez-persone"]);
+const AZIONI_MENU = new Set(["vista-obiettivo", "vista-io", "vista-persone", "vista-experience", "vista-gruppo", "sez-io", "sez-persone"]);
 const CAMPI_PAGINA = ["vista", "sezIo", "sezPersone", "personaId", "invitoId", "schedaId", "fotoSchedaCod", "target", "sotto"];
 function statoPagina(){ const f = { y:window.scrollY, schedaPila:(st.schedaPila || []).slice() }; for(const k of CAMPI_PAGINA) f[k] = st[k]; return f; }
 /* chiudendo una scheda si torna alla partenza: quel passo non è una strada da ripercorrere (chiudiScheda) */
@@ -10606,15 +10622,17 @@ document.addEventListener("touchend", e => {
   /* arrivato da un collegamento: si torna da dove si era partiti */
   if(dx > 0 && (st.ritorni || []).length && tornaIndietro()) return;
   if(dx < 0) st.ritorni = [];
-  /* ordine delle pagine, come nella barra in basso (11 dicembre 2026): Oggi | Persone | Gruppo | Obiettivo */
+  /* ordine delle pagine, come nella barra in basso (11 dicembre 2026): Oggi | Persone | (Experience) | Gruppo | Obiettivo */
   if(dx < 0 && st.vista === "io") scorri("vista-persone");
-  else if(dx < 0 && st.vista === "persone" && !st.personaId && !st.invitoId) scorri("vista-gruppo");
+  else if(dx < 0 && st.vista === "persone" && !st.personaId && !st.invitoId) scorri(st.experience ? "vista-experience" : "vista-gruppo");
+  else if(dx < 0 && st.vista === "experience") scorri("vista-gruppo");
   else if(dx < 0 && st.vista === "gruppo") scorri("vista-obiettivo");
   else if(dx > 0 && st.vista === "persone" && st.invitoId) scorri("torna-target");
   else if(dx > 0 && st.vista === "persone" && st.personaId) scorri(st.personaDa === "io" ? "persona-a-oggi" : st.sezPersone === "clienti" ? "torna-clienti" : "torna-lista");
   else if(dx > 0 && st.vista === "persone") scorri("vista-io");
   else if(dx > 0 && st.vista === "obiettivo") scorri("vista-gruppo");
-  else if(dx > 0 && st.vista === "gruppo") scorri("vista-persone");
+  else if(dx > 0 && st.vista === "gruppo") scorri(st.experience ? "vista-experience" : "vista-persone");
+  else if(dx > 0 && st.vista === "experience") scorri("vista-persone");
   else if(dx > 0 && st.vista === "scheda") scorri("scheda-indietro");
   else if(dx > 0 && st.vista === "profilo") scorri("profilo-indietro");   // alla scheda di prima, o al gruppo
 }, { passive:true });
@@ -10632,6 +10650,49 @@ document.addEventListener("visibilitychange", async () => {
   /* tornando sull'app: se nel frattempo l'accesso è stato tolto o bloccato, si vede subito */
   if(st.fase === "home" && st.profilo){ try{ if(!(await api.collega()) && await accessoNegato()) return; }catch(e){} }
   aggiornaAttivita();
+});
+
+/* ==== Experience (24 dicembre 2026, 088, fase 1) ====
+   Gli inviti con la landing e le 6 domande. Per ora la vede solo chi ha l'interruttore acceso nel database
+   (experience_attiva): senza, la voce nella barra e la pagina non esistono. Se la 088 non c'è o manca la rete: spenta.
+   La firma («Un invito da …») si scrive una volta su ogni telefono: un profilo può essere di una coppia, e chi viene invitato
+   legge il nome di chi l'ha invitato. Resta su questo telefono; ogni invito conserverà la sua (fase 3). */
+async function caricaExperience(){ try{ st.experience = await api.experienceAttiva() === true; }catch(e){ st.experience = false; } }
+const FIRMA_MAX = 40;
+const chiaveFirma = () => "growup-team.experience-firma." + st.profilo.id;
+/* si parte dalla prima parola del nome del profilo */
+function firmaExperience(){ return leggiLocale(chiaveFirma()) || String(st.profilo.nome || "").trim().split(/\s+/)[0].slice(0, FIRMA_MAX); }
+function vExperience(){
+  return `<div class="card">
+    <span class="eyebrow">I miei inviti</span>
+    <p class="muted" style="margin:8px 0 0">Ancora nessun invito.</p>
+  </div>
+  <div class="card tight spread">
+    <span class="grow firma-experience">Un invito da <b>${esc(firmaExperience())}</b></span>
+    <button class="btn small" data-act="experience-firma" aria-label="Cambia la firma">Cambia</button>
+  </div>`;
+}
+function vSheetExperience(s){
+  if(s !== "experience-firma") return "";
+  return `<h2>Come ti firmi negli inviti</h2>
+    <p class="small">Chi apre legge: «Un invito da ${esc(firmaExperience())}». Vale per gli inviti fatti da questo telefono.</p>
+    <form data-form="experience-firma" novalidate>
+      <label class="field"><span>Firma</span><input name="firma" maxlength="${FIRMA_MAX}" required autocomplete="off" value="${esc(firmaExperience())}"></label>
+      <div class="row" style="margin-top:16px"><button type="button" class="btn ghost grow" data-act="chiudi">Annulla</button><button class="btn primary grow">Salva</button></div>
+      ${st.errore ? `<p class="errore">${esc(st.errore)}</p>` : ""}
+    </form>`;
+}
+Object.assign(AZIONI, {
+  "vista-experience"(){ if(!st.experience) return; st.vista = "experience"; st.personaId = null; st.invitoId = null; st.target = null; render(); window.scrollTo(0, 0); },
+  "experience-firma"(){ st.errore = ""; st.sheet = "experience-firma"; render(); focusSheet(); }
+});
+Object.assign(MODULI, {
+  async "experience-firma"(f){
+    const firma = f.firma.value.replace(/\s+/g, " ").trim();
+    if(!firma){ st.errore = "Scrivi la firma."; render(); return; }
+    salvaLocale(chiaveFirma(), firma.slice(0, FIRMA_MAX));
+    st.errore = ""; st.sheet = null; render(); toast("Firma salvata");
+  }
 });
 
 /* ==== La tua strategia, punto 4: i motivi dei due binari (binariOggi), oggi nella lista unica della scheda Oggi ====

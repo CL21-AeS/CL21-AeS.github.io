@@ -206,6 +206,8 @@ Nel progetto: **SQL Editor → New query**. Incolla e lancia, **in quest'ordine*
      struttura, altrimenti solo la percentuale. Cambia `calcola_mese` (storico del gruppo). Per toglierla: `supabase/086_qualifica_mappa_togli.sql`
 41ʗ. `supabase/087_linee_sotto.sql` — correzione di sicurezza della 086 e della 038: una linea della mappa conta al 21% solo se
      la persona sta davvero sotto chi ha la mappa (niente indizi sulla percentuale di altre linee). Per toglierla: `supabase/087_linee_sotto_togli.sql`
+41ʘ. `supabase/088_experience_interruttore.sql` — l'interruttore di Experience, spento per tutti (`experience_impostazioni`, uno per
+     profilo, e `settings.experience_per_tutti`, quello generale). Per toglierla: `supabase/088_experience_interruttore_togli.sql`
 41n. `supabase/055b_contatti_cron.sql` — l'attività pianificata della cancellazione, ogni notte (solo su Supabase, come la 050b)
 42. `supabase/010_etichette.sql` — le soglie delle etichette del gruppo (Non aggiorna, Contatti / Piani / VP sotto soglia)
 20. `supabase/006b_chiusura_pianificata.sql` — non serve più: dal 4 dicembre 2026 non c'è un termine del giorno 5 (075b la ferma)

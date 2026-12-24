@@ -13369,6 +13369,91 @@ const controllaModello = async (pg, chi, vp) => {
   DB.persone = DB.persone.filter(p => p.proprietario !== pid);
 }
 
+// 170. Experience, fase 1 (24 dicembre 2026, 088): l'interruttore. Chi non è abilitato resta con le 4 voci e non arriva alla
+//      sezione in nessun modo; chi è abilitato vede 5 voci in ordine, su una riga a 390, 360 e 320 px, i gesti seguono la barra, la
+//      firma si scrive una volta su questo telefono. L'interruttore generale (settings) vale per tutti.
+{
+  const id = n => "a1700000-0000-4000-8000-0000000000" + String(n).padStart(2, "0");
+  const ora = "2026-12-19T09:00:00.000Z", n0 = errori.length;
+  const nuovo = (n, nome, chiave) => DB.partners.push({ id:id(n), nome, sponsor_id:"R", stato:"attivo", codice_invito:"EX17" + n + "X", codice_amway:"717000" + n, chiave,
+    privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-10T09:00:00.000Z", data_iscrizione:"2025-01-10" });
+  const cSi = "e1".repeat(16), cNo = "e2".repeat(16);
+  nuovo(1, "Marta e Paolo Prova", cSi); nuovo(2, "Nino Senza", cNo);
+  DB.experience = [id(1)];
+  const voci = async pg => (await pg.locator(".nav-basso .schede button").allInnerTexts()).map(t => t.trim()).join(" | ");
+  const trascinaIn = (pg, x1, x2) => pg.evaluate(([x1, x2]) => { const el = document.querySelector("#app");
+    const tocca = (tipo, x) => { const t = new Touch({ identifier:1, target:el, clientX:x, clientY:400 });
+      el.dispatchEvent(new TouchEvent(tipo, { bubbles:true, cancelable:true, touches: tipo === "touchend" ? [] : [t], changedTouches:[t] })); };
+    tocca("touchstart", x1); tocca("touchend", x2); }, [x1, x2]);
+  const titolo = pg => pg.locator(".testata h1").innerText();
+  // chi non è abilitato: tutto come prima
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, hasTouch:true, isMobile:true }, "#chiave=" + cNo));
+  await page.locator(".nav-basso [data-act=vista-persone]").waitFor();
+  check(await voci(page) === "Oggi | Persone | Gruppo | Obiettivo", "170: chi non è abilitato ha le 4 voci di sempre (" + await voci(page) + ")");
+  check(await page.locator(".nav-basso .schede").evaluate(e => !e.classList.contains("cinque") && getComputedStyle(e).gridTemplateColumns.split(" ").length === 4
+    && getComputedStyle(e.querySelector("button")).fontSize === "12px"), "170: la sua barra non cambia (4 colonne, stesso carattere)");
+  await page.click(".nav-basso [data-act=vista-persone]"); await trascinaIn(page, 320, 80);
+  check(await titolo(page) === "Il mio gruppo", "170: da Persone, verso sinistra, il Gruppo");
+  await trascinaIn(page, 80, 320); check(await titolo(page) === "Persone", "170: dal Gruppo, verso destra, Persone");
+  /* un pulsante messo a mano nella pagina non apre la sezione */
+  await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "vista-experience"; b.id = "forza"; document.body.appendChild(b); b.click(); b.remove(); });
+  check(await titolo(page) === "Persone" && !(await page.locator(".firma-experience").count()), "170: senza interruttore la sezione non si apre nemmeno forzando il pulsante");
+  await ctx.close();
+  // chi è abilitato
+  for(const w of [390, 360, 320]){
+    ({ ctx, page } = await apri({ viewport:{ width:w, height:780 }, hasTouch:true, isMobile:true }, "#chiave=" + cSi));
+    await page.locator(".nav-basso [data-act=vista-experience]").waitFor();
+    await page.click(".nav-basso [data-act=vista-experience]");
+    await page.evaluate(() => document.fonts.ready);
+    const b = await page.evaluate(() => { const l = [...document.querySelectorAll(".nav-basso .schede button")].map(b => { const r = b.getBoundingClientRect(), t = b.querySelector(".nav-t"), g = document.createRange();
+        g.selectNodeContents(t); const q = g.getBoundingClientRect(); return { h:r.height, righe:[...g.getClientRects()].filter(x => x.width > 1).length, dentro:q.left >= r.left - 0.5 && q.right <= r.right + 0.5, on:b.classList.contains("on"), t:t.textContent }; });
+      return { l, largo:document.documentElement.scrollWidth }; });
+    check(b.l.map(x => x.t).join(" | ") === "Oggi | Persone | Experience | Gruppo | Obiettivo", `170: a ${w} px 5 voci in ordine`);
+    check(b.l.every(x => x.righe === 1 && x.dentro && x.h >= 48) && b.largo <= w, `170: a ${w} px ogni nome su una riga e dentro la sua voce, almeno 48 px di altezza (${JSON.stringify(b.l.filter(x => x.righe !== 1 || !x.dentro))})`);
+    check(b.l.filter(x => x.on).map(x => x.t).join() === "Experience" && await titolo(page) === "Experience", `170: a ${w} px accesa Experience`);
+    if(w !== 360) await ctx.close();
+    else {
+      check(await page.getByText("Ancora nessun invito.").isVisible() && !(await page.locator(".sottoschede").count()), "170: sezione vuota, senza sotto-schede");
+      check((await page.locator(".firma-experience").innerText()).trim() === "Un invito da Marta", "170: la firma parte dalla prima parola del nome del profilo");
+      for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120); await page.screenshot({ path:S + `/e2e/170-experience-${tema}.png` }); }
+      await page.emulateMedia({ colorScheme:"light" });
+      // la firma: si cambia, è testo semplice, resta su questo telefono
+      await page.click("[data-act=experience-firma]"); await page.locator("#sheet input[name=firma]").waitFor();
+      await page.screenshot({ path:S + "/e2e/170-firma-light.png" });
+      await page.fill("#sheet input[name=firma]", "   "); await page.click("#sheet button.primary");
+      check(await page.getByText("Scrivi la firma.").isVisible(), "170: la firma vuota non si salva");
+      await page.fill("#sheet input[name=firma]", "  Paolo <b>x</b> "); await page.click("#sheet button.primary");
+      await page.locator("#sheet input[name=firma]").waitFor({ state:"detached" });
+      check((await page.locator(".firma-experience").innerText()).trim() === "Un invito da Paolo <b>x</b>", "170: la firma si salva e si mostra come testo");
+      await page.click("[data-act=experience-firma]"); await page.fill("#sheet input[name=firma]", "Paolo"); await page.click("#sheet button.primary");
+      await page.locator("#sheet input[name=firma]").waitFor({ state:"detached" });
+      // i gesti seguono la barra
+      await trascinaIn(page, 320, 80); check(await titolo(page) === "Il mio gruppo", "170: da Experience, verso sinistra, il Gruppo");
+      await trascinaIn(page, 80, 320); check(await titolo(page) === "Experience", "170: dal Gruppo, verso destra, Experience");
+      await trascinaIn(page, 80, 320); check(await titolo(page) === "Persone", "170: da Experience, verso destra, Persone");
+      await trascinaIn(page, 320, 80); check(await titolo(page) === "Experience", "170: da Persone, verso sinistra, Experience");
+      await riapri(page); await page.locator(".nav-basso [data-act=vista-experience]").waitFor(); await page.click(".nav-basso [data-act=vista-experience]");
+      check((await page.locator(".firma-experience").innerText()).trim() === "Un invito da Paolo", "170: riaprendo l'app la firma resta");
+      await ctx.close();
+    }
+  }
+  // se il database non risponde (o la 088 non c'è): 4 voci; con l'interruttore generale: 5 per tutti
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, ""));
+  await page.addInitScript(() => { const A = window.GROWUP_API; if(A) A.experienceAttiva = async () => { throw new Error("function does not exist"); }; });
+  await page.goto(BASE + "?x=1#chiave=" + cSi); await page.locator(".nav-basso [data-act=vista-persone]").waitFor();
+  check(await voci(page) === "Oggi | Persone | Gruppo | Obiettivo", "170: senza risposta dal database Experience resta spenta");
+  await ctx.close();
+  DB.settings.push({ chiave:"experience_per_tutti", valore:true });
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + cNo));
+  await page.locator(".nav-basso [data-act=vista-persone]").waitFor();
+  check(await voci(page) === "Oggi | Persone | Experience | Gruppo | Obiettivo", "170: con l'interruttore generale le 5 voci sono per tutti");
+  await ctx.close();
+  const err = errori.slice(n0);
+  check(!err.length, "170: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  DB.settings = DB.settings.filter(s => s.chiave !== "experience_per_tutti"); delete DB.experience;
+  DB.partners = DB.partners.filter(p => p.id !== id(1) && p.id !== id(2));
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }
