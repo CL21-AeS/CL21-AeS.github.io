@@ -95,6 +95,8 @@ main:focus{outline:none}
 .chi{background:var(--menta);border-radius:12px;padding:15px 18px;margin:24px 0 8px}
 .chi b{display:block;font-size:17px;color:var(--verde)}
 .chi span{font-size:14px;color:var(--grigio)}
+.avviso-invio{position:sticky;bottom:74px;background:var(--carta);margin:0;padding:10px 0 4px}
+.vuota .btn{margin-top:20px}
 .vuota{min-height:60vh;display:grid;place-content:center;text-align:center;font-size:18px}
 .senza-js{padding:20vh 24px;text-align:center}
 @media (min-width:481px){.testa{padding-top:22px}}

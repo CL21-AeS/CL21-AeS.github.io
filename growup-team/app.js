@@ -18,6 +18,7 @@ const CHIAVE_SALVATA = "growup-team.chiave-salvata";
 const CHIAVE_INSTALLA_NO = "growup-team.installa-no";
 const CHIAVE_ULTIMA_COPIA = "growup-team.ultima-copia";
 const CHIAVE_RISPOSTA_T = "growup-team.risposta-target";
+const CHIAVE_MIEI_EXP = "experience.miei";           // i miei inviti di Experience, per l'anteprima della landing (090)
 const CHIAVE_LISTINO = "growup-team.listino";          // l'ultimo listino letto, per cercare i prodotti anche con poco segnale
 const CHIAVE_WA = "growup-team.whatsapp";              // il mio numero WhatsApp (solo su questo telefono) per le risposte del Target  // risposte Target aperte prima di entrare
 const FORMA_CODICE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
@@ -213,7 +214,10 @@ function creaApi(){
     /* 088: Experience è accesa per me? (l'interruttore sta nel database: dal telefono si può solo chiedere) */
     experienceAttiva: () => q(sb.rpc("experience_attiva")),
     /* 089: gli inviti di Experience (righe solo mie); si creano e si segnano solo con le funzioni */
-    experienceInviti: () => q(sb.from("experience_inviti").select("id,persona_id,codice,saluto,firma,creato_il,inviato_il")),
+    experienceInviti: () => q(sb.from("experience_inviti").select("id,persona_id,codice,saluto,firma,creato_il,inviato_il,aperto_il")),
+    /* 090: chi ha finito le domande (le risposte, dalla fase 7) e «L'ho aperto io» */
+    experienceRisposte: () => q(sb.from("experience_risposte").select("id,persona_id,invito_id,finito_il")),
+    experienceRiapri: id => q(sb.rpc("experience_riapri", { p_invito:id })),
     experienceCrea: (persona, nome, firma) => q(sb.rpc("experience_crea", { p_persona:persona, p_nome:nome, p_firma:firma })),
     experienceInviato: id => q(sb.rpc("experience_inviato", { p_invito:id })),
     experienceSaluto: (id, saluto) => q(sb.from("experience_inviti").update({ saluto }).eq("id", id)),
@@ -287,6 +291,7 @@ const st = {
   mesiLinee: new Map(),
   inAttesa: [],            // chi usa l'app nella mia downline ma non è ancora nella mappa (solo il nome)
   attesaReport: [],        // 042: di quelli, chi è nel report che sto importando: { id, nome, codice }    // da Platino in su: i mesi dei report delle mie linee frontali (per Smeraldo, Diamante, Zaffiro)  // "Come arrivarci" aperto (per persona), così resta aperto quando la pagina si ridisegna
+  expRisposte: [],        // 090: chi ha finito le domande (senza le risposte)
   expInviti: [], expId: null, expNome: "", expGia: null,   // 089: i miei inviti di Experience, quello aperto, il nome che sto scrivendo e chi c'è già
   experience: false,      // 088: la sezione Experience è accesa per me (lo dice il database; senza risposta: spenta)
   inviti: [], sezPersone: "lista", invitoId: null, archiviatiT: false,  // il Target (solo miei)
@@ -397,6 +402,7 @@ const MESSAGGI_ERRORE = {
   invito_scaduto: "Questo invito è scaduto (vale 7 giorni). Chiedi a chi ti ha invitato di mandartene uno nuovo.",
   troppi_inviti: "Hai già 50 inviti aperti: annulla quelli che non servono e riprova.",
   experience_troppi_inviti: "Hai già creato 30 inviti oggi: riprova domani.",
+  experience_ha_risposto: "Ha già risposto alle domande: l'invito resta così.",
   firma_mancante: "Scrivi la firma.",
   troppe_richieste: "Troppi import oggi: riprova domani.",
   mai_entrato: "Questa persona non è mai entrata in Growup: invitala con «Invitalo in Growup» nella sua scheda del Gruppo.",
@@ -1434,7 +1440,7 @@ async function accessoNegato(){
   let stato = null;
   try{ stato = await api.statoAccesso(); }catch(e){}
   if(stato !== "bloccato" && stato !== "tolto" && stato !== "fuori_mappa") return false;
-  st.fase = stato; st.sheet = null; st.profilo = null; render();
+  st.fase = stato; st.sheet = null; st.profilo = null; dimenticaExp(); render();
   return true;
 }
 function vAccessoNegato(){
@@ -5741,7 +5747,7 @@ const AZIONI = {
     if(!confirm(msg)) return;
     st.sheet = null;
     try{ await api.signOut(); }catch(e){}
-    salvaLocale(CHIAVE_LOCALE, null); salvaLocale(CHIAVE_SALVATA, null);
+    salvaLocale(CHIAVE_LOCALE, null); salvaLocale(CHIAVE_SALVATA, null); dimenticaExp();
     st.profilo = null; st.chiave = null; st.fase = "benvenuto"; render();
   },
   ricarica(){ location.reload(); },
@@ -10659,6 +10665,7 @@ document.addEventListener("visibilitychange", async () => {
   /* tornando sull'app: se nel frattempo l'accesso è stato tolto o bloccato, si vede subito */
   if(st.fase === "home" && st.profilo){ try{ if(!(await api.collega()) && await accessoNegato()) return; }catch(e){} }
   aggiornaAttivita();
+  aggiornaExp();
 });
 
 /* ==== Experience (24 dicembre 2026, 088, fase 1) ====
@@ -10667,10 +10674,38 @@ document.addEventListener("visibilitychange", async () => {
    La firma («Un invito da …») si scrive una volta su ogni telefono: un profilo può essere di una coppia, e chi viene invitato
    legge il nome di chi l'ha invitato. Resta su questo telefono; ogni invito conserverà la sua (fase 3). */
 async function caricaExperience(){
-  try{ st.experience = await api.experienceAttiva() === true; }catch(e){ st.experience = false; }
-  if(st.experience) await caricaInvitiExp();
+  const chi = st.profilo && st.profilo.id;
+  dimenticaExp();   // si riparte da zero: su questo telefono prima poteva esserci un altro profilo
+  let si = false;
+  try{ si = await api.experienceAttiva() === true; }catch(e){}
+  if(!chi || !st.profilo || st.profilo.id !== chi) return;   // nel frattempo si è usciti o è entrato un altro
+  if(si){ st.experience = true; await caricaInvitiExp(); }
 }
-async function caricaInvitiExp(){ try{ st.expInviti = await api.experienceInviti() || []; }catch(e){ st.expInviti = st.expInviti || []; } }
+/* fine della sessione (uscita, accesso tolto o bloccato) o interruttore spento: gli inviti non restano né in memoria né sul telefono */
+function dimenticaExp(){
+  Object.assign(st, { experience:false, expInviti:[], expRisposte:[], expId:null, expNome:"", expGia:null });
+  salvaLocale(CHIAVE_MIEI_EXP, null);
+}
+async function caricaInvitiExp(){
+  const chi = st.profilo && st.profilo.id;
+  let inviti = null, risposte = null;
+  try{ inviti = await api.experienceInviti() || []; }catch(e){}
+  try{ risposte = await api.experienceRisposte() || []; }catch(e){}
+  if(!chi || !st.profilo || st.profilo.id !== chi || !st.experience) return;
+  if(risposte) st.expRisposte = risposte;
+  if(!inviti) return;   // senza rete resta quello che c'era, e sul telefono non si riscrive niente
+  st.expInviti = inviti;
+  /* per la landing, che sta sullo stesso sito: aprendo un mio invito da questo telefono si vede un'anteprima e non si segna
+     «aperto». Solo i miei inviti, solo su questo telefono (dimenticaExp li cancella) */
+  salvaLocale(CHIAVE_MIEI_EXP, JSON.stringify(Object.fromEntries(inviti.map(x => [x.codice, [x.saluto, x.firma]]))));
+}
+/* tornando su Experience (o sull'app) si guarda se qualcuno ha aperto o finito; si ridisegna solo se è cambiato qualcosa */
+async function aggiornaExp(){
+  if(!st.experience || st.fase !== "home") return;
+  const prima = JSON.stringify([st.expInviti, st.expRisposte]);
+  await caricaInvitiExp();
+  if(prima !== JSON.stringify([st.expInviti, st.expRisposte])) render();
+}
 const FIRMA_MAX = 40;
 const chiaveFirma = () => "growup-team.experience-firma." + st.profilo.id;
 /* si parte dalla prima parola del nome del profilo */
@@ -10681,7 +10716,8 @@ function personaExp(x){ return x && st.persone.find(p => p.id === x.persona_id) 
 /* il link: solo il codice, dopo #, mai il nome. invito/ sta accanto a growup-team/ (o a growup-team/prova/) */
 function linkExp(x){ return location.origin + location.pathname.replace(/growup-team\/.*$/, "") + "invito/#" + x.codice; }
 function messaggioExp(x){ return "Ho pensato a te per questo invito: sono 6 domande, circa 3 minuti. Aprilo quando vuoi: " + linkExp(x); }
-function statoExp(x){ return x.inviato_il ? { cl:"g", txt:"Inviato" } : { cl:"", txt:"Da inviare" }; }
+function finitoExp(x){ return st.expRisposte.some(r => r.invito_id === x.id && r.persona_id === x.persona_id && r.finito_il); }
+function statoExp(x){ return finitoExp(x) ? { cl:"v", txt:"Ha finito le domande" } : x.aperto_il ? { cl:"g", txt:"Aperto" } : x.inviato_il ? { cl:"g", txt:"Inviato" } : { cl:"", txt:"Da inviare" }; }
 function quandoExp(x){ const g = giornoExp(x.creato_il); return g === oggi() ? "Invito di oggi" : `Invito ${delGiornoExp(g)}`; }
 /* il giorno italiano di un orario, e «del 22 dicembre», «dell'8 dicembre», «del 1° dicembre» */
 function giornoExp(t){ return new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Rome" }).format(new Date(t)); }
@@ -10748,7 +10784,8 @@ function vSheetExperience(s){
     <div class="tre-exp"><button type="button" class="btn wa" data-act="experience-wa">WhatsApp</button>
       ${navigator.share ? `<button type="button" class="btn" data-act="experience-condividi">Condividi</button>` : ""}
       <button type="button" class="btn" data-act="experience-copia">Copia</button></div>
-    <button type="button" class="btn primary wide" style="margin-top:12px" data-act="experience-fatto">Fatto</button>`;
+    <button type="button" class="btn primary wide" style="margin-top:12px" data-act="experience-fatto">Fatto</button>
+    ${x.aperto_il && !finitoExp(x) ? `<button type="button" class="btn link small wide" style="margin-top:6px" data-act="experience-riapri">L'ho aperto io</button>` : ""}`;
   }
   if(s === "experience-saluto" && p) return `<h2>Come lo saluta la pagina</h2>
     <form data-form="experience-saluto" novalidate>
@@ -10803,7 +10840,7 @@ async function inviatoExp(chiudi){
   }catch(e){ x.inInvio = false; toast(messaggio(e)); }
 }
 Object.assign(AZIONI, {
-  "vista-experience"(){ if(!st.experience) return; st.vista = "experience"; st.personaId = null; st.invitoId = null; st.target = null; render(); window.scrollTo(0, 0); },
+  "vista-experience"(){ if(!st.experience) return; st.vista = "experience"; st.personaId = null; st.invitoId = null; st.target = null; render(); window.scrollTo(0, 0); aggiornaExp(); },
   "experience-firma"(){ st.errore = ""; st.sheet = "experience-firma"; render(); focusSheet(); },
   "experience-nuovo"(){ st.errore = ""; st.expNome = ""; st.expGia = null; st.sheet = "experience-nuovo"; render(); focusSheet(); },
   "experience-apri"(el){ return apriQrExp(el.dataset.id); },
@@ -10819,6 +10856,9 @@ Object.assign(AZIONI, {
     try{ await navigator.clipboard.writeText(linkExp(x)); }catch(e){ toast("Tieni premuto sul link per copiarlo"); return; }
     toast("Link copiato"); await inviatoExp(); },
   "experience-fatto"(){ if(qrExpPronto()) return inviatoExp(true); },
+  async "experience-riapri"(){ const x = invitoExp(); if(!x || !qrExpPronto()) return;
+    try{ await api.experienceRiapri(x.id); await caricaInvitiExp(); render(); toast("L'invito è di nuovo da aprire"); }
+    catch(e){ await caricaInvitiExp(); render(); toast(messaggio(e)); } },
   "experience-saluto"(){ st.errore = ""; st.sheet = "experience-saluto"; render(); focusSheet(); },
   "experience-torna-qr"(){ st.errore = ""; st.sheet = "experience-qr"; render(); }
 });

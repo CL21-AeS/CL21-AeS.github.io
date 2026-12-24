@@ -3556,6 +3556,95 @@ begin
     delete from public.experience_impostazioni;
   end;
 
+  -- ---- 090: Experience, il primo telefono e le risposte ----
+  declare
+    i1 uuid; pe uuid; k text; t1 text := repeat('1a', 16); t2 text := repeat('2b', 16); x jsonb; j jsonb;
+    buone jsonb := '[[1],[0,5],[0,1,2,3],[2],[3],[0]]';
+    niente constant jsonb := '{"stato":"sconosciuto"}';
+  begin
+    execute 'reset role';
+    insert into public.experience_impostazioni (partner_id, attiva) values (a, true);
+    perform growup_test.come(u5);
+    i1 := public.experience_crea(null, 'Massimo Prova', 'Anna');
+    select persona_id, codice into pe, k from public.experience_inviti where id = i1;
+    perform growup_test.deve_fallire(format('select public.experience_apri(%L, %L)', k, t1), '090: chi è entrato nell''app non usa le funzioni della landing');
+    perform growup_test.deve_fallire('select telefono_hash from public.experience_inviti', '090: l''impronta del telefono non si legge');
+    perform growup_test.come(null);
+    -- codici sbagliati: sempre la stessa risposta
+    perform growup_test.ok(public.experience_apri(repeat('f', 32), t1) = niente and public.experience_apri('x', t1) = niente and public.experience_apri(null, null) = niente
+                           and public.experience_apri(k, 'corto') = niente and public.experience_apri(k || ''' or 1=1', t1) = niente, '090: codice o telefono non validi: «sconosciuto»');
+    perform growup_test.ok(public.experience_rispondi(k, t1, buone, 1) = niente, '090: non si risponde senza avere aperto');
+    -- il primo telefono, poi un altro
+    x := public.experience_apri(k, t1);
+    perform growup_test.ok(x = '{"stato":"primo","saluto":"Massimo","firma":"Anna"}', '090: il primo telefono riceve saluto e firma');
+    perform growup_test.ok(public.experience_apri(k, t1) = x, '090: riaprendo dallo stesso telefono, lo stesso');
+    x := public.experience_apri(k, t2);
+    perform growup_test.ok(x = '{"stato":"altro","firma":"Anna"}' and x::text !~* 'massimo', '090: un altro telefono non riceve il nome');
+    perform growup_test.ok(public.experience_rispondi(k, t2, buone, 1) = niente, '090: un altro telefono non risponde al suo posto');
+    -- le risposte non possibili
+    for j in select v::jsonb from unnest(array['[]', 'null', '{}', '[[1],[0,5],[0],[2],[3]]', '[[1],[0,5],[0],[2],[3],[]]', '[[4],[0],[0],[0],[0],[0]]', '[[0,1],[0],[0],[0],[0],[0]]',
+      '[[0],[0,1,2],[0],[0],[0],[0]]', '[[0],[1,1],[0],[0],[0],[0]]', '[[0],[6],[0],[0],[0],[0]]', '[[-1],[0],[0],[0],[0],[0]]', '[[0.5],[0],[0],[0],[0],[0]]', '[["0"],[0],[0],[0],[0],[0]]',
+      '[["<b>"],[0],[0],[0],[0],[0]]', '[0,0,0,0,0,0]', '[[0],[0],[0,1,2,3,3],[0],[0],[0]]']) v loop
+      perform growup_test.ok(public.experience_rispondi(k, t1, j, 1) = '{"stato":"non_valido"}', '090: risposte non possibili rifiutate: ' || j::text);
+    end loop;
+    perform growup_test.ok(public.experience_rispondi(k, t1, null, 1) = '{"stato":"non_valido"}' and public.experience_rispondi(k, t1, buone, 2) = '{"stato":"non_valido"}'
+                           and public.experience_rispondi(k, t1, buone, null) = '{"stato":"non_valido"}', '090: senza risposte o con un''altra versione no');
+    -- quelle buone, fino a 5 volte
+    perform growup_test.ok(public.experience_rispondi(k, t1, buone, 1) = '{"stato":"ok"}', '090: le risposte si salvano e non tornano indietro');
+    for n in 2..5 loop perform public.experience_rispondi(k, t1, '[[0],[1],[2],[3],[0],[1]]', 1); end loop;
+    perform growup_test.ok(public.experience_rispondi(k, t1, buone, 1) = '{"stato":"limite"}', '090: al massimo 5 invii per telefono');
+    -- anon non tocca le tabelle né le altre funzioni
+    perform growup_test.deve_fallire('select * from public.experience_risposte', '090: anon non legge le risposte');
+    perform growup_test.deve_fallire('select codice from public.experience_inviti', '090: anon non legge i codici');
+    perform growup_test.deve_fallire('insert into public.experience_risposte (telefono_hash) values (''x'')', '090: anon non scrive nelle tabelle');
+    perform growup_test.deve_fallire(format('select public.experience_riapri(%L)', i1), '090: anon non riapre un invito');
+    perform growup_test.deve_fallire('select public.experience_risposte_valide(''[]'', 1)', '090: anon non chiama il controllo interno');
+    execute 'reset role';
+    perform growup_test.ok((select count(*) = 1 and bool_and(risposte = '[[0],[1],[2],[3],[0],[1]]' and persona_id = pe and proprietario = a and invii = 5 and telefono_hash <> t1)
+                              from public.experience_risposte where invito_id = i1), '090: una riga sola, con le ultime risposte e solo l''impronta del telefono');
+    perform growup_test.ok((select fase from public.persone where id = pe) = 'lista' and not exists (select 1 from public.passi where persona_id = pe), '090: aprire e rispondere non segna passi');
+    -- chi vede cosa
+    perform growup_test.come(u5);
+    perform growup_test.ok((select count(finito_il) from public.experience_risposte where invito_id = i1) = 1 and (select aperto_il is not null from public.experience_inviti where id = i1), '090: A vede che ha aperto e finito');
+    perform growup_test.deve_fallire('select risposte from public.experience_risposte', '090: le risposte per ora non si leggono dall''app');
+    perform growup_test.deve_fallire('delete from public.experience_risposte', '090: né si cancellano da sole');
+    perform growup_test.deve_fallire(format('select public.experience_riapri(%L)', i1), '090: «L''ho aperto io» non vale se ha già risposto');
+    execute 'reset role'; insert into public.experience_impostazioni (partner_id, attiva) values (r, true);
+    perform growup_test.come(u6);
+    perform growup_test.ok(growup_test.righe('select id from public.experience_risposte') = 0, '090: l''admin e upline non vede le risposte di A');
+    perform growup_test.deve_fallire(format('select public.experience_riapri(%L)', i1), '090: né riapre il suo invito');
+    perform growup_test.ok(position('experience_risposte' in public.copia_dati()::text) = 0 and position('telefono_hash' in public.copia_dati()::text) = 0, '090: le risposte non vanno nella copia dei dati');
+    -- «L'ho aperto io»
+    execute 'reset role'; delete from public.experience_risposte where invito_id = i1;
+    perform growup_test.come(u5); perform public.experience_riapri(i1);
+    perform growup_test.ok((select aperto_il is null from public.experience_inviti where id = i1), '090: «L''ho aperto io»: torna da aprire');
+    perform growup_test.come(null);
+    x := public.experience_apri(k, t2);
+    perform growup_test.ok(x->>'stato' = 'primo' and public.experience_apri(k, t1)->>'stato' = 'altro', '090: e il primo che apre adesso prende il posto');
+    -- interruttore spento o Partner bloccato: il link non si apre
+    execute 'reset role'; update public.experience_impostazioni set attiva = false where partner_id = a;
+    perform growup_test.come(null);
+    perform growup_test.ok(public.experience_apri(k, t2) = niente and public.experience_rispondi(k, t2, buone, 1) = niente, '090: interruttore spento, il link è chiuso');
+    execute 'reset role'; update public.experience_impostazioni set attiva = true where partner_id = a; update public.partners set bloccato_il = now() where id = a;
+    perform growup_test.come(null);
+    perform growup_test.ok(public.experience_apri(k, t2) = niente and public.experience_rispondi(k, t2, buone, 1) = niente, '090: Partner bloccato, il link è chiuso');
+    execute 'reset role'; update public.partners set bloccato_il = null where id = a;
+    perform growup_test.come(null); perform public.experience_rispondi(k, t2, buone, 1);
+    -- i 24 mesi: le risposte contano; tolto solo l'invito restano; tolta la persona spariscono
+    execute 'reset role';
+    alter table public.persone disable trigger user;
+    update public.persone set creato_il = now() - interval '30 months', aggiornato_il = now() - interval '30 months' where id = pe;
+    alter table public.persone enable trigger user;
+    update public.experience_risposte set creato_il = now() - interval '30 months', finito_il = now() - interval '2 months' where persona_id = pe;
+    perform growup_test.ok((select si_cancella_il > now() + interval '20 months' from public.contatti_scadenze() c where c.persona_id = pe), '090: chi ha risposto 2 mesi fa non si cancella');
+    delete from public.experience_inviti where id = i1;
+    perform growup_test.ok((select count(*) from public.experience_risposte where persona_id = pe and invito_id is null) = 1, '090: tolto solo l''invito, le risposte restano alla persona');
+    update public.experience_risposte set finito_il = now() - interval '25 months' where persona_id = pe;
+    perform public.pulisci_contatti_scaduti();
+    perform growup_test.ok(not exists (select 1 from public.persone where id = pe) and not exists (select 1 from public.experience_risposte), '090: dopo 24 mesi spariscono la persona e le sue risposte');
+    delete from public.experience_impostazioni;
+  end;
+
   -- ---- Nessuna tabella senza RLS ----
   execute 'reset role';
   perform growup_test.ok(not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity),

@@ -736,6 +736,12 @@
        contatto solo se la persona è ancora «In lista» */
     experienceInviti: async () => { const io = mio(); if(!io) throw new Error("non_autenticato");
       return (db.expInviti || []).filter(x => x.proprietario === io.id && (db.persone || []).some(p => p.id === x.persona_id)).map(x => { const c = Object.assign({}, x); delete c.proprietario; return c; }); },
+    /* 090: chi ha finito, e «L'ho aperto io» finché nessuno ha risposto */
+    experienceRisposte: async () => { const io = mio(); if(!io) throw new Error("non_autenticato");
+      return (db.expRisposte || []).filter(x => x.proprietario === io.id).map(x => ({ id:x.id, persona_id:x.persona_id, invito_id:x.invito_id, finito_il:x.finito_il })); },
+    experienceRiapri: async id => { const io = mio(), x = io && (db.expInviti || []).find(y => y.id === id && y.proprietario === io.id);
+      if(!x) throw new Error("non_autorizzato"); if((db.expRisposte || []).some(y => y.invito_id === id)) throw new Error("experience_ha_risposto");
+      x.aperto_il = null; salva(); },
     experienceCrea: async (persona, nome, firma) => { const io = mio(); if(!io) throw new Error("non_autenticato");
       if(!(await window.GROWUP_API.experienceAttiva())) throw new Error("non_autorizzato");
       if(!String(firma || "").trim() || firma.trim().length > 40) throw new Error("firma_mancante");

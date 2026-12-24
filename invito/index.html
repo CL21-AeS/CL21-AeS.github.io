@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <!-- Experience: la pagina di chi riceve l'invito (piano in growup-team/EXPERIENCE.md).
-     Sta sullo stesso sito dell'app: il browser esegue solo il codice di questa cartella e non si collega a niente
-     (connect-src 'none' finché le risposte non si salvano, fase 4). Niente service worker, niente librerie. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+     Sta sullo stesso sito dell'app: il browser esegue solo il codice di questa cartella e si collega solo al nostro
+     progetto Supabase. Niente service worker, niente librerie. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src https://mxpuvmggexjyieylmfss.supabase.co; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

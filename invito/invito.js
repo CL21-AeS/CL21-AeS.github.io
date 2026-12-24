@@ -1,10 +1,13 @@
 /* Experience: la pagina di chi riceve l'invito.
-   FASE 2, solo grafica e testi: niente si salva e niente parte dal telefono (lo vieta anche la CSP). Si guarda con
-     …/invito/#prova           chi è stato invitato (il primo telefono)
-     …/invito/#prova-girato    chi ha ricevuto il link da un'altra persona
-   con nomi di esempio; qualsiasi altro indirizzo dice «non è disponibile». Dalla fase 4 dopo # ci sarà il codice.
-   Regole: ogni testo entra come testo (textContent), mai come HTML; questa pagina sta sullo stesso sito dell'app e non legge
-   né scrive le sue chiavi sul telefono né la sua sessione. I testi delle domande sono quelli del PDF, identici. */
+   L'indirizzo ha solo un codice: …/invito/#<32 caratteri>. La pagina parla con il database senza accesso, con la sola chiave
+   pubblica e solo con due funzioni (migrazione 090): experience_apri e experience_rispondi. Le risposte partono solo con
+   «Concludi»; prima restano su questo telefono, così riaprendo si continua da dove si era.
+   Senza salvare niente si guarda ancora con …/invito/#prova (chi è stato invitato) e …/invito/#prova-girato (chi ha ricevuto il
+   link da un'altra persona), con nomi di esempio.
+   Regole: ogni testo entra come testo (textContent), mai come HTML; questa pagina sta sullo stesso sito dell'app e non legge né
+   scrive le sue chiavi «growup-team.*» né la sua sessione. Usa solo «experience.miei» (la scrive l'app: gli inviti di chi usa
+   questo telefono, per mostrare un'anteprima senza segnare «aperto») e «experience.invito.<codice>» (il percorso di chi risponde).
+   I testi delle domande sono quelli del PDF, identici. */
 "use strict";
 (function(){
 
@@ -46,10 +49,35 @@ const DOMANDE = [
 ];
 const FINE = DOMANDE.length + 1;   // le pagine: 0 copertina, 1-6 domande, 7 fine
 
-/* gli esempi della fase 2 */
+const VERSIONE = 1;                // delle domande: cambiandole va cambiata anche nel database (experience_risposte_valide)
+const SUPABASE = "https://mxpuvmggexjyieylmfss.supabase.co", CHIAVE = "sb_publishable_4OGHTbJBMGDoonaKsDp_HQ_b3eCkAfo";   // chiave pubblica, come in config.js
+
+/* gli esempi, senza salvare niente */
 const ESEMPI = { "#prova":{ nome:"Massimo", firma:"Stefano" }, "#prova-girato":{ nome:"", firma:"Stefano", girato:true } };
 
-const st = { invito:null, pagina:0, tardi:false, risposte:DOMANDE.map(() => []), dati:{ nome:"", whatsapp:"", social:"", consenso:false } };
+/* invito: { nome, firma, codice, telefono, girato, anteprima }; caso: "" | attesa | rete | limite (senza invito: non disponibile) */
+const st = { invito:null, caso:"", pagina:0, tardi:false, inviate:"", risposte:DOMANDE.map(() => []), dati:{ nome:"", whatsapp:"", social:"", consenso:false } };
+
+/* ---- il telefono: se la memoria è chiusa (navigazione privata) si va avanti lo stesso, senza ripresa ---- */
+const leggi = k => { try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } };
+const scrivi = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
+const chiavePercorso = c => "experience.invito." + c;
+function salvaPercorso(){ const i = st.invito; if(i && i.codice && !i.anteprima) scrivi(chiavePercorso(i.codice), { t:i.telefono, p:st.pagina, r:st.risposte, i:st.inviate }); }
+/* quello che c'è sul telefono si controlla: solo scelte che esistono */
+function risposteBuone(r){ return DOMANDE.map((d, k) => { const l = Array.isArray(r) && Array.isArray(r[k]) ? r[k] : [];
+  return [...new Set(l.filter(x => Number.isInteger(x) && x >= 0 && x < d.scelte.length))].sort().slice(0, d.max); }); }
+function casuale(){ return [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join(""); }
+
+/* ---- il database: solo le due funzioni pubbliche, senza sessione ---- */
+async function chiama(funzione, dati){
+  const fine = new AbortController(), t = setTimeout(() => fine.abort(), 15000);
+  try{
+    const r = await fetch(`${SUPABASE}/rest/v1/rpc/${funzione}`, { method:"POST", credentials:"omit", cache:"no-store", signal:fine.signal,
+      headers:{ apikey:CHIAVE, "Content-Type":"application/json" }, body:JSON.stringify(dati) });
+    if(!r.ok) throw new Error("rete");
+    return await r.json();
+  }finally{ clearTimeout(t); }
+}
 
 /* un elemento: attributi, funzioni (onclick…) e figli; i testi sono sempre nodi di testo */
 function el(tag, attr, ...figli){
@@ -132,12 +160,12 @@ function numeroOk(t){ return /^\+?\d{6,15}$/.test(t.replace(/[\s\u200e\u200f\u20
 
 function vDomanda(n){
   const d = DOMANDE[n - 1], scelte = st.risposte[n - 1];
-  const avanti = pulsante(n === DOMANDE.length ? "Concludi" : "Continua", "btn", () => vai(n + 1), { disabled:!scelte.length });
+  const avanti = pulsante(n === DOMANDE.length ? "Concludi" : "Continua", "btn", () => n === DOMANDE.length ? concludi(avanti) : vai(n + 1), { disabled:!scelte.length });
   /* con più risposte possibili, arrivati al massimo le altre si fermano finché non se ne toglie una */
   const aggiorna = () => { avanti.disabled = !scelte.length;
     if(d.max > 1) righe.forEach((r, k) => { const no = scelte.length >= d.max && !scelte.includes(k); r.firstChild.disabled = no; r.classList.toggle("ferma", no); }); };
   const righe = d.scelte.map((t, k) => el("label", { class:"scelta" }, el("input", { type:d.max > 1 ? "checkbox" : "radio", name:"r" + n, checked:scelte.includes(k),
-    onchange:e => { if(d.max === 1) scelte.splice(0, 9, k); else if(e.target.checked) scelte.push(k); else scelte.splice(scelte.indexOf(k), 1); scelte.sort(); aggiorna(); } }), el("span", {}, t)));
+    onchange:e => { if(d.max === 1) scelte.splice(0, 9, k); else if(e.target.checked) scelte.push(k); else scelte.splice(scelte.indexOf(k), 1); scelte.sort(); aggiorna(); salvaPercorso(); } }), el("span", {}, t)));
   aggiorna();
   const barra = el("i"); barra.style.width = n / DOMANDE.length * 100 + "%";
   return [testa(el("span", { class:"passo" }, `${n} di ${DOMANDE.length}`)), el("div", { class:"barra", "aria-hidden":"true" }, barra),
@@ -145,6 +173,7 @@ function vDomanda(n){
       el("div", { class:"scheda" }, el("p", { class:"etichetta" }, d.sopra), el("h1", {}, d.titolo), el("p", {}, d.testo)),
       el("div", { class:"punto", role:"group", "aria-labelledby":"chiedo", "aria-describedby":"aiuto" }, el("p", { class:"etichetta" }, "Il tuo punto di vista"),
         el("h2", { id:"chiedo" }, d.chiedo), el("p", { class:"aiuto", id:"aiuto" }, d.aiuto), ...righe),
+      el("p", { class:"errore avviso-invio", role:"alert" }),
       el("div", { class:"comandi" }, pulsante("Indietro", "btn menta", () => history.back()), avanti)), piede()];
 }
 
@@ -158,6 +187,22 @@ function vFine(){
 }
 function primaParola(n){ return n.trim().split(/\s+/)[0]; }
 
+/* «Concludi»: le risposte partono adesso. Riguardandole senza cambiarle non si rimandano */
+async function concludi(b){
+  const i = st.invito, ora = JSON.stringify(st.risposte), avviso = document.querySelector(".avviso-invio");
+  if(!i.codice || i.anteprima || st.inviate === ora){ vai(FINE); return; }
+  b.disabled = true; avviso.textContent = "";
+  let x = null;
+  try{ x = await chiama("experience_rispondi", { p_codice:i.codice, p_telefono:i.telefono, p_risposte:st.risposte, p_versione:VERSIONE }); }catch(e){}
+  if(st.invito !== i || st.pagina !== DOMANDE.length) return;   // nel frattempo si è girata pagina
+  b.disabled = false;
+  if(x && x.stato === "ok"){ st.inviate = ora; vai(FINE); return; }
+  if(x && x.stato === "sconosciuto"){ st.invito = null; disegna(); return; }
+  avviso.textContent = x ? "Per ora non è possibile continuare. Riprova più tardi." : "Non riesco a inviare. Controlla la connessione e riprova: le tue risposte sono ancora qui.";
+}
+
+function vAttesa(){ return [testa(personale()), el("main", { class:"vuota", tabindex:-1, "aria-busy":"true" }), piede()]; }
+function vRete(){ return [testa(personale()), el("main", { class:"vuota", tabindex:-1 }, el("p", {}, "Non riesco ad aprire l'invito. Controlla la connessione e riprova."), pulsante("Riprova", "btn", parti)), piede()]; }
 function vNonDisponibile(){
   return [testa(personale()), el("main", { class:"vuota", tabindex:-1 }, el("p", {}, "Questo invito non è disponibile. Chiedi un nuovo link a chi te l'ha mandato.")), piede()];
 }
@@ -165,14 +210,38 @@ function vNonDisponibile(){
 /* ---- girare le pagine: ogni pagina è un passo della cronologia, così Indietro del telefono torna alla domanda prima ---- */
 function disegna(){
   const i = st.invito, n = st.pagina;
-  document.getElementById("pagina").replaceChildren(...(!i ? vNonDisponibile() : n === 0 ? (i.girato ? vContatti() : vCopertina()) : n === FINE ? vFine() : vDomanda(n)));
+  document.querySelector(".prova").textContent = i && i.anteprima ? "Anteprima: la vedi così perché sei tu a invitare. Non viene salvato niente." : "Versione di prova";
+  document.getElementById("pagina").replaceChildren(...(st.caso === "attesa" ? vAttesa() : st.caso === "rete" ? vRete() : !i ? vNonDisponibile() : n === 0 ? (i.girato ? vContatti() : vCopertina()) : n === FINE ? vFine() : vDomanda(n)));
 }
-function mostra(n){ st.pagina = n; st.tardi = false; disegna(); window.scrollTo(0, 0); document.querySelector("main").focus({ preventScroll:true }); }
+function mostra(n){ st.pagina = n; st.tardi = false; salvaPercorso(); disegna(); window.scrollTo(0, 0); document.querySelector("main").focus({ preventScroll:true }); }
 function vai(n){ history.pushState({ pagina:n }, ""); mostra(n); }
-function parti(){
-  st.invito = ESEMPI[location.hash] || null;
-  st.risposte = DOMANDE.map(() => []); st.dati = { nome:"", whatsapp:"", social:"", consenso:false }; st.pagina = 0; st.tardi = false;
+let giro = 0;
+async function parti(){
+  const io = ++giro, codice = location.hash.slice(1);
+  Object.assign(st, { invito:ESEMPI[location.hash] || null, caso:"", pagina:0, tardi:false, inviate:"", risposte:DOMANDE.map(() => []), dati:{ nome:"", whatsapp:"", social:"", consenso:false } });
   history.replaceState({ pagina:0 }, "");
+  if(!/^[0-9a-f]{32}$/.test(codice)){ disegna(); return; }
+  /* il telefono di chi ha fatto l'invito: anteprima, senza chiedere niente al database e senza segnare «aperto» */
+  const miei = leggi("experience.miei"), mio = miei && Object.prototype.hasOwnProperty.call(miei, codice) && miei[codice];
+  if(Array.isArray(mio)){ st.invito = { nome:String(mio[0]), firma:String(mio[1]), codice, anteprima:true }; disegna(); return; }
+  /* il numero di questo telefono si scrive prima di aprire: se la risposta si perde, riaprendo si è ancora «il primo» */
+  const c = leggi(chiavePercorso(codice)) || {}, telefono = /^[0-9a-f]{32}$/.test(c.t) ? c.t : casuale();
+  if(c.t !== telefono) scrivi(chiavePercorso(codice), { t:telefono, p:0, r:[], i:"" });
+  st.caso = "attesa"; disegna();
+  let x = null;
+  try{ x = await chiama("experience_apri", { p_codice:codice, p_telefono:telefono }); }catch(e){}
+  if(io !== giro) return;
+  st.caso = x ? "" : "rete";
+  /* chi arriva dal link girato entra con la fase 5: per ora il link risponde come non disponibile */
+  if(x && x.stato === "primo"){
+    st.invito = { nome:String(x.saluto), firma:String(x.firma), codice, telefono };
+    st.risposte = risposteBuone(c.r); st.inviate = typeof c.i === "string" ? c.i : "";
+    /* si riprende da dove si era: al massimo alla prima domanda senza risposta, e alla fine solo se le risposte sono partite */
+    const senza = st.risposte.findIndex(r => !r.length), ultima = senza < 0 ? (st.inviate === JSON.stringify(st.risposte) ? FINE : DOMANDE.length) : senza + 1;
+    const p = Math.min(Number.isInteger(c.p) && c.p > 0 ? c.p : 0, ultima);
+    /* tutte le pagine prima nella cronologia: «Indietro» torna alla domanda prima, come se non si fosse mai usciti */
+    if(p){ for(let k = 1; k < p; k++) history.pushState({ pagina:k }, ""); vai(p); return; }
+  }
   disegna();
 }
 /* si torna solo a una pagina a cui si può arrivare: le domande prima devono avere una risposta */

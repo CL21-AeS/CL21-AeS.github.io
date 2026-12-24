@@ -13464,6 +13464,7 @@ const controllaModello = async (pg, chi, vp) => {
     /* il telefono di chi usa l'app: la landing non deve leggere né toccare queste chiavi */
     await c.addInitScript(() => { try{ if(!localStorage.getItem("growup-team.chiave")) localStorage.setItem("growup-team.chiave", "non-toccare"); }catch(e){}
       window.__letti = []; const g = Storage.prototype.getItem, s = Storage.prototype.setItem; Storage.prototype.getItem = function(k){ window.__letti.push(k); return g.call(this, k); }; Storage.prototype.setItem = function(k, v){ window.__letti.push(k); return s.call(this, k, v); }; });
+    await c.route(/supabase\.co/, r => r.fulfill({ status:200, contentType:"application/json", headers:{ "access-control-allow-origin":"*", "access-control-allow-headers":"*" }, body:'{"stato":"sconosciuto"}' }));
     const p = await c.newPage(); p.on("pageerror", e => err.push(String(e))); p.on("console", m => { if(m.type() === "error") err.push(m.text()); });
     p.on("request", r => richieste.push(r.url())); p.on("response", r => { if(r.status() >= 400) err.push(r.status() + " " + r.url()); });
     await p.goto(INVITO + hash); await p.locator("main").waitFor(); return { c, p }; };
@@ -13542,7 +13543,7 @@ const controllaModello = async (pg, chi, vp) => {
   check((await p.locator(".fine h1").innerText()) === "Grazie, <img." && !(await p.locator("main img[src=x]").count()), "171: quello che si scrive resta testo, mai codice");
   await c.close();
   // nessun codice o un codice sconosciuto
-  for(const h of ["", "#" + "ab".repeat(16)]){ ({ c, p } = await apriI(h));
+  for(const h of ["", "#" + "ab".repeat(16)]){ ({ c, p } = await apriI(h)); await p.getByText("Questo invito non è disponibile").waitFor();
     check((await testo(p)).includes("Questo invito non è disponibile. Chiedi un nuovo link a chi te l'ha mandato.") && !(await p.locator("button").count()), "171: link non valido (" + (h || "senza codice") + ")"); await c.close(); }
   check(!VIETATI.test(tutto), "171: mai Amway, attività o guadagno, né le parti del solo PDF (" + (tutto.match(VIETATI) || [""])[0] + ")");
   // la testa della pagina: titolo e anteprima senza nomi
@@ -13561,8 +13562,8 @@ const controllaModello = async (pg, chi, vp) => {
       await p.locator(".scelta").first().click(); await avanti(p).click(); }
     max = Math.max(max, await largo());
     check(max <= w && basso >= 44, `171: a ${w} px (${h}) niente esce di lato e tutto si tocca bene (${max} px, ${basso} px)`); await c.close(); }
-  const fuori = richieste.filter(u => !u.startsWith(INVITO));
-  check(!fuori.length, "171: la pagina non chiede niente fuori dalla sua cartella (" + fuori.slice(0, 3).join(" ") + ")");
+  const fuori = richieste.filter(u => !u.startsWith(INVITO) && !/^https:\/\/mxpuvmggexjyieylmfss\.supabase\.co\/rest\/v1\/rpc\/experience_apri$/.test(u));
+  check(!fuori.length, "171: fuori dalla sua cartella la pagina chiede solo se l'invito è aperto (" + fuori.slice(0, 3).join(" ") + ")");
   check(!err.length, "171: nessun errore nella pagina (" + err.slice(0, 3).join(" | ") + ")");
 }
 
@@ -13660,6 +13661,114 @@ const controllaModello = async (pg, chi, vp) => {
   await ctx.close();
   const err = errori.slice(n0); check(!err.length, "172: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
   delete DB.experience; DB.partners = DB.partners.filter(p => p.id !== pid); DB.persone = DB.persone.filter(p => p.proprietario !== pid);
+}
+
+// 173. Experience, fase 4 (24 dicembre 2026, 090): il primo telefono e le risposte. Un database finto con le regole della 090: il primo
+//      telefono vede il suo nome, riaprendo continua da dove era, un altro telefono no; le risposte partono solo con «Concludi»; senza
+//      rete restano sul telefono; il telefono del Partner vede un'anteprima e non segna «aperto». Nell'app: «Aperto», «Ha finito le
+//      domande», «L'ho aperto io».
+{
+  const INVITO = new URL("../invito/", BASE).href, err = [], COD = "c1".repeat(16), chiamate = [];
+  const inv = { codice:COD, saluto:"Massimo", firma:"Marta", tel:null, chiuso:false }, ris = {}; let modo = "ok";
+  const rpc = async r => { const f = r.request().url().split("/").pop(), d = r.request().postDataJSON(), h = r.request().headers(); chiamate.push({ f, d, h });
+    if(modo === "rete") return r.abort();
+    const di = x => r.fulfill({ status:200, contentType:"application/json", headers:{ "access-control-allow-origin":"*" }, body:JSON.stringify(x) });
+    if(modo === "500") return r.fulfill({ status:500, contentType:"application/json", headers:{ "access-control-allow-origin":"*" }, body:"{}" });
+    if(d.p_codice !== inv.codice || inv.chiuso || !/^[0-9a-f]{32}$/.test(d.p_telefono)) return di({ stato:"sconosciuto" });
+    if(f === "experience_apri"){ if(!inv.tel) inv.tel = d.p_telefono; return di(inv.tel === d.p_telefono ? { stato:"primo", saluto:inv.saluto, firma:inv.firma } : { stato:"altro", firma:inv.firma }); }
+    if(inv.tel !== d.p_telefono) return di({ stato:"sconosciuto" });
+    const x = ris[d.p_telefono] = ris[d.p_telefono] || { n:0 }; if(x.n >= 5) return di({ stato:"limite" }); x.n++; x.r = d.p_risposte; x.v = d.p_versione; return di({ stato:"ok" }); };
+  const telefono = async miei => { const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", reducedMotion:"reduce", hasTouch:true, isMobile:true });
+    await c.route(/supabase\.co\/rest\/v1\/rpc\//, r => r.request().method() === "OPTIONS" ? r.fulfill({ status:204, headers:{ "access-control-allow-origin":"*", "access-control-allow-headers":"*" } }) : rpc(r));
+    if(miei) await c.addInitScript(m => { try{ localStorage.setItem("experience.miei", m); }catch(e){} }, JSON.stringify(miei));
+    const p = await c.newPage(); p.on("pageerror", e => err.push(String(e))); p.on("console", m => { if(m.type() === "error" && !/Failed to load resource/.test(m.text())) err.push(m.text()); }); return { c, p }; };
+  const vai = async (p, h = "#" + COD) => { await p.goto("about:blank"); await p.goto(INVITO + h); await p.locator("main:not([aria-busy])").waitFor(); };
+  const passo = p => p.locator(".passo").innerText(), avanti = p => p.locator(".comandi .btn").last(), prima = p => p.locator(".scelta").first().click();
+  const NON = "Questo invito non è disponibile. Chiedi un nuovo link a chi te l'ha mandato.";
+  // senza rete: si può riprovare; il primo telefono
+  let A = await telefono(); modo = "rete"; await vai(A.p);
+  check(await A.p.getByText("Non riesco ad aprire l'invito. Controlla la connessione e riprova.").isVisible(), "173: senza rete lo dice");
+  modo = "ok"; await A.p.getByRole("button", { name:"Riprova" }).click(); await A.p.getByText("Ciao Massimo!").waitFor();
+  check(await A.p.getByText("Un invito da Marta, pensato per te.").isVisible() && chiamate[0].d.p_telefono === chiamate[1].d.p_telefono, "173: riprovando si apre, con lo stesso numero di telefono di prima");
+  check(chiamate.every(x => !x.h.authorization && !x.h.cookie && /^sb_publishable_/.test(x.h.apikey)), "173: chiama con la sola chiave pubblica, senza sessione");
+  // tre risposte, si chiude, si riapre
+  await A.p.getByText("Inizia a scoprire").click(); await prima(A.p); await avanti(A.p).click(); await prima(A.p); await A.p.locator(".scelta").nth(5).click(); await avanti(A.p).click(); await prima(A.p);
+  check(chiamate.filter(x => x.f === "experience_rispondi").length === 0, "173: durante le domande non parte niente");
+  await vai(A.p); check(await passo(A.p) === "3 di 6" && await A.p.locator(".scelta input:checked").count() === 1, "173: riaprendo continua da dove era, con le scelte");
+  await A.p.getByRole("button", { name:"Indietro" }).click(); check(await passo(A.p) === "2 di 6" && await A.p.locator(".scelta input:checked").count() === 2, "173: e «Indietro» torna alla domanda prima");
+  await avanti(A.p).click();
+  // un altro telefono: il nome non c'è (la strada per lasciare i contatti è la fase 5)
+  const B = await telefono(); await vai(B.p); const tb = await B.p.locator("body").evaluate(b => b.textContent);
+  check(tb.includes(NON) && !/massimo/i.test(tb + await B.p.content()), "173: da un altro telefono il nome non compare");
+  await vai(B.p, "#" + "ff".repeat(16)); check(await B.p.getByText(NON).isVisible(), "173: un codice sconosciuto non si apre"); await B.c.close();
+  // fino a «Concludi»: prima senza rete, poi sì
+  await avanti(A.p).click(); for(let k = 4; k < 6; k++){ await prima(A.p); await avanti(A.p).click(); } await prima(A.p);
+  modo = "rete"; await avanti(A.p).click(); await A.p.getByText("Non riesco a inviare. Controlla la connessione e riprova: le tue risposte sono ancora qui.").waitFor();
+  check(await passo(A.p) === "6 di 6" && await avanti(A.p).isEnabled(), "173: senza rete resta all'ultima domanda e si può riprovare"); await A.p.screenshot({ path:S + "/e2e/173-senza-rete.png" });
+  modo = "500"; await avanti(A.p).click(); await A.p.waitForTimeout(150); check(await passo(A.p) === "6 di 6", "173: anche con un errore del server");
+  modo = "ok"; await vai(A.p); check(await passo(A.p) === "6 di 6", "173: riaprendo, le risposte non partite sono ancora lì");
+  await avanti(A.p).click(); await A.p.getByText("Grazie, Massimo.").waitFor();
+  check(JSON.stringify(ris[inv.tel].r) === "[[0],[0,5],[0],[0],[0],[0]]" && ris[inv.tel].v === 1, "173: con «Concludi» partono le sei risposte (" + JSON.stringify(ris[inv.tel].r) + ")");
+  await vai(A.p); check(await A.p.getByText("Grazie, Massimo.").isVisible(), "173: riaprendo dopo la fine si vede il grazie");
+  // riguardare senza cambiare non rimanda; cambiando sì; dopo 5 basta
+  await A.p.getByText("Rivedi le risposte").click(); for(let k = 0; k < 6; k++) await avanti(A.p).click(); await A.p.getByText("Grazie, Massimo.").waitFor();
+  check(ris[inv.tel].n === 1, "173: riguardandole senza cambiarle non si rimandano");
+  await A.p.getByText("Rivedi le risposte").click(); await A.p.locator(".scelta").nth(2).click(); for(let k = 0; k < 6; k++) await avanti(A.p).click(); await A.p.getByText("Grazie, Massimo.").waitFor();
+  check(ris[inv.tel].n === 2 && ris[inv.tel].r[0][0] === 2, "173: cambiandone una si rimandano");
+  ris[inv.tel].n = 5; await A.p.getByText("Rivedi le risposte").click(); await prima(A.p); for(let k = 0; k < 6; k++) await avanti(A.p).click();
+  await A.p.getByText("Per ora non è possibile continuare. Riprova più tardi.").waitFor(); check(await passo(A.p) === "6 di 6", "173: oltre il limite lo dice");
+  // quello che resta sul telefono: solo il percorso di questo invito, senza nomi; dati rovinati non fanno danni
+  const mem = await A.p.evaluate(() => Object.entries(localStorage));
+  check(mem.length === 1 && mem[0][0] === "experience.invito." + COD && !/massimo|marta/i.test(mem[0][1]), "173: sul telefono solo il percorso, senza nomi (" + JSON.stringify(mem) + ")");
+  await A.p.evaluate(([k, t]) => localStorage.setItem(k, JSON.stringify({ t, p:99, r:[[77, "x", 1], "no", null, [0, 0], {}, [-1]], i:5 })), ["experience.invito." + COD, inv.tel]);
+  await vai(A.p); check(await passo(A.p) === "2 di 6", "173: con la memoria rovinata si riparte dalla prima domanda senza risposta (" + await passo(A.p) + ")");
+  // il link si chiude mentre risponde
+  await prima(A.p); await avanti(A.p).click(); await prima(A.p); await avanti(A.p).click(); await avanti(A.p).click(); await prima(A.p); await avanti(A.p).click(); await prima(A.p); inv.chiuso = true; await avanti(A.p).click();
+  await A.p.getByText(NON).waitFor(); check(true, "173: se l'invito si chiude nel frattempo, lo dice"); inv.chiuso = false; await A.c.close();
+  // il telefono del Partner
+  const n = chiamate.length, C = await telefono({ [COD]:["Massimo", "Marta"] }); await vai(C.p);
+  check(await C.p.getByText("Ciao Massimo!").isVisible() && await C.p.getByText("Anteprima: la vedi così perché sei tu a invitare. Non viene salvato niente.").isVisible(), "173: chi invita vede l'anteprima"); await C.p.screenshot({ path:S + "/e2e/173-anteprima.png" });
+  await C.p.getByText("Inizia a scoprire").click(); for(let k = 0; k < 6; k++){ await prima(C.p); await avanti(C.p).click(); } await C.p.getByText("Grazie, Massimo.").waitFor();
+  check(chiamate.length === n && (await C.p.evaluate(() => Object.keys(localStorage))).join() === "experience.miei", "173: l'anteprima non chiama il database e non scrive niente"); await C.c.close();
+  check(!err.length, "173: nessun errore nella landing (" + err.slice(0, 2).join(" | ") + ")");
+
+  // ---- nell'app ----
+  const id = k => "a1730000-0000-4000-8000-0000000000" + String(k).padStart(2, "0"), pid = id(1), chiave = "7d".repeat(16), ora = "2026-12-01T09:00:00.000Z", n0 = errori.length;
+  DB.partners.push({ id:pid, nome:"Marta Prova", sponsor_id:"R", stato:"attivo", codice_invito:"EX173X", codice_amway:"7173001", chiave, privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-10T09:00:00.000Z", data_iscrizione:"2025-01-10" });
+  DB.persone = DB.persone || []; DB.experience = [pid]; DB.expInviti = []; DB.expRisposte = [];
+  [["Anna Finito", ora, ora], ["Bea Aperto", ora, ora], ["Carlo Inviato", ora, null], ["Dina Nuova", null, null]].forEach(([nome, inviato_il, aperto_il], k) => {
+    DB.persone.push({ id:id(10 + k), proprietario:pid, nome, fase:"lista", esito:null, creato_il:ora });
+    DB.expInviti.push({ id:id(20 + k), proprietario:pid, persona_id:id(10 + k), codice:String(k).repeat(32), saluto:nome.split(" ")[0], firma:"Marta", creato_il:`2026-12-0${8 - k}T10:00:00.000Z`, inviato_il, aperto_il }); });
+  DB.expRisposte.push({ id:id(30), proprietario:pid, persona_id:id(10), invito_id:id(20), finito_il:ora });
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + chiave)); await page.click(".nav-basso [data-act=vista-experience]");
+  const righe = async () => (await page.locator("#app ul.persone li").allInnerTexts()).map(t => t.replace(/\s+/g, " ").trim()).join(" / ");
+  check(await righe() === "Anna Finito Invito dell'8 dicembre Ha finito le domande / Bea Aperto Invito del 7 dicembre Aperto / Carlo Inviato Invito del 6 dicembre Inviato / Dina Nuova Invito del 5 dicembre Da inviare", "173: i quattro stati (" + await righe() + ")");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "173: l'elenco sta nei 360 px");
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120); await page.screenshot({ path:S + `/e2e/173-stati-${tema}.png` }); } await page.emulateMedia({ colorScheme:"light" });
+  check(await page.evaluate(() => localStorage.getItem("experience.miei")) === JSON.stringify(Object.fromEntries(DB.expInviti.map(x => [x.codice, [x.saluto, "Marta"]]))), "173: l'app lascia alla landing solo codice, saluto e firma dei miei inviti");
+  const apriRigaE = async nome => { await page.locator("#app ul.persone button", { hasText:nome }).click(); await page.locator(".qr-exp svg").waitFor(); await page.waitForTimeout(650); }, chiudi = async () => { await page.locator("#sheet .sheet-maniglia").click(); await page.locator("#sheet .sheet").waitFor({ state:"detached" }); };
+  await apriRigaE("Anna"); check(!(await page.locator("[data-act=experience-riapri]").count()), "173: a chi ha finito niente «L'ho aperto io»"); await chiudi();
+  await apriRigaE("Carlo"); check(!(await page.locator("[data-act=experience-riapri]").count()), "173: né a chi non ha ancora aperto"); await chiudi();
+  await apriRigaE("Bea"); await page.screenshot({ path:S + "/e2e/173-aperto-io.png" }); await page.click("[data-act=experience-riapri]"); await page.locator("[data-act=experience-riapri]").waitFor({ state:"detached" }); await chiudi();
+  check((await righe()).includes("Bea Aperto Invito del 7 dicembre Inviato"), "173: «L'ho aperto io» lo riporta a «Inviato»");
+  // qualcuno risponde mentre l'app è aperta: tornando sull'app si aggiorna
+  await page.evaluate(([i, p, r]) => { const d = window.__DB; d.expRisposte.push({ id:"nuova", proprietario:r, persona_id:p, invito_id:i, finito_il:new Date().toISOString() }); document.dispatchEvent(new Event("visibilitychange")); }, [id(22), id(12), pid]);
+  await page.waitForTimeout(500); check((await righe()).includes("Carlo Inviato Invito del 6 dicembre Ha finito le domande"), "173: tornando sull'app lo stato si aggiorna");
+  // senza rete resta quello che c'era; uscendo mentre gli inviti stanno arrivando non si riscrive niente
+  const miei = () => page.evaluate(() => localStorage.getItem("experience.miei")), prima173 = await miei();
+  await page.evaluate(() => { const A = window.GROWUP_API; A.__inviti = A.experienceInviti; A.experienceInviti = async () => { throw new Error("rete"); }; document.dispatchEvent(new Event("visibilitychange")); }); await page.waitForTimeout(400);
+  check(await miei() === prima173 && (await righe()).includes("Anna Finito"), "173: senza rete l'elenco e l'anteprima restano com'erano");
+  await page.evaluate(() => { const A = window.GROWUP_API; A.experienceInviti = async () => { const x = await A.__inviti(); await new Promise(r => setTimeout(r, 500)); return x; };
+    document.dispatchEvent(new Event("visibilitychange")); setTimeout(() => { const b = document.createElement("button"); b.dataset.act = "esci"; document.body.appendChild(b); b.click(); }, 150); }); await page.waitForTimeout(1200);
+  check(await miei() === null, "173: uscendo dall'app i miei inviti si cancellano dal telefono, anche se una richiesta era in corso");
+  await ctx.close();
+  // accesso bloccato da un admin mentre l'app è aperta: anche lì via tutto
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + chiave)); await page.locator(".nav-basso [data-act=vista-experience]").waitFor();
+  check(await miei() !== null, "173: rientrando gli inviti tornano");
+  await page.evaluate(p => { window.__DB.partners.find(x => x.id === p).bloccato_il = new Date().toISOString(); document.dispatchEvent(new Event("visibilitychange")); }, pid); await page.waitForTimeout(500);
+  check(await miei() === null && !(await page.locator(".nav-basso").count()), "173: con l'accesso bloccato i miei inviti si cancellano dal telefono");
+  await ctx.close(); const e2 = errori.slice(n0); check(!e2.length, "173: nessun errore nell'app (" + e2.slice(0, 2).join(" | ") + ")");
+  delete DB.experience; delete DB.expInviti; delete DB.expRisposte; DB.partners = DB.partners.filter(p => p.id !== pid); DB.persone = DB.persone.filter(p => p.proprietario !== pid);
 }
 
 await browser.close();
