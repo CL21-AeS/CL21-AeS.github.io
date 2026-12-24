@@ -13869,7 +13869,7 @@ const controllaModello = async (pg, chi, vp) => {
 // 176. Experience, fase 7 (24 dicembre 2026, 093): la scheda della persona. Da quale invito arriva, il consenso, «Le sue risposte» (le
 //      stesse parole della landing, senza consigli), «‹ Experience», «È una persona che ho già in lista».
 {
-  const id = k => "a1760000-0000-4000-8000-0000000000" + String(k).padStart(2, "0"), pid = id(1), chiave = "8b".repeat(16), ora = "2026-12-01T09:00:00.000Z", n0 = errori.length;
+  const id = k => "a1760000-0000-4000-8000-0000000000" + String(k).padStart(2, "0"), pid = id(1), chiave = "9c".repeat(16), ora = "2026-12-01T09:00:00.000Z", n0 = errori.length;
   DB.partners.push({ id:pid, nome:"Marta Prova", sponsor_id:"R", stato:"attivo", codice_invito:"EX176X", codice_amway:"7176001", chiave, privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-10T09:00:00.000Z", data_iscrizione:"2025-01-10" });
   DB.persone = DB.persone || []; DB.experience = [pid]; DB.expRisposte = [];
   const pers = (k, nome, extra) => DB.persone.push(Object.assign({ id:id(k), proprietario:pid, nome, fase:"lista", esito:null, contatto:null, social:null, origine:null, fonte:null, note:null, creato_il:ora }, extra));
