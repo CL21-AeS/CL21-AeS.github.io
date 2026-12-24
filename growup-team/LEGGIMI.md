@@ -210,6 +210,9 @@ Nel progetto: **SQL Editor → New query**. Incolla e lancia, **in quest'ordine*
      profilo, e `settings.experience_per_tutti`, quello generale). Per toglierla: `supabase/088_experience_interruttore_togli.sql`
 41ʙ. `supabase/089_experience_inviti.sql` — gli inviti di Experience (`experience_inviti`): solo del proprietario, uno per persona, 30 al
      giorno; al primo invio il passo Contatto. Per toglierla: `supabase/089_experience_inviti_togli.sql`
+41ʚ. `supabase/090_experience_risposte.sql` — Experience, il primo telefono e le risposte (`experience_risposte`): le due funzioni della
+     landing (`experience_apri`, `experience_rispondi`, solo per anon) e «L'ho aperto io». Cambia `contatti_scadenze` (055). Per toglierla:
+     `supabase/090_experience_risposte_togli.sql`
 41n. `supabase/055b_contatti_cron.sql` — l'attività pianificata della cancellazione, ogni notte (solo su Supabase, come la 050b)
 42. `supabase/010_etichette.sql` — le soglie delle etichette del gruppo (Non aggiorna, Contatti / Piani / VP sotto soglia)
 20. `supabase/006b_chiusura_pianificata.sql` — non serve più: dal 4 dicembre 2026 non c'è un termine del giorno 5 (075b la ferma)

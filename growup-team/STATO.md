@@ -4,6 +4,20 @@ Ultimo aggiornamento: 24 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## Experience, fase 4: il primo telefono e le risposte (24 dicembre 2026, app v204, migrazione 090)
+
+Il link ora funziona. **Il primo telefono** che apre legge «Ciao Massimo!», risponde alle 6 domande e, riaprendo, continua da dove era;
+le risposte partono solo con «Concludi». Nell'app l'invito diventa «Aperto» e poi «Ha finito le domande» (tornando sull'app si aggiorna).
+- **Da un altro telefono** il nome non compare mai; per ora il link dice «non è disponibile» (i contatti con la fase 5).
+- **Il telefono del Partner** vede un'anteprima e non segna «aperto». Su iPhone l'app sulla Home e Safari hanno memorie separate, quindi può
+  non essere riconosciuto: per questo c'è «L'ho aperto io», finché nessuno ha risposto.
+- **Le risposte si salvano ma nell'app non si leggono ancora** (fase 7).
+- **Database** (090): `experience_risposte`, due colonne in `experience_inviti`, due funzioni per la landing (solo `anon`), una per «L'ho
+  aperto io». Cambia una sola funzione di prima, `contatti_scadenze` (055): anche aver risposto conta nei 24 mesi.
+**Database vero**: la 090 è **da applicare con l'ok di Stefano**, prima di unire la PR (senza, i link non si aprono).
+**Test**: sezione 173 nuova (171 adattata) e controlli «090» in `tests_rls.sql`. Anteprime `173-*.png`.
+**Per tornare indietro**: Revert della PR, poi `090_experience_risposte_togli.sql`.
+
 ## Experience, fase 3: creare l'invito (24 dicembre 2026, app v203, migrazione 089)
 
 «+ Nuovo invito»: si scrive il nome, la persona entra nella Lista e compaiono insieme QR e link, lo stesso invito. Se il nome c'è già
