@@ -13,7 +13,7 @@ Stefano e Alessia, tra loro, con dati inventati. Nessun prospect vero finché no
 | 4 | Il primo telefono (090): saluto, ripresa, risposte salvate, «aperto» / «domande finite», 24 mesi, «L'ho aperto io». | fatta (24 dicembre 2026) |
 | 5 | Il link girato (091): contatti, consenso, doppioni per numero, limiti, «Persone nuove», numero sulla barra | fatta (24 dicembre 2026) |
 | 6 | Notifica «persona nuova» (092): parte entro 5 minuti; più persone insieme, una notifica sola | fatta (24 dicembre 2026) |
-| 7 | Scheda della persona (093): da quale invito, consenso, «Le sue risposte», unione, «‹ Experience» | da fare |
+| 7 | Scheda della persona (093): da quale invito, consenso, «Le sue risposte», unione, «‹ Experience» | fatta (24 dicembre 2026) |
 | 8 | Controllo finale: sicurezza, Android e iPhone, chiaro e scuro, 360 px | da fare |
 | 9 | Rilascio agli altri | **NON adesso** |
 
@@ -50,7 +50,8 @@ Stefano e Alessia, tra loro, con dati inventati. Nessun prospect vero finché no
   «Acconsento a essere ricontattato/a da [firma].» Cambiando il testo si alza la versione, qui, nella pagina e in `experience_entra`; il
   testo vecchio resta scritto qui.
 - Inviati i contatti il modulo non torna più: un numero scritto male non si corregge dalla pagina (il Partner ha comunque il social, se c'è).
-- Cambiando le domande della landing va cambiata la versione, lì (`VERSIONE`) e in `experience_risposte_valide`.
+- Cambiando le domande della landing va cambiata la versione, lì (`VERSIONE`) e in `experience_risposte_valide`, e si aggiungono le domande
+  nuove a `DOMANDE_EXP` in `app.js` senza togliere le vecchie: servono a leggere le risposte già date.
 - Per andare avanti serve almeno una scelta per domanda; alla 2 al massimo due (le altre si fermano).
 - Una persona ha un invito solo (`experience_crea` riapre quello che c'è). Condivisione annullata: non si segna niente.
 - Per 0,6 secondi dopo che compare il QR i suoi pulsanti non rispondono: un doppio tocco su «Crea l'invito» cadrebbe su «Fatto».

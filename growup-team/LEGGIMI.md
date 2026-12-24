@@ -217,6 +217,8 @@ Nel progetto: **SQL Editor → New query**. Incolla e lancia, **in quest'ordine*
      doppioni per numero; «Fatto» sulle persone nuove. Cambia tre funzioni della 090. Per toglierla: `supabase/091_experience_link_girato_togli.sql`
 41ʜ. `supabase/092_experience_notifica.sql` — Experience, la notifica «persona nuova», senza nomi. Per toglierla:
      `supabase/092_experience_notifica_togli.sql`
+41ʝ. `supabase/093_experience_scheda.sql` — Experience, la scheda: le risposte si leggono (solo il proprietario) e `experience_unisci`. Per
+     toglierla: `supabase/093_experience_scheda_togli.sql`
 41n. `supabase/055b_contatti_cron.sql` — l'attività pianificata della cancellazione, ogni notte (solo su Supabase, come la 050b)
 42. `supabase/010_etichette.sql` — le soglie delle etichette del gruppo (Non aggiorna, Contatti / Piani / VP sotto soglia)
 20. `supabase/006b_chiusura_pianificata.sql` — non serve più: dal 4 dicembre 2026 non c'è un termine del giorno 5 (075b la ferma)
