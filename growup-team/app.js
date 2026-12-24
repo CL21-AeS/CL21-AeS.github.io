@@ -215,8 +215,10 @@ function creaApi(){
     experienceAttiva: () => q(sb.rpc("experience_attiva")),
     /* 089: gli inviti di Experience (righe solo mie); si creano e si segnano solo con le funzioni */
     experienceInviti: () => q(sb.from("experience_inviti").select("id,persona_id,codice,saluto,firma,creato_il,inviato_il,aperto_il")),
-    /* 090: chi ha finito le domande (le risposte, dalla fase 7) e «L'ho aperto io» */
-    experienceRisposte: () => q(sb.from("experience_risposte").select("id,persona_id,invito_id,finito_il,girato,nome_scritto,contatto_scritto,social_scritto,gia_in_lista,visto_il,creato_il")),
+    /* 090, 093: chi ha finito le domande, con le risposte, e «L'ho aperto io» */
+    experienceRisposte: () => q(sb.from("experience_risposte").select("id,persona_id,invito_id,finito_il,girato,nome_scritto,contatto_scritto,social_scritto,gia_in_lista,visto_il,creato_il,risposte,versione,consenso_il")),
+    /* 093: «È una persona che ho già in lista»: resta la seconda */
+    experienceUnisci: (da, a) => q(sb.rpc("experience_unisci", { p_da:da, p_a:a })),
     /* 091: «Fatto» su una persona nuova arrivata dal link girato */
     experienceVisto: id => q(sb.rpc("experience_visto", { p_risposta:id })),
     experienceRiapri: id => q(sb.rpc("experience_riapri", { p_invito:id })),
@@ -293,7 +295,7 @@ const st = {
   mesiLinee: new Map(),
   inAttesa: [],            // chi usa l'app nella mia downline ma non è ancora nella mappa (solo il nome)
   attesaReport: [],        // 042: di quelli, chi è nel report che sto importando: { id, nome, codice }    // da Platino in su: i mesi dei report delle mie linee frontali (per Smeraldo, Diamante, Zaffiro)  // "Come arrivarci" aperto (per persona), così resta aperto quando la pagina si ridisegna
-  expRisposte: [],        // 090: chi ha finito le domande (senza le risposte)
+  expRisposte: [], cercaUnisci:"", unisciA:null,   // 090: chi ha risposto; 093: la ricerca e la scelta di «È una persona che ho già in lista»
   expInviti: [], expId: null, expNome: "", expGia: null,   // 089: i miei inviti di Experience, quello aperto, il nome che sto scrivendo e chi c'è già
   experience: false,      // 088: la sezione Experience è accesa per me (lo dice il database; senza risposta: spenta)
   inviti: [], sezPersone: "lista", invitoId: null, archiviatiT: false,  // il Target (solo miei)
@@ -404,6 +406,7 @@ const MESSAGGI_ERRORE = {
   invito_scaduto: "Questo invito è scaduto (vale 7 giorni). Chiedi a chi ti ha invitato di mandartene uno nuovo.",
   troppi_inviti: "Hai già 50 inviti aperti: annulla quelli che non servono e riprova.",
   experience_troppi_inviti: "Hai già creato 30 inviti oggi: riprova domani.",
+  experience_non_si_unisce: "Si può unire solo una persona appena arrivata dal link, senza passi né ordini.",
   experience_ha_risposto: "Ha già risposto alle domande: l'invito resta così.",
   firma_mancante: "Scrivi la firma.",
   troppe_richieste: "Troppi import oggi: riprova domani.",
@@ -1676,7 +1679,7 @@ function vNav(){
    altre pagine (Profilo, Analisi) la partenza è il Gruppo, come prima. Solo in memoria. */
 const SEZIONI_BASE = ["obiettivo", "io", "persone", "experience", "gruppo"];
 const NOMI_SEZIONE = { obiettivo:"Obiettivo", io:"Oggi", persone:"Persone", experience:"Experience", gruppo:"Il mio gruppo" };
-function sezioneAccesa(){ return st.vista === "scheda" ? (st.schedaDa ? st.schedaDa.vista : "gruppo") : st.vista; }
+function sezioneAccesa(){ return st.vista === "scheda" ? (st.schedaDa ? st.schedaDa.vista : "gruppo") : daExp() ? "experience" : st.vista; }
 function ricordaPartenzaScheda(){
   if(st.vista === "scheda") return;
   st.schedaDa = SEZIONI_BASE.includes(st.vista) ? statoPagina() : null;
@@ -1684,9 +1687,15 @@ function ricordaPartenzaScheda(){
 /* La scheda di una persona della Lista o dei Clienti aperta da Oggi (11 dicembre 2026, punto 3, scelta di Stefano): in cima
    «‹ Oggi», che riporta a Oggi allo stesso punto (come la scheda partner); aperta da Persone resta «‹ La mia lista» /
    «‹ I miei clienti». In basso resta accesa Persone (le schede di Lista e Clienti stanno lì). Solo in memoria. */
-function daOggi(){ st.personaDa = st.vista === "io" ? "io" : null; }
+/* Aperta da Experience (24 dicembre 2026, 093): «‹ Experience» in cima, titolo e voce accesa di Experience; passando da lì alla scheda
+   di chi ha mandato l'invito («Apri Massimo») si torna sempre a Experience */
+function daOggi(){ st.personaDa = st.vista === "io" ? "io" : st.vista === "experience" || daExp() ? "experience" : null; }
+function daExp(){ return st.vista === "persone" && !!st.personaId && st.personaDa === "experience"; }
+/* l'azione che chiude la scheda della persona: il «‹» in cima, lo scorrimento verso destra e Indietro del telefono */
+function azioneTornaPersona(){ return st.personaDa === "io" ? "persona-a-oggi" : st.personaDa === "experience" ? "persona-a-experience" : st.sezPersone === "clienti" ? "torna-clienti" : "torna-lista"; }
 function tornaPersona(testo, act){
   return st.personaDa === "io" ? `<button class="btn link" data-act="persona-a-oggi" style="padding:0">‹ Oggi</button>`
+    : st.personaDa === "experience" ? `<button class="btn link" data-act="persona-a-experience" style="padding:0">‹ Experience</button>`
     : `<button class="btn link" data-act="${act}" style="padding:0">‹ ${testo}</button>`;
 }
 function nomePartenza(){ return NOMI_SEZIONE[st.schedaDa ? st.schedaDa.vista : "gruppo"]; }
@@ -1788,7 +1797,7 @@ function vHome(){
   const persone = alberoSotto(p.id, 0).length;
   if(st.vista === "persone") return `
   <div class="testata">
-    <div>${marchio()}<h1>${st.invitoId ? "Target" : st.personaId ? (st.sezPersone === "clienti" ? "I miei clienti" : "La mia lista") : "Persone"}</h1></div>
+    <div>${marchio()}<h1>${daExp() ? "Experience" : st.invitoId ? "Target" : st.personaId ? (st.sezPersone === "clienti" ? "I miei clienti" : "La mia lista") : "Persone"}</h1></div>
     ${omino()}
   </div>
   ${vPersone()}
@@ -6358,6 +6367,7 @@ function vPersona(){
     <div class="spread"><h2><button class="nome-modifica" data-act="persona-modifica" aria-label="Modifica i dati di ${esc(p.nome)}">${esc(p.nome)} <span aria-hidden="true">✎</span></button></h2>${maiComprato(p) ? `<span class="pill g">Mai comprato</span>` : ""}${p.esito ? `<span class="pill ${p.esito === "partner" || p.esito === "cliente" ? "v" : p.esito === "no" ? "r" : "g"}">${ESITI[p.esito]}</span>` : ""}</div>
     ${p.contatto || p.social || nomeFonte(p.fonte) || p.origine ? `<p class="small dati-persona" style="margin:2px 0 0">${[p.contatto, p.social, nomeFonte(p.fonte), p.origine].filter(Boolean).map(esc).join(" · ")}</p>` : ""}
     ${cerchiePersona(p, "lista")}
+    ${vArrivoExp(p)}
     ${avvisoScadenza(p)}
     ${vFermo(p)}
     ${(() => { const x = p.invito_target_id && st.inviti.find(y => y.id === p.invito_target_id);
@@ -6382,6 +6392,7 @@ function vPersona(){
     ${p.esito ? `<button class="btn ghost wide" style="margin-top:8px" data-act="riapri-persona">Riapri il percorso</button>` : ""}
     ${p.note ? `<p class="small" style="margin:10px 0 0;white-space:pre-wrap">${esc(p.note)}</p>` : ""}
   </div>
+  ${vRisposteExp(p)}
   <div class="card">
     <span class="eyebrow">I passi</span>
     ${passi.length ? `<ul class="oggi">${passi.map(s => `<li>
@@ -7237,6 +7248,9 @@ Object.assign(AZIONI, {
   "apri-persona"(el){ ricordaPerche(el, el.dataset.id); daOggi(); st.vista = "persone"; st.sezPersone = "lista"; st.invitoId = null; st.personaId = el.dataset.id; render(); window.scrollTo(0, 0); avviaScorriPerche(); },
   "torna-lista"(){ st.personaId = null; st.personaDa = null; render(); window.scrollTo(0, 0); },
   /* «‹ Oggi»: la scheda era stata aperta da Oggi, si torna lì allo stesso punto */
+  /* a Experience, allo stesso punto della pagina, anche passando da più schede */
+  "persona-a-experience"(){ const f = (st.ritorni || []).slice().reverse().find(r => r.vista === "experience");
+    st.personaDa = null; st.ritorni = []; nonRicordare = true; st.vista = "experience"; st.personaId = null; render(); window.scrollTo(0, f ? f.y : 0); },
   "persona-a-oggi"(){ st.personaDa = null; nonRicordare = true; if(!tornaIndietro()){ st.vista = "io"; st.personaId = null; render(); window.scrollTo(0, 0); } },
   "filtro-lista"(el){ st.filtroLista = el.dataset.filtro; render(); },
   /* «…» nel percorso: si apre il percorso intero di quella persona (senza ridisegnare) */
@@ -7354,7 +7368,7 @@ Object.assign(AZIONI, {
   async "persona-cancella"(){
     const p = st.persone.find(x => x.id === st.personaId);
     if(!p || !confirm(`Togliere ${p.nome} dalla tua lista? Si cancellano anche i suoi passi (i numeri già contati restano).`)) return;
-    try{ await api.cancellaPersona(p.id); st.personaId = null; await dopoPersone(`${p.nome} tolto dalla lista`); }catch(e){ toast(messaggio(e)); }
+    try{ await api.cancellaPersona(p.id); if(daExp()) st.vista = "experience"; st.personaId = null; if(st.experience) await caricaInvitiExp(); await dopoPersone(`${p.nome} tolto dalla lista`); }catch(e){ toast(messaggio(e)); }
   },
   async "togli-passo"(el){
     if(!confirm("Togliere questo passo? Se aveva contato un contatto, un piano o un cliente, si toglie anche quello.")) return;
@@ -8199,6 +8213,7 @@ function vCliente(){
     <div class="spread"><h2><button class="nome-modifica" data-act="persona-modifica" aria-label="Modifica i dati di ${esc(p.nome)}">${esc(p.nome)} <span aria-hidden="true">✎</span></button></h2><span class="etichette">${etichetteOrdini(p)}<span class="pill ${s.cl}">${esc(s.txt)}</span></span></div>
     <p class="small dati-persona" style="margin:2px 0 0">${[p.contatto, p.social, nomeFonte(p.fonte), p.origine, abitudine(p), c ? `compleanno ${c.testo}` : "", p.codice_cliente ? `codice cliente ${p.codice_cliente}` : ""].filter(Boolean).map(esc).join(" · ")}</p>
     ${cerchiePersona(p, "clienti")}
+    ${vArrivoExp(p)}
     ${avvisoScadenza(p)}
     ${tel ? `<div class="row" style="gap:6px;margin-top:8px">
       <a class="btn small" href="tel:+${esc(tel)}">Chiama</a>
@@ -8217,6 +8232,7 @@ function vCliente(){
       <button class="btn small ghost" data-act="compleanno-cliente">${p.compleanno ? "Compleanno" : "+ Compleanno"}</button></div>
     ${p.note ? `<p class="small" style="margin:10px 0 0;white-space:pre-wrap">${esc(p.note)}</p>` : ""}
   </div>
+  ${vRisposteExp(p)}
   ${v ? `<div class="card avviso-cliente verifica-cliente"><b>Come si è trovato?</b>
     <p class="small" style="margin:4px 0 8px">Sono passati ${v.giorni} giorni da quando ha preso ${esc(v.nuovi.map(r => r.nome).join(" e "))}: è il momento di chiederglielo.</p>
     <div class="row" style="gap:6px"><button class="btn small" data-act="messaggio-cliente" data-tipo="checkin">Scrivigli</button>
@@ -10425,7 +10441,7 @@ function indietroPagina(){
   const r = st.ritorni || [], f = r[r.length - 1];
   if(f && livelloDi(f) < livelloDi(st) && tornaIndietro()) return;
   if(st.vista === "persone" && st.invitoId) AZIONI["torna-target"]();
-  else if(st.vista === "persone" && st.personaId) AZIONI[st.personaDa === "io" ? "persona-a-oggi" : st.sezPersone === "clienti" ? "torna-clienti" : "torna-lista"]();
+  else if(st.vista === "persone" && st.personaId) AZIONI[azioneTornaPersona()]();
   else if(st.vista === "scheda") AZIONI["scheda-indietro"]();
   else if(st.vista === "analisi" && st.analisiId !== st.profilo.id){ st.vista = "scheda"; render(); window.scrollTo(0, 0); }
   else { st.vista = "io"; st.sotto = null; render(); window.scrollTo(0, 0); }
@@ -10649,7 +10665,7 @@ document.addEventListener("touchend", e => {
   else if(dx < 0 && st.vista === "experience") scorri("vista-gruppo");
   else if(dx < 0 && st.vista === "gruppo") scorri("vista-obiettivo");
   else if(dx > 0 && st.vista === "persone" && st.invitoId) scorri("torna-target");
-  else if(dx > 0 && st.vista === "persone" && st.personaId) scorri(st.personaDa === "io" ? "persona-a-oggi" : st.sezPersone === "clienti" ? "torna-clienti" : "torna-lista");
+  else if(dx > 0 && st.vista === "persone" && st.personaId) scorri(azioneTornaPersona());
   else if(dx > 0 && st.vista === "persone") scorri("vista-io");
   else if(dx > 0 && st.vista === "obiettivo") scorri("vista-gruppo");
   else if(dx > 0 && st.vista === "gruppo") scorri(st.experience ? "vista-experience" : "vista-persone");
@@ -10762,6 +10778,55 @@ function vExperience(){
     <button class="btn small" data-act="experience-firma" aria-label="Cambia la firma">Cambia</button>
   </div>`;
 }
+/* ---- 093, fase 7: nella scheda della persona (Lista e Clienti) ---- */
+/* le domande della landing (invito/invito.js, identiche: lo controlla la sezione 176 dei test), per versione */
+const DOMANDE_EXP = { 1:[
+  { d:"Quando acquisti i prodotti che utilizzi ogni giorno, quanto sei aperto a valutare nuove alternative?",
+    s:["Sono abituato ai prodotti che utilizzo.", "Ogni tanto mi piace provare qualcosa di nuovo.", "Sono sempre interessato a conoscere alternative migliori.", "Sto cercando un modo per migliorare i miei acquisti."] },
+  { d:"Quando scegli un prodotto, quali aspetti sono più importanti per te?",
+    s:["La qualità", "L’efficacia e i risultati", "Il prezzo", "Gli ingredienti e la composizione", "La fiducia in chi lo produce", "La durata del prodotto"] },
+  { d:"In quali ambiti della tua quotidianità ti piacerebbe scoprire qualcosa di nuovo?",
+    s:["Nutrizione e benessere", "Bellezza", "Cura della persona", "Cura della casa"] },
+  { d:"Se due prodotti soddisfano la stessa esigenza, come scegli quale acquistare?",
+    s:["Scelgo quello che costa meno al momento dell’acquisto.", "Cerco il miglior rapporto tra qualità e prezzo.", "Valuto anche quanto dura e quanto mi costa utilizzarlo.", "Preferisco quello che mi offre i risultati migliori."] },
+  { d:"Se scoprissi prodotti in grado di soddisfare meglio le tue esigenze, come preferiresti iniziare?",
+    s:["Provando un singolo prodotto.", "Provando alcuni prodotti che mi interessano.", "Sostituendo gradualmente alcuni prodotti che utilizzo abitualmente.", "Valutando un nuovo modo di gestire i miei acquisti quotidiani."] },
+  { d:"Se esistesse una modalità di acquisto con vantaggi dedicati a chi utilizza abitualmente questi prodotti, quanto ti interesserebbe conoscerla?",
+    s:["Per il momento mi interessa solamente conoscere i prodotti.", "Potrebbe interessarmi dopo averli provati.", "Mi piacerebbe capire quali vantaggi potrei avere.", "Vorrei approfondire questa possibilità."] }
+] };
+function arriviExp(p){ return st.experience ? st.expRisposte.filter(r => r.persona_id === p.id).sort((a, b) => a.creato_il < b.creato_il ? 1 : -1) : []; }
+/* quello che ha scritto, solo se è diverso da quello che c'è nella scheda (chi scrive potrebbe essere un altro) */
+function scrittoExp(r, p){
+  const uguale = (a, b) => chiaveNome(a || "") === chiaveNome(b || ""), num1 = cifreTelefono(r.contatto_scritto), stesso = uguale(r.nome_scritto, p.nome)
+    && (!r.contatto_scritto || (num1 ? num1 === cifreTelefono(p.contatto) : uguale(r.contatto_scritto, p.contatto))) && (!r.social_scritto || uguale(r.social_scritto, p.social));
+  return stesso ? "" : [r.nome_scritto, r.contatto_scritto, r.social_scritto].filter(Boolean).join(", ");
+}
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { DOMANDE_EXP });
+/* da quale invito arriva, il consenso, e «È una persona che ho già in lista» finché è una persona nuova senza passi */
+function vArrivoExp(p){
+  return arriviExp(p).filter(r => r.girato).map(r => { const x = r.invito_id && st.expInviti.find(y => y.id === r.invito_id), da = personaExp(x), scritto = scrittoExp(r, p);
+    return `<div class="arrivo-exp small"><p>${!da ? "Da un invito che hai tolto" : da.id === p.id ? "Dal suo invito, da un altro telefono" : `Dall'invito di <b>${esc(da.nome)}</b>
+        <button class="btn link small" data-act="apri-persona" data-id="${esc(da.id)}">Apri ${esc(x.saluto)}</button>`}</p>
+      ${r.consenso_il ? `<p>✓ Consenso a essere ricontattato/a: ${esc(dataIt(giornoExp(r.consenso_il)))}</p>` : ""}
+      ${scritto ? `<p>Ha scritto: ${esc(scritto)}</p>` : ""}</div>`; }).join("")
+    + (unibileExp(p) ? `<button class="btn small" style="margin-top:8px" data-act="experience-unisci">È una persona che ho già in lista</button>` : "");
+}
+function unibileExp(p){ return arriviExp(p).some(r => r.girato && !r.gia_in_lista) && !p.esito && (p.fase || "lista") === "lista" && !p.invito_target_id && !st.passi.some(s => s.persona_id === p.id) && st.persone.length > 1; }
+/* «Le sue risposte»: la domanda e quello che ha scelto, senza consigli */
+function vRisposteExp(p){
+  return arriviExp(p).filter(r => r.finito_il && Array.isArray(r.risposte) && DOMANDE_EXP[r.versione]).map(r => `<div class="card risposte-exp">
+    <div class="spread"><span class="eyebrow">Le sue risposte</span><span class="small">${esc(dataIt(giornoExp(r.finito_il)))}</span></div>
+    <dl>${DOMANDE_EXP[r.versione].map((x, k) => `<dt>${esc(x.d)}</dt>${(Array.isArray(r.risposte[k]) ? r.risposte[k] : []).filter(n => x.s[n]).map(n => `<dd>${esc(x.s[n])}</dd>`).join("")}`).join("")}</dl></div>`).join("");
+}
+/* a chi unirla: prima chi ha la stessa prima parola del nome, poi in ordine; con la ricerca */
+function personeUnisci(q){
+  const io = st.persone.find(p => p.id === st.personaId); if(!io) return "";
+  const k = chiaveNome(io.nome).split(" ")[0], simile = p => chiaveNome(p.nome).split(" ").includes(k) ? 0 : 1;
+  const l = nomiCome(q || "", st.persone.filter(p => p.id !== io.id)).sort((a, b) => simile(a) - simile(b) || a.nome.localeCompare(b.nome, "it")).slice(0, 8);
+  return l.length ? l.map(p => `<li><button type="button" class="persona" data-act="experience-unisci-a" data-id="${esc(p.id)}"><span class="grow"><b>${esc(p.nome)}</b><br>
+    <span class="small">${esc([faseBreve(p), p.contatto, p.social].filter(Boolean).join(" · "))}</span></span><b aria-hidden="true">›</b></button></li>`).join("") : `<li class="muted small">Nessun nome così nella lista.</li>`;
+}
+document.addEventListener("input", e => { if(e.target && e.target.id === "cerca-unisci"){ st.cercaUnisci = e.target.value; const u = document.getElementById("risultati-unisci"); if(u) u.innerHTML = personeUnisci(e.target.value); } });
 /* il QR si disegna sul telefono (lib/qrcode-2.0.4.js, caricata solo quando serve): il codice non va a nessun servizio.
    Sempre scuro su bianco, anche con il tema scuro, con il bordo bianco che serve per leggerlo */
 let qrInArrivo = null;
@@ -10798,6 +10863,18 @@ function vSheetExperience(s){
         <button type="button" class="btn small" data-act="experience-altra">È un'altra persona</button></div></div>` : ""}
       ${gia ? "" : piede("Crea l'invito")}${err}
     </form>`;
+  }
+  if(s === "experience-unisci"){
+    const io = st.persone.find(y => y.id === st.personaId), a = st.unisciA && st.persone.find(y => y.id === st.unisciA);
+    if(!io) return "";
+    if(a) return `<h2>Unire ${esc(io.nome)} a ${esc(a.nome)}?</h2>
+      <p>Resta la scheda di <b>${esc(a.nome)}</b>, con le risposte e il consenso di ${esc(io.nome)}. Si riempiono solo i campi vuoti e le note si aggiungono in fondo. Non si può annullare.</p>${err}
+      <div class="row" style="margin-top:16px"><button type="button" class="btn ghost grow" data-act="experience-unisci">Indietro</button><button type="button" class="btn primary grow" data-act="experience-unisci-si">Unisci</button></div>`;
+    return `<h2>È una persona che ho già in lista</h2>
+      <p class="small">Scegli chi è: resta la sua scheda.</p>
+      <input type="search" id="cerca-unisci" class="cerca" placeholder="Cerca nella tua lista…" autocomplete="off" value="${esc(st.cercaUnisci)}">
+      <ul class="persone" id="risultati-unisci">${personeUnisci(st.cercaUnisci)}</ul>
+      <button type="button" class="btn ghost wide" style="margin-top:8px" data-act="chiudi">Annulla</button>`;
   }
   const x = invitoExp(), p = personaExp(x);
   if(s === "experience-qr" && p){
@@ -10870,6 +10947,12 @@ Object.assign(AZIONI, {
   "experience-firma"(){ st.errore = ""; st.sheet = "experience-firma"; render(); focusSheet(); },
   "experience-nuovo"(){ st.errore = ""; st.expNome = ""; st.expGia = null; st.sheet = "experience-nuovo"; render(); focusSheet(); },
   "experience-apri"(el){ return apriQrExp(el.dataset.id); },
+  "experience-unisci"(){ st.errore = ""; st.unisciA = null; if(st.sheet !== "experience-unisci") st.cercaUnisci = ""; st.sheet = "experience-unisci"; render(); },
+  "experience-unisci-a"(el){ st.errore = ""; st.unisciA = el.dataset.id; render(); },
+  async "experience-unisci-si"(el){ if(el.disabled) return; el.disabled = true;
+    const a = st.persone.find(p => p.id === st.unisciA); if(!a) return;
+    try{ await api.experienceUnisci(st.personaId, a.id); st.personaId = a.id; st.unisciA = null; await caricaInvitiExp(); await dopoPersone(`Unite: resta la scheda di ${a.nome}`); window.scrollTo(0, 0); }
+    catch(e){ st.errore = messaggio(e); render(); } },
   async "experience-visto"(el){ if(el.disabled) return; el.disabled = true;
     try{ await api.experienceVisto(el.dataset.id); await caricaInvitiExp(); render(); }catch(e){ el.disabled = false; toast(messaggio(e)); } },
   "experience-invita-lei"(){ return creaExp(st.expGia, null); },

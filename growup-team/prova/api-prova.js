@@ -740,6 +740,15 @@
     experienceRisposte: async () => { const io = mio(); if(!io) throw new Error("non_autenticato");
       return (db.expRisposte || []).filter(x => x.proprietario === io.id && (db.persone || []).some(p => p.id === x.persona_id)).map(x => Object.assign({ girato:false, visto_il:null }, x,
         { proprietario:undefined, invito_id:(db.expInviti || []).some(i => i.id === x.invito_id && db.persone.some(p => p.id === i.persona_id)) ? x.invito_id : null })); },
+    /* 093: unire una persona arrivata dal link girato a una che c'era già */
+    experienceUnisci: async (da, a) => { const io = mio(), l = db.persone || [], x = io && l.find(p => p.id === da && p.proprietario === io.id), y = io && l.find(p => p.id === a && p.proprietario === io.id);
+      if(!x || !y || x === y || !(await window.GROWUP_API.experienceAttiva())) throw new Error("non_autorizzato");
+      if(!(db.expRisposte || []).some(r => r.persona_id === da && r.girato && !r.gia_in_lista) || x.esito || (x.fase || "lista") !== "lista" || x.invito_target_id || (db.passi || []).some(s => s.persona_id === da)) throw new Error("experience_non_si_unisce");
+      db.expRisposte.forEach(r => { if(r.persona_id === da){ r.persona_id = a; r.gia_in_lista = true; r.visto_il = r.visto_il || new Date().toISOString(); } }); (db.expInviti || []).forEach(i => { if(i.persona_id === da) i.persona_id = a; });
+      (db.pc || []).forEach(c => { if(c.persona_id === da && !db.pc.some(z => z.persona_id === a && z.cerchia_id === c.cerchia_id)) c.persona_id = a; });
+      for(const k of ["contatto", "social", "origine", "fonte", "compleanno"]) y[k] = y[k] || x[k] || null;
+      y.note = [y.note, x.note].filter(Boolean).join("\n") || null; if(!y.prossima_data && x.prossima_data) for(const k of Object.keys(x)) if(/^prossima_/.test(k)) y[k] = x[k];
+      await window.GROWUP_API.cancellaPersona(da); salva(); },
     /* 091: «Fatto» su chi è arrivato dal link girato */
     experienceVisto: async id => { const io = mio(), x = io && (db.expRisposte || []).find(y => y.id === id && y.proprietario === io.id && y.girato);
       if(!x) throw new Error("non_autorizzato"); x.visto_il = x.visto_il || new Date().toISOString(); salva(); },

@@ -13866,6 +13866,63 @@ const controllaModello = async (pg, chi, vp) => {
   delete DB.experience; delete DB.expInviti; delete DB.expRisposte; DB.partners = DB.partners.filter(x => x.id !== pid && x.id !== no); DB.persone = DB.persone.filter(x => x.proprietario !== pid);
 }
 
+// 176. Experience, fase 7 (24 dicembre 2026, 093): la scheda della persona. Da quale invito arriva, il consenso, «Le sue risposte» (le
+//      stesse parole della landing, senza consigli), «‹ Experience», «È una persona che ho già in lista».
+{
+  const id = k => "a1760000-0000-4000-8000-0000000000" + String(k).padStart(2, "0"), pid = id(1), chiave = "8b".repeat(16), ora = "2026-12-01T09:00:00.000Z", n0 = errori.length;
+  DB.partners.push({ id:pid, nome:"Marta Prova", sponsor_id:"R", stato:"attivo", codice_invito:"EX176X", codice_amway:"7176001", chiave, privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-10T09:00:00.000Z", data_iscrizione:"2025-01-10" });
+  DB.persone = DB.persone || []; DB.experience = [pid]; DB.expRisposte = [];
+  const pers = (k, nome, extra) => DB.persone.push(Object.assign({ id:id(k), proprietario:pid, nome, fase:"lista", esito:null, contatto:null, social:null, origine:null, fonte:null, note:null, creato_il:ora }, extra));
+  pers(10, "Massimo Prova", { fase:"contattato" }); pers(11, "Davide Rossi", { contatto:"333 000 1761", esito:"cliente" }); pers(12, "Laura", { contatto:"333 000 1760", social:"@laura <i>x</i>" }); pers(13, "Laura Bianchi", { note:"la mia nota" }); pers(14, "Zoe Altra");
+  DB.expInviti = [{ id:id(20), proprietario:pid, persona_id:id(10), codice:"c6".repeat(16), saluto:"Massimo", firma:"Marta", creato_il:ora, inviato_il:ora, aperto_il:ora }];
+  const ris = (k, persona, extra) => DB.expRisposte.push(Object.assign({ id:id(k), proprietario:pid, persona_id:id(persona), invito_id:id(20), girato:true, nome_scritto:"Laura", contatto_scritto:"+39 3330001760", social_scritto:"@laura <i>x</i>", gia_in_lista:false,
+    visto_il:null, consenso_il:"2026-12-24T10:00:00.000Z", creato_il:"2026-12-24T10:00:00.000Z", finito_il:"2026-12-24T10:05:00.000Z", versione:1, risposte:[[1], [0, 5], [0, 3], [2], [3], [0]] }, extra));
+  ris(30, 12); ris(31, 10, { girato:false, nome_scritto:null, contatto_scritto:null, social_scritto:null, consenso_il:null }); ris(32, 11, { gia_in_lista:true, nome_scritto:"Finto Davide", contatto_scritto:"333 000 1761", social_scritto:null, finito_il:null, risposte:null });
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 }, hasTouch:true, isMobile:true }, "#chiave=" + chiave)); await page.click(".nav-basso [data-act=vista-experience]");
+  const testo = async () => (await page.locator("#app").innerText()).replace(/\s+/g, " "), titolo = () => page.locator(".testata h1").innerText(), accesa = () => page.locator(".nav-basso .schede button.on .nav-t").innerText();
+  const daNuove = nome => page.locator(".nuova-exp button.persona", { hasText:nome }).click();
+  // le domande: identiche a quelle della landing
+  const land = await page.evaluate(async u => (await fetch(u)).text(), new URL("../invito/invito.js", BASE).href), D = await page.evaluate(() => window.GROWUP_TEST.DOMANDE_EXP[1]);
+  check(D.length === 6 && D.every(x => land.includes(`chiedo:"${x.d}"`) && x.s.every(y => land.includes(`"${y}"`))) && /const VERSIONE = 1;/.test(land), "176: le domande nell'app sono quelle della landing, versione 1");
+  // la scheda di Laura
+  await page.evaluate(() => scrollTo(0, 60)); await daNuove("Laura"); let t = await testo();
+  check(await titolo() === "Experience" && await accesa() === "Experience" && await page.locator("#app .btn.link").first().innerText() === "‹ Experience", "176: aperta da Experience resta in Experience, con «‹ Experience»");
+  check(t.includes("Dall'invito di Massimo Prova Apri Massimo") && t.includes("✓ Consenso a essere ricontattato/a: 24 dic") && !t.includes("Ha scritto:"), "176: da quale invito arriva e il consenso; quello che ha scritto c'è già nella scheda");
+  const r = (await page.locator(".risposte-exp dl").innerText()).split("\n").map(x => x.trim()).filter(Boolean);
+  check(r.length === 6 + 8 && r[1] === "Ogni tanto mi piace provare qualcosa di nuovo." && r.includes("La durata del prodotto") && r.includes("Cura della casa") && r.at(-1) === "Per il momento mi interessa solamente conoscere i prodotti.", "176: «Le sue risposte», domanda e scelte (" + r.length + ")");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "176: la scheda sta nei 360 px");
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120); await page.screenshot({ path:S + `/e2e/176-scheda-${tema}.png`, fullPage:true }); } await page.emulateMedia({ colorScheme:"light" });
+  // Apri Massimo, poi «‹ Experience»; Indietro del telefono
+  await page.getByRole("button", { name:"Apri Massimo" }).click(); t = await testo();
+  check(t.includes("Massimo Prova") && /le sue risposte/i.test(t) && !t.includes("È una persona che ho già in lista") && await page.locator("#app .btn.link").first().innerText() === "‹ Experience", "176: la scheda di Massimo, con le sue risposte e senza unione");
+  await page.click("[data-act=persona-a-experience]"); check(await titolo() === "Experience" && await page.locator(".nuova-exp").count() === 2 && !(await page.locator(".risposte-exp").count()), "176: «‹ Experience» torna all'elenco");
+  await daNuove("Davide"); t = await testo(); check(t.includes("Ha scritto: Finto Davide, 333 000 1761") && !t.includes("È una persona che ho già in lista") && !(await page.locator(".risposte-exp").count()), "176: un numero già in Lista: si legge chi ha scritto, niente unione");
+  await page.goBack(); await page.waitForTimeout(300); check(await titolo() === "Experience" && await page.locator(".nuova-exp").count() === 2, "176: Indietro del telefono torna a Experience");
+  // dalla Lista resta «‹ La mia lista»
+  await page.click(".nav-basso [data-act=vista-persone]"); await page.locator("button.persona", { hasText:"Laura Bianchi" }).click(); check(await page.locator("#app .btn.link").first().innerText() === "‹ La mia lista" && await accesa() === "Persone" && !(await page.locator(".arrivo-exp").count()), "176: aperta dalla Lista resta com'era");
+  // unione: prima i nomi simili, ricerca, conferma, annulla
+  await page.click(".nav-basso [data-act=vista-experience]"); await daNuove("Laura"); await page.click("[data-act=experience-unisci]");
+  const l = () => page.locator("#risultati-unisci b:not([aria-hidden])").allInnerTexts();
+  check((await l())[0] === "Laura Bianchi" && (await l()).length === 4 && !(await l()).includes("Laura"), "176: per unire, prima chi ha un nome simile, mai lei stessa (" + (await l()).join() + ")"); await page.screenshot({ path:S + "/e2e/176-unisci.png" });
+  await page.fill("#cerca-unisci", "zoe"); check((await l()).join() === "Zoe Altra", "176: la ricerca"); await page.fill("#cerca-unisci", "bian"); await page.locator("[data-act=experience-unisci-a]").click();
+  check((await page.locator("#sheet h2").innerText()) === "Unire Laura a Laura Bianchi?" && await page.evaluate(k => window.__DB.persone.some(x => x.id === k), id(12)), "176: prima di unire si conferma"); await page.screenshot({ path:S + "/e2e/176-conferma.png" });
+  await page.getByRole("button", { name:"Indietro" }).click(); check(await page.locator("#cerca-unisci").isVisible(), "176: «Indietro» torna alla scelta"); await page.locator("[data-act=experience-unisci-a]", { hasText:"Laura Bianchi" }).click();
+  await page.click("[data-act=experience-unisci-si]"); await page.locator("#sheet .sheet").waitFor({ state:"detached" }); t = await testo();
+  const dopo = await page.evaluate(([v, n]) => { const d = window.__DB, p = d.persone.find(x => x.id === n); return { via:!d.persone.some(x => x.id === v), p:[p.nome, p.contatto, p.social, p.note].join("|") }; }, [id(12), id(13)]);
+  check(dopo.via && dopo.p === "Laura Bianchi|333 000 1760|@laura <i>x</i>|la mia nota" && t.includes("Laura Bianchi") && /le sue risposte/i.test(t) && t.includes("Dall'invito di Massimo Prova") && !t.includes("È una persona che ho già"), "176: resta Laura Bianchi, con numero, risposte e provenienza (" + JSON.stringify(dopo) + ")");
+  await page.click("[data-act=persona-a-experience]"); check(!(await page.locator(".nuova-exp", { hasText:"Laura" }).count()), "176: unita, non è più tra le persone nuove");
+  // con un passo non si unisce più; tolta dalla Lista si torna a Experience
+  await page.evaluate(([p, i, o, base]) => { const d = window.__DB; d.persone.push({ id:i, proprietario:o, nome:"Sara", fase:"contattato", esito:null, creato_il:base.creato_il }); d.passi = (d.passi || []).concat([{ id:"p176", persona_id:i, proprietario:o, tipo:"contatto", data:"2026-12-24", creato_il:"2026-12-24" }]); d.expRisposte.push(Object.assign({}, base, { id:p, persona_id:i, nome_scritto:"Sara" })); document.dispatchEvent(new Event("visibilitychange")); }, [id(33), id(15), pid, DB.expRisposte[0]]);
+  await page.waitForTimeout(500); await daNuove("Sara"); check(!(await page.locator("[data-act=experience-unisci]").count()), "176: con un passo segnato non si unisce più");
+  await page.click("[data-act=persona-cancella]"); await page.waitForTimeout(400); check(await titolo() === "Experience" && !(await page.locator(".nuova-exp", { hasText:"Sara" }).count()), "176: tolta dalla Lista si torna a Experience");
+  await ctx.close();
+  // per chi non è abilitato la scheda non cambia
+  DB.experience = []; ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + chiave)); await page.click(".nav-basso [data-act=vista-persone]"); await page.locator("button.persona", { hasText:"Massimo Prova" }).click();
+  check(!(await page.locator(".risposte-exp, .arrivo-exp").count()), "176: a interruttore spento la scheda è quella di sempre"); await ctx.close();
+  const e = errori.slice(n0); check(!e.length, "176: nessun errore nella pagina (" + e.slice(0, 2).join(" | ") + ")");
+  delete DB.experience; delete DB.expInviti; delete DB.expRisposte; DB.partners = DB.partners.filter(x => x.id !== pid); DB.persone = DB.persone.filter(x => x.proprietario !== pid);
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }

@@ -4,6 +4,18 @@ Ultimo aggiornamento: 24 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## Experience, fase 7: la scheda della persona (24 dicembre 2026, app v207, migrazione 093)
+
+- **«Le sue risposte»**: nella scheda (Lista e Clienti) le 6 domande con quello che ha scelto, senza consigli.
+- **Da dove arriva**: «Dall'invito di Massimo · Apri Massimo», la data del consenso e, se è diverso dalla scheda, quello che ha scritto.
+- **«È una persona che ho già in lista»**: solo per chi è arrivato dal link girato come persona nuova e non ha ancora passi. Si sceglie chi
+  è, si conferma, e resta la scheda che c'era: campi vuoti riempiti, note in fondo, agenda solo se mancava, risposte e consenso. Non si annulla.
+- **«‹ Experience»**: la scheda aperta da Experience resta in quella sezione (titolo e voce accesa) e ci torna, anche con il gesto e con
+  Indietro. Dalla Lista tutto come prima.
+**Database vero**: la 093 è **da applicare con l'ok di Stefano**, prima di unire la PR (senza, gli stati e le persone nuove non si aggiornano).
+**Test**: sezione 176 nuova e controlli «093» in `tests_rls.sql`. Anteprime `176-*.png`.
+**Per tornare indietro**: Revert della PR, poi `093_experience_scheda_togli.sql`.
+
 ## Experience, fase 6: la notifica «persona nuova» (24 dicembre 2026, app v206, migrazione 092)
 
 Quando qualcuno entra dal link girato, sul telefono di chi ha invitato arriva «Growup · Experience» / «Una persona nuova è arrivata da un

@@ -116,7 +116,8 @@
 - **La scheda partner si apre sopra la sezione di partenza** (10 dicembre 2026): in basso resta accesa la sezione da cui si è
   aperta (Oggi, Obiettivo, Persone, Gruppo), in cima «‹ Oggi» / «‹ Obiettivo» / «‹ Il mio gruppo»; chiudendola (anche con Indietro
   o il gesto) si torna lì allo stesso punto (`st.schedaDa`, `chiudiScheda`). Le schede di Lista e Clienti restano in Persone;
-  aperte da Oggi hanno in cima «‹ Oggi», che riporta a Oggi allo stesso punto (`st.personaDa`, `tornaPersona`, 11 dicembre 2026).
+  aperte da Oggi hanno in cima «‹ Oggi», che riporta a Oggi allo stesso punto (`st.personaDa`, `tornaPersona`, 11 dicembre 2026);
+  aperte da Experience restano in Experience, con «‹ Experience» (`daExp`, 24 dicembre 2026).
   **Uno scorrimento di lato dentro un elemento che scorre non fa mai scattare i gesti dell'app** (`scorreDiLato`): ogni nuova
   tabella o riga che scorre di lato è già coperta, senza `data-no-swipe`.
   **Con un dito sullo schermo la pagina non si ridisegna** (12 dicembre 2026, punto 2): un ridisegno che arriva da solo (dati
