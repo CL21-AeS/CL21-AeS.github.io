@@ -1,7 +1,7 @@
 /* Experience: la pagina di chi riceve l'invito.
    L'indirizzo ha solo un codice: …/invito/#<32 caratteri>. La pagina parla con il database senza accesso, con la sola chiave
-   pubblica e solo con due funzioni (migrazione 090): experience_apri e experience_rispondi. Le risposte partono solo con
-   «Concludi»; prima restano su questo telefono, così riaprendo si continua da dove si era.
+   pubblica e solo con tre funzioni (migrazioni 090 e 091): experience_apri, experience_entra (nome e contatti di chi ha
+   ricevuto il link da un'altra persona, con il consenso) e experience_rispondi. Le risposte partono solo con «Concludi»; prima restano su questo telefono, così riaprendo si continua da dove si era.
    Senza salvare niente si guarda ancora con …/invito/#prova (chi è stato invitato) e …/invito/#prova-girato (chi ha ricevuto il
    link da un'altra persona), con nomi di esempio.
    Regole: ogni testo entra come testo (textContent), mai come HTML; questa pagina sta sullo stesso sito dell'app e non legge né
@@ -49,26 +49,27 @@ const DOMANDE = [
 ];
 const FINE = DOMANDE.length + 1;   // le pagine: 0 copertina, 1-6 domande, 7 fine
 
+const CONSENSO = 1;                // versione dei testi su dati e consenso (EXPERIENCE.md): cambiandoli va alzata qui e in experience_entra
 const VERSIONE = 1;                // delle domande: cambiandole va cambiata anche nel database (experience_risposte_valide)
 const SUPABASE = "https://mxpuvmggexjyieylmfss.supabase.co", CHIAVE = "sb_publishable_4OGHTbJBMGDoonaKsDp_HQ_b3eCkAfo";   // chiave pubblica, come in config.js
 
 /* gli esempi, senza salvare niente */
 const ESEMPI = { "#prova":{ nome:"Massimo", firma:"Stefano" }, "#prova-girato":{ nome:"", firma:"Stefano", girato:true } };
 
-/* invito: { nome, firma, codice, telefono, girato, anteprima }; caso: "" | attesa | rete | limite (senza invito: non disponibile) */
+/* invito: { nome, firma, codice, telefono, girato, entrato, chi, anteprima } (chi: come ha scritto di chiamarsi chi è entrato); caso: "" | attesa | rete | limite (senza invito: non disponibile) */
 const st = { invito:null, caso:"", pagina:0, tardi:false, inviate:"", risposte:DOMANDE.map(() => []), dati:{ nome:"", whatsapp:"", social:"", consenso:false } };
 
 /* ---- il telefono: se la memoria è chiusa (navigazione privata) si va avanti lo stesso, senza ripresa ---- */
 const leggi = k => { try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } };
 const scrivi = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
 const chiavePercorso = c => "experience.invito." + c;
-function salvaPercorso(){ const i = st.invito; if(i && i.codice && !i.anteprima) scrivi(chiavePercorso(i.codice), { t:i.telefono, p:st.pagina, r:st.risposte, i:st.inviate }); }
+function salvaPercorso(){ const i = st.invito; if(i && i.codice && !i.anteprima) scrivi(chiavePercorso(i.codice), { t:i.telefono, p:st.pagina, r:st.risposte, i:st.inviate, n:i.chi || "" }); }
 /* quello che c'è sul telefono si controlla: solo scelte che esistono */
 function risposteBuone(r){ return DOMANDE.map((d, k) => { const l = Array.isArray(r) && Array.isArray(r[k]) ? r[k] : [];
   return [...new Set(l.filter(x => Number.isInteger(x) && x >= 0 && x < d.scelte.length))].sort().slice(0, d.max); }); }
 function casuale(){ return [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join(""); }
 
-/* ---- il database: solo le due funzioni pubbliche, senza sessione ---- */
+/* ---- il database: solo le tre funzioni pubbliche, senza sessione ---- */
 async function chiama(funzione, dati){
   const fine = new AbortController(), t = setTimeout(() => fine.abort(), 15000);
   try{
@@ -129,7 +130,7 @@ function vContatti(){
   const errore = el("p", { class:"errore", role:"alert" });
   const campo = (nome, testo, altro) => el("label", { class:"campo" }, el("span", {}, testo),
     el("input", Object.assign({ name:nome, maxlength:80, value:d[nome], oninput:e => { d[nome] = e.target.value; e.target.removeAttribute("aria-invalid"); } }, altro)));
-  const invia = e => {
+  const invia = async e => {
     e.preventDefault();
     const m = e.target, no = (testo, ...campi) => { errore.textContent = testo; campi.forEach(c => c.setAttribute("aria-invalid", "true")); campi[0].focus(); };
     m.querySelectorAll("[aria-invalid]").forEach(x => x.removeAttribute("aria-invalid")); errore.textContent = "";
@@ -138,7 +139,22 @@ function vContatti(){
     if(!tel && !d.social.trim()) return no("Lascia almeno un contatto.", m.elements.whatsapp, m.elements.social);
     if(tel && !numeroOk(tel)) return no("Controlla il numero.", m.elements.whatsapp);
     if(!d.consenso) return no("Per continuare serve il tuo consenso.", m.elements.consenso);
-    vai(1);
+    const i = st.invito;
+    if(!i.codice){ vai(1); return; }   // l'esempio
+    const b = m.querySelector("button.btn"), pulito = t => t.replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "").trim();
+    if(b.disabled) return;
+    b.disabled = true;
+    let x = null;
+    try{ x = await chiama("experience_entra", { p_codice:i.codice, p_telefono:i.telefono, p_nome:pulito(d.nome), p_whatsapp:pulito(d.whatsapp), p_social:pulito(d.social), p_consenso:d.consenso, p_versione:CONSENSO }); }catch(e){}
+    if(st.invito !== i) return;
+    b.disabled = false;
+    if(x && x.stato === "ok"){
+      /* da qui il modulo non torna più: i contatti sono partiti */
+      i.entrato = true; i.chi = primaParola(pulito(d.nome)).slice(0, 40);
+      history.replaceState({ pagina:1 }, ""); mostra(1); return;
+    }
+    if(x && x.stato === "sconosciuto"){ st.invito = null; disegna(); return; }
+    errore.textContent = !x ? "Non riesco a inviare. Controlla la connessione e riprova." : x.stato === "non_valido" ? "Controlla i dati che hai scritto." : "Per ora non è possibile continuare. Riprova più tardi.";
   };
   return [testa(personale()), el("main", { tabindex:-1 }, el("div", { class:"copertina breve" }, foto(1), el("div", { class:"dentro" },
       el("p", { class:"etichetta" }, "Il consumo intelligente"), titolone(),
@@ -174,13 +190,13 @@ function vDomanda(n){
       el("div", { class:"punto", role:"group", "aria-labelledby":"chiedo", "aria-describedby":"aiuto" }, el("p", { class:"etichetta" }, "Il tuo punto di vista"),
         el("h2", { id:"chiedo" }, d.chiedo), el("p", { class:"aiuto", id:"aiuto" }, d.aiuto), ...righe),
       el("p", { class:"errore avviso-invio", role:"alert" }),
-      el("div", { class:"comandi" }, pulsante("Indietro", "btn menta", () => history.back()), avanti)), piede()];
+      el("div", { class:"comandi" }, n === 1 && st.invito.entrato ? null : pulsante("Indietro", "btn menta", () => history.back()), avanti)), piede()];
 }
 
 function vFine(){
   return [testa(personale()), el("main", { class:"fine", tabindex:-1 }, foto(6),
     el("p", { class:"etichetta" }, "Il prossimo passo"),
-    el("h1", {}, `Grazie, ${st.invito.nome || primaParola(st.dati.nome)}.`),
+    el("h1", {}, (c => c ? `Grazie, ${c}.` : "Grazie.")(st.invito.nome || st.invito.chi || primaParola(st.dati.nome))),
     el("p", { class:"testo" }, "Le scelte migliori iniziano da ciò che conta per te. Ora puoi approfondire con la persona che ti ha invitato e scoprire insieme a lei quali soluzioni sono adatte alle tue esigenze."),
     el("div", { class:"chi" }, el("b", {}, st.invito.firma), el("span", {}, "La persona che ti ha invitato")),
     pulsante("Rivedi le risposte", "testuale", () => vai(1))), piede()];
@@ -232,15 +248,19 @@ async function parti(){
   try{ x = await chiama("experience_apri", { p_codice:codice, p_telefono:telefono }); }catch(e){}
   if(io !== giro) return;
   st.caso = x ? "" : "rete";
-  /* chi arriva dal link girato entra con la fase 5: per ora il link risponde come non disponibile */
-  if(x && x.stato === "primo"){
-    st.invito = { nome:String(x.saluto), firma:String(x.firma), codice, telefono };
+  /* un altro telefono: il nome del primo invitato non arriva nemmeno. Se è già entrato si salta il modulo */
+  if(x && x.stato === "altro" && x.entrato !== true) st.invito = { nome:"", firma:String(x.firma), codice, telefono, girato:true };
+  if(x && (x.stato === "primo" || x.stato === "altro" && x.entrato === true)){
+    st.invito = x.stato === "primo" ? { nome:String(x.saluto), firma:String(x.firma), codice, telefono }
+      : { nome:"", firma:String(x.firma), codice, telefono, girato:true, entrato:true, chi:typeof c.n === "string" ? c.n.slice(0, 40) : "" };
     st.risposte = risposteBuone(c.r); st.inviate = typeof c.i === "string" ? c.i : "";
     /* si riprende da dove si era: al massimo alla prima domanda senza risposta, e alla fine solo se le risposte sono partite */
     const senza = st.risposte.findIndex(r => !r.length), ultima = senza < 0 ? (st.inviate === JSON.stringify(st.risposte) ? FINE : DOMANDE.length) : senza + 1;
-    const p = Math.min(Number.isInteger(c.p) && c.p > 0 ? c.p : 0, ultima);
+    const min = st.invito.entrato ? 1 : 0, p = Math.max(min, Math.min(Number.isInteger(c.p) && c.p > 0 ? c.p : 0, ultima));
+    history.replaceState({ pagina:min }, "");
     /* tutte le pagine prima nella cronologia: «Indietro» torna alla domanda prima, come se non si fosse mai usciti */
-    if(p){ for(let k = 1; k < p; k++) history.pushState({ pagina:k }, ""); vai(p); return; }
+    if(p > min){ for(let k = min + 1; k < p; k++) history.pushState({ pagina:k }, ""); vai(p); return; }
+    if(p){ mostra(p); return; }
   }
   disegna();
 }
@@ -249,6 +269,7 @@ window.addEventListener("popstate", e => {
   if(!e.state) return;
   let n = e.state.pagina;
   for(let k = 1; k < n; k++) if(!st.risposte[k - 1].length){ n = 0; break; }
+  if(!n && st.invito && st.invito.entrato) n = 1;
   mostra(n);
 });
 window.addEventListener("hashchange", parti);

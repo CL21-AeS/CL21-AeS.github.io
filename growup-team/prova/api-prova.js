@@ -738,9 +738,13 @@
       return (db.expInviti || []).filter(x => x.proprietario === io.id && (db.persone || []).some(p => p.id === x.persona_id)).map(x => { const c = Object.assign({}, x); delete c.proprietario; return c; }); },
     /* 090: chi ha finito, e «L'ho aperto io» finché nessuno ha risposto */
     experienceRisposte: async () => { const io = mio(); if(!io) throw new Error("non_autenticato");
-      return (db.expRisposte || []).filter(x => x.proprietario === io.id).map(x => ({ id:x.id, persona_id:x.persona_id, invito_id:x.invito_id, finito_il:x.finito_il })); },
+      return (db.expRisposte || []).filter(x => x.proprietario === io.id && (db.persone || []).some(p => p.id === x.persona_id)).map(x => Object.assign({ girato:false, visto_il:null }, x,
+        { proprietario:undefined, invito_id:(db.expInviti || []).some(i => i.id === x.invito_id && db.persone.some(p => p.id === i.persona_id)) ? x.invito_id : null })); },
+    /* 091: «Fatto» su chi è arrivato dal link girato */
+    experienceVisto: async id => { const io = mio(), x = io && (db.expRisposte || []).find(y => y.id === id && y.proprietario === io.id && y.girato);
+      if(!x) throw new Error("non_autorizzato"); x.visto_il = x.visto_il || new Date().toISOString(); salva(); },
     experienceRiapri: async id => { const io = mio(), x = io && (db.expInviti || []).find(y => y.id === id && y.proprietario === io.id);
-      if(!x) throw new Error("non_autorizzato"); if((db.expRisposte || []).some(y => y.invito_id === id)) throw new Error("experience_ha_risposto");
+      if(!x) throw new Error("non_autorizzato"); if((db.expRisposte || []).some(y => y.invito_id === id && !y.girato)) throw new Error("experience_ha_risposto");
       x.aperto_il = null; salva(); },
     experienceCrea: async (persona, nome, firma) => { const io = mio(); if(!io) throw new Error("non_autenticato");
       if(!(await window.GROWUP_API.experienceAttiva())) throw new Error("non_autorizzato");

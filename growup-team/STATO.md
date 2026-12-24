@@ -4,6 +4,20 @@ Ultimo aggiornamento: 24 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## Experience, fase 5: il link girato (24 dicembre 2026, app v205, migrazione 091)
+
+Chi apre l'invito da un altro telefono scrive nome e almeno un contatto, spunta il consenso e risponde alle stesse 6 domande. Entra nella
+Lista di chi ha invitato, «In lista», senza contare come contatto.
+- **Nell'app**: in cima a Experience «Persone nuove» con «Fatto», e il numero sulla barra, visibile da ogni pagina.
+- **Numero già in Lista**: le risposte si collegano a quella persona e la sua scheda non cambia; il Partner legge cosa è stato scritto. A chi
+  scrive la risposta è identica nei due casi.
+- **Limiti**: 20 persone per link, 5 l'ora, 30 al giorno per Partner.
+- Tolto chi aveva l'invito, chi era arrivato da lì resta («Da un invito che hai tolto»).
+**Database vero**: 091 applicata il 24 dicembre 2026 con l'ok di Stefano.
+**Test**: sezione 174 nuova (173 adattata) e controlli «091» in `tests_rls.sql`; il controllo «062» ora ammette `experience_entra`, l'unica
+funzione che scrive i contatti. Anteprime `174-*.png`.
+**Per tornare indietro**: Revert della PR, poi `091_experience_link_girato_togli.sql`.
+
 ## Experience, fase 4: il primo telefono e le risposte (24 dicembre 2026, app v204, migrazione 090)
 
 Il link ora funziona. **Il primo telefono** che apre legge «Ciao Massimo!», risponde alle 6 domande e, riaprendo, continua da dove era;

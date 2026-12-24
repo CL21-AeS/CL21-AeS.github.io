@@ -216,7 +216,9 @@ function creaApi(){
     /* 089: gli inviti di Experience (righe solo mie); si creano e si segnano solo con le funzioni */
     experienceInviti: () => q(sb.from("experience_inviti").select("id,persona_id,codice,saluto,firma,creato_il,inviato_il,aperto_il")),
     /* 090: chi ha finito le domande (le risposte, dalla fase 7) e «L'ho aperto io» */
-    experienceRisposte: () => q(sb.from("experience_risposte").select("id,persona_id,invito_id,finito_il")),
+    experienceRisposte: () => q(sb.from("experience_risposte").select("id,persona_id,invito_id,finito_il,girato,nome_scritto,contatto_scritto,social_scritto,gia_in_lista,visto_il,creato_il")),
+    /* 091: «Fatto» su una persona nuova arrivata dal link girato */
+    experienceVisto: id => q(sb.rpc("experience_visto", { p_risposta:id })),
     experienceRiapri: id => q(sb.rpc("experience_riapri", { p_invito:id })),
     experienceCrea: (persona, nome, firma) => q(sb.rpc("experience_crea", { p_persona:persona, p_nome:nome, p_firma:firma })),
     experienceInviato: id => q(sb.rpc("experience_inviato", { p_invito:id })),
@@ -1710,9 +1712,10 @@ const ICONE_NAV = {
 const SEZIONI_NAV = [["io", "Oggi"], ["persone", "Persone"], ["experience", "Experience"], ["gruppo", "Gruppo"], ["obiettivo", "Obiettivo"]];
 function sezioniNav(){ return SEZIONI_NAV.filter(([k]) => k !== "experience" || st.experience); }
 function vSelettore(){
-  const acc = sezioneAccesa(), voci = sezioniNav();
+  const acc = sezioneAccesa(), voci = sezioniNav(), nuove = st.experience ? nuoveExp().length : 0;
   return `<div class="schede${voci.length === 5 ? " cinque" : ""}" role="tablist" aria-label="Sezioni">${voci.map(([k, t]) => `<button role="tab" aria-selected="${acc === k}" class="${acc === k ? "on" : ""}" data-act="vista-${k}">
-    <span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONE_NAV[k](acc === k)}</svg></span><span class="nav-t">${t}</span></button>`).join("")}
+    <span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONE_NAV[k](acc === k)}</svg>${k === "experience" && nuove ? `<b class="nav-num">${nuove > 9 ? "9+" : nuove}</b>` : ""}</span><span class="nav-t">${t}</span>${
+      k === "experience" && nuove ? `<span class="visually-hidden">, ${plur(nuove, "persona nuova", "persone nuove")}</span>` : ""}</button>`).join("")}
   </div>`;
 }
 
@@ -6934,6 +6937,7 @@ function cifreTelefono(t){
   if(estero) d = d.startsWith("39") ? d.slice(2) : "00" + d;
   return d.length >= 6 ? d : "";
 }
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { cifreTelefono });
 function doppioneDi(f){
   if(!f || !f.contatto) return null;
   const inv = f.dataset.form === "experience-dettagli" ? invitoExp() : null;
@@ -10692,7 +10696,12 @@ async function caricaInvitiExp(){
   try{ inviti = await api.experienceInviti() || []; }catch(e){}
   try{ risposte = await api.experienceRisposte() || []; }catch(e){}
   if(!chi || !st.profilo || st.profilo.id !== chi || !st.experience) return;
-  if(risposte) st.expRisposte = risposte;
+  if(risposte){
+    st.expRisposte = risposte;
+    /* 091: chi è arrivato dal link girato è una persona nuova nella Lista: se non la conosco ancora, si rilegge la Lista */
+    if(risposte.some(r => !st.persone.some(p => p.id === r.persona_id))) await caricaPersone();
+    if(!st.profilo || st.profilo.id !== chi) return;
+  }
   if(!inviti) return;   // senza rete resta quello che c'era, e sul telefono non si riscrive niente
   st.expInviti = inviti;
   /* per la landing, che sta sullo stesso sito: aprendo un mio invito da questo telefono si vede un'anteprima e non si segna
@@ -10723,9 +10732,24 @@ function quandoExp(x){ const g = giornoExp(x.creato_il); return g === oggi() ? "
 function giornoExp(t){ return new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Rome" }).format(new Date(t)); }
 function delGiornoExp(g){ const n = Number(g.slice(8, 10)), m = MESI_LUNGHI[Number(g.slice(5, 7)) - 1].toLowerCase(), a = g.slice(0, 4) !== oggi().slice(0, 4) ? " " + g.slice(0, 4) : "";
   return `${n === 8 || n === 11 ? "dell'" : "del "}${n === 1 ? "1°" : n} ${m}${a}`; }
+/* ---- 091, fase 5: chi arriva dal link girato. Finché non si tocca «Fatto» sta in cima e conta nel numero sulla barra ---- */
+function nuoveExp(){ return st.expRisposte.filter(r => r.girato && !r.visto_il && st.persone.some(p => p.id === r.persona_id)).sort((a, b) => a.creato_il < b.creato_il ? 1 : -1); }
+function motivoExp(r){
+  const x = r.invito_id && st.expInviti.find(y => y.id === r.invito_id), da = personaExp(x);
+  const dove = da ? `Dall'invito di ${da.nome}` : "Da un invito che hai tolto";
+  if(r.gia_in_lista) return `${dove}. Il numero è già nella tua Lista. Ha scritto: ${[r.nome_scritto, r.contatto_scritto, r.social_scritto].filter(Boolean).join(", ")}. La scheda non è cambiata.`;
+  return `${dove} · ha lasciato i suoi contatti${r.finito_il ? " e ha finito le domande" : ""}`;
+}
+function vNuoveExp(){
+  const l = nuoveExp();
+  return l.length ? `<div class="card"><span class="eyebrow">Persone nuove · ${l.length}</span>
+    <ul class="persone">${l.map(r => { const p = st.persone.find(y => y.id === r.persona_id); return `<li class="nuova-exp"><button class="persona" data-act="apri-persona" data-id="${esc(p.id)}">
+      <span class="grow"><b>${esc(p.nome)}</b><br><span class="small">${esc(motivoExp(r))}</span></span></button>
+      <button class="btn small" data-act="experience-visto" data-id="${esc(r.id)}" aria-label="Fatto: ${esc(p.nome)}">Fatto</button></li>`; }).join("")}</ul></div>` : "";
+}
 function vExperience(){
   const l = st.expInviti.filter(personaExp).sort((a, b) => a.creato_il < b.creato_il ? 1 : -1);
-  return `<div class="card">
+  return `${vNuoveExp()}<div class="card">
     <div class="spread"><span class="eyebrow">I miei inviti</span><button class="btn small primary" data-act="experience-nuovo">+ Nuovo invito</button></div>
     ${l.length ? `<ul class="persone">${l.map(x => { const s = statoExp(x); return `<li><button class="persona" data-act="experience-apri" data-id="${esc(x.id)}">
       <span class="grow"><b>${esc(personaExp(x).nome)}</b><br><span class="small">${esc(quandoExp(x))}</span></span><span class="pill ${s.cl}">${s.txt}</span></button></li>`; }).join("")}</ul>`
@@ -10844,6 +10868,8 @@ Object.assign(AZIONI, {
   "experience-firma"(){ st.errore = ""; st.sheet = "experience-firma"; render(); focusSheet(); },
   "experience-nuovo"(){ st.errore = ""; st.expNome = ""; st.expGia = null; st.sheet = "experience-nuovo"; render(); focusSheet(); },
   "experience-apri"(el){ return apriQrExp(el.dataset.id); },
+  async "experience-visto"(el){ if(el.disabled) return; el.disabled = true;
+    try{ await api.experienceVisto(el.dataset.id); await caricaInvitiExp(); render(); }catch(e){ el.disabled = false; toast(messaggio(e)); } },
   "experience-invita-lei"(){ return creaExp(st.expGia, null); },
   "experience-altra"(){ const n = st.expNome; return creaExp(null, n); },
   /* WhatsApp si apre subito, nello stesso tocco (dopo un'attesa il telefono lo bloccherebbe) */
