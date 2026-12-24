@@ -4,6 +4,11 @@ Ultimo aggiornamento: 24 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## Il messaggio di WhatsApp di Experience (24 dicembre 2026, scelta di Stefano, app v209, database non toccato)
+
+«Ciao, sono [firma]. Come d'accordo ti mando il link: 3 minuti, quando ti è comodo. [link]», per WhatsApp e Condividi; «Copia» copia solo il
+link. Il nome è la firma dell'invito. **Test**: sezione 172. **Per tornare indietro**: Revert della PR.
+
 ## Experience a sé (24 dicembre 2026, scelta di Stefano, app v208, migrazione 094)
 
 **In questa fase Experience è separata dal resto dell'app**; l'integrazione si studia dopo (`EXPERIENCE.md`).

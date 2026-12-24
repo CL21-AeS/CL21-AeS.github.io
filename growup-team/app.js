@@ -10733,7 +10733,9 @@ function personaExp(x){ return x && st.expPersone.find(p => p.id === x.persona_i
 function stessoNomeExp(nome){ const k = chiaveNome(nome); return k ? st.expPersone.find(p => chiaveNome(p.nome) === k) || null : null; }
 /* il link: solo il codice, dopo #, mai il nome. invito/ sta accanto a growup-team/ (o a growup-team/prova/) */
 function linkExp(x){ return location.origin + location.pathname.replace(/growup-team\/.*$/, "") + "invito/#" + x.codice; }
-function messaggioExp(x){ return "Ho pensato a te per questo invito: sono 6 domande, circa 3 minuti. Aprilo quando vuoi: " + linkExp(x); }
+/* il testo di WhatsApp e Condividi (scelto da Stefano il 24 dicembre 2026): di solito va a una persona appena conosciuta, quindi dice chi
+   scrive (la firma dell'invito) e non dà confidenza. Mai il nome di chi lo riceve: il messaggio si può girare */
+function messaggioExp(x){ return `Ciao, sono ${x.firma}. Come d'accordo ti mando il link: 3 minuti, quando ti è comodo. ${linkExp(x)}`; }
 function finitoExp(x){ return st.expRisposte.some(r => r.invito_id === x.id && r.persona_id === x.persona_id && r.finito_il); }
 function statoExp(x){ return finitoExp(x) ? { cl:"v", txt:"Ha finito le domande" } : x.aperto_il ? { cl:"g", txt:"Aperto" } : x.inviato_il ? { cl:"g", txt:"Inviato" } : { cl:"", txt:"Da inviare" }; }
 function quandoExp(x){ const g = giornoExp(x.creato_il); return g === oggi() ? "Invito di oggi" : `Invito ${delGiornoExp(g)}`; }
