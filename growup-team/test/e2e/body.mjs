@@ -13754,8 +13754,19 @@ const controllaModello = async (pg, chi, vp) => {
   // qualcuno risponde mentre l'app è aperta: tornando sull'app si aggiorna
   await page.evaluate(([i, p, r]) => { const d = window.__DB; d.expRisposte.push({ id:"nuova", proprietario:r, persona_id:p, invito_id:i, finito_il:new Date().toISOString() }); document.dispatchEvent(new Event("visibilitychange")); }, [id(22), id(12), pid]);
   await page.waitForTimeout(500); check((await righe()).includes("Carlo Inviato Invito del 6 dicembre Ha finito le domande"), "173: tornando sull'app lo stato si aggiorna");
-  await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "esci"; document.body.appendChild(b); b.click(); }); await page.waitForTimeout(300);
-  check(await page.evaluate(() => localStorage.getItem("experience.miei")) === null, "173: uscendo dall'app i miei inviti si cancellano dal telefono");
+  // senza rete resta quello che c'era; uscendo mentre gli inviti stanno arrivando non si riscrive niente
+  const miei = () => page.evaluate(() => localStorage.getItem("experience.miei")), prima173 = await miei();
+  await page.evaluate(() => { const A = window.GROWUP_API; A.__inviti = A.experienceInviti; A.experienceInviti = async () => { throw new Error("rete"); }; document.dispatchEvent(new Event("visibilitychange")); }); await page.waitForTimeout(400);
+  check(await miei() === prima173 && (await righe()).includes("Anna Finito"), "173: senza rete l'elenco e l'anteprima restano com'erano");
+  await page.evaluate(() => { const A = window.GROWUP_API; A.experienceInviti = async () => { const x = await A.__inviti(); await new Promise(r => setTimeout(r, 500)); return x; };
+    document.dispatchEvent(new Event("visibilitychange")); setTimeout(() => { const b = document.createElement("button"); b.dataset.act = "esci"; document.body.appendChild(b); b.click(); }, 150); }); await page.waitForTimeout(1200);
+  check(await miei() === null, "173: uscendo dall'app i miei inviti si cancellano dal telefono, anche se una richiesta era in corso");
+  await ctx.close();
+  // accesso bloccato da un admin mentre l'app è aperta: anche lì via tutto
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + chiave)); await page.locator(".nav-basso [data-act=vista-experience]").waitFor();
+  check(await miei() !== null, "173: rientrando gli inviti tornano");
+  await page.evaluate(p => { window.__DB.partners.find(x => x.id === p).bloccato_il = new Date().toISOString(); document.dispatchEvent(new Event("visibilitychange")); }, pid); await page.waitForTimeout(500);
+  check(await miei() === null && !(await page.locator(".nav-basso").count()), "173: con l'accesso bloccato i miei inviti si cancellano dal telefono");
   await ctx.close(); const e2 = errori.slice(n0); check(!e2.length, "173: nessun errore nell'app (" + e2.slice(0, 2).join(" | ") + ")");
   delete DB.experience; delete DB.expInviti; delete DB.expRisposte; DB.partners = DB.partners.filter(p => p.id !== pid); DB.persone = DB.persone.filter(p => p.proprietario !== pid);
 }

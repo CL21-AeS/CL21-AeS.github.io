@@ -1440,7 +1440,7 @@ async function accessoNegato(){
   let stato = null;
   try{ stato = await api.statoAccesso(); }catch(e){}
   if(stato !== "bloccato" && stato !== "tolto" && stato !== "fuori_mappa") return false;
-  st.fase = stato; st.sheet = null; st.profilo = null; render();
+  st.fase = stato; st.sheet = null; st.profilo = null; dimenticaExp(); render();
   return true;
 }
 function vAccessoNegato(){
@@ -5747,7 +5747,7 @@ const AZIONI = {
     if(!confirm(msg)) return;
     st.sheet = null;
     try{ await api.signOut(); }catch(e){}
-    salvaLocale(CHIAVE_LOCALE, null); salvaLocale(CHIAVE_SALVATA, null); salvaLocale(CHIAVE_MIEI_EXP, null);
+    salvaLocale(CHIAVE_LOCALE, null); salvaLocale(CHIAVE_SALVATA, null); dimenticaExp();
     st.profilo = null; st.chiave = null; st.fase = "benvenuto"; render();
   },
   ricarica(){ location.reload(); },
@@ -10674,16 +10674,30 @@ document.addEventListener("visibilitychange", async () => {
    La firma («Un invito da …») si scrive una volta su ogni telefono: un profilo può essere di una coppia, e chi viene invitato
    legge il nome di chi l'ha invitato. Resta su questo telefono; ogni invito conserverà la sua (fase 3). */
 async function caricaExperience(){
-  try{ st.experience = await api.experienceAttiva() === true; }catch(e){ st.experience = false; }
-  if(st.experience) await caricaInvitiExp();
-  else salvaLocale(CHIAVE_MIEI_EXP, null);
+  const chi = st.profilo && st.profilo.id;
+  dimenticaExp();   // si riparte da zero: su questo telefono prima poteva esserci un altro profilo
+  let si = false;
+  try{ si = await api.experienceAttiva() === true; }catch(e){}
+  if(!chi || !st.profilo || st.profilo.id !== chi) return;   // nel frattempo si è usciti o è entrato un altro
+  if(si){ st.experience = true; await caricaInvitiExp(); }
+}
+/* fine della sessione (uscita, accesso tolto o bloccato) o interruttore spento: gli inviti non restano né in memoria né sul telefono */
+function dimenticaExp(){
+  Object.assign(st, { experience:false, expInviti:[], expRisposte:[], expId:null, expNome:"", expGia:null });
+  salvaLocale(CHIAVE_MIEI_EXP, null);
 }
 async function caricaInvitiExp(){
-  try{ st.expInviti = await api.experienceInviti() || []; }catch(e){ st.expInviti = st.expInviti || []; }
-  try{ st.expRisposte = await api.experienceRisposte() || []; }catch(e){ st.expRisposte = st.expRisposte || []; }
+  const chi = st.profilo && st.profilo.id;
+  let inviti = null, risposte = null;
+  try{ inviti = await api.experienceInviti() || []; }catch(e){}
+  try{ risposte = await api.experienceRisposte() || []; }catch(e){}
+  if(!chi || !st.profilo || st.profilo.id !== chi || !st.experience) return;
+  if(risposte) st.expRisposte = risposte;
+  if(!inviti) return;   // senza rete resta quello che c'era, e sul telefono non si riscrive niente
+  st.expInviti = inviti;
   /* per la landing, che sta sullo stesso sito: aprendo un mio invito da questo telefono si vede un'anteprima e non si segna
-     «aperto». Solo i miei inviti, solo su questo telefono; si cancella uscendo */
-  salvaLocale(CHIAVE_MIEI_EXP, JSON.stringify(Object.fromEntries(st.expInviti.map(x => [x.codice, [x.saluto, x.firma]]))));
+     «aperto». Solo i miei inviti, solo su questo telefono (dimenticaExp li cancella) */
+  salvaLocale(CHIAVE_MIEI_EXP, JSON.stringify(Object.fromEntries(inviti.map(x => [x.codice, [x.saluto, x.firma]]))));
 }
 /* tornando su Experience (o sull'app) si guarda se qualcuno ha aperto o finito; si ridisegna solo se è cambiato qualcosa */
 async function aggiornaExp(){
