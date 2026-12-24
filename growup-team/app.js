@@ -212,6 +212,11 @@ function creaApi(){
     togliOggiFatto: r => q(sb.from("oggi_fatti").delete().match({ partner_id:r.partner_id, motivo:r.motivo, cosa:r.cosa })),
     /* 088: Experience è accesa per me? (l'interruttore sta nel database: dal telefono si può solo chiedere) */
     experienceAttiva: () => q(sb.rpc("experience_attiva")),
+    /* 089: gli inviti di Experience (righe solo mie); si creano e si segnano solo con le funzioni */
+    experienceInviti: () => q(sb.from("experience_inviti").select("id,persona_id,codice,saluto,firma,creato_il,inviato_il")),
+    experienceCrea: (persona, nome, firma) => q(sb.rpc("experience_crea", { p_persona:persona, p_nome:nome, p_firma:firma })),
+    experienceInviato: id => q(sb.rpc("experience_inviato", { p_invito:id })),
+    experienceSaluto: (id, saluto) => q(sb.from("experience_inviti").update({ saluto }).eq("id", id)),
     contattiInScadenza: () => q(sb.rpc("contatti_in_scadenza")),
     mostraTanti:  (io, ids) => q(sb.from("nascosti").delete().eq("partner_id", io).in("nascosto_id", ids)),
     stages:       () => q(sb.from("stage_requirements").select("*").order("ordine")),
@@ -282,6 +287,7 @@ const st = {
   mesiLinee: new Map(),
   inAttesa: [],            // chi usa l'app nella mia downline ma non è ancora nella mappa (solo il nome)
   attesaReport: [],        // 042: di quelli, chi è nel report che sto importando: { id, nome, codice }    // da Platino in su: i mesi dei report delle mie linee frontali (per Smeraldo, Diamante, Zaffiro)  // "Come arrivarci" aperto (per persona), così resta aperto quando la pagina si ridisegna
+  expInviti: [], expId: null, expNome: "", expGia: null,   // 089: i miei inviti di Experience, quello aperto, il nome che sto scrivendo e chi c'è già
   experience: false,      // 088: la sezione Experience è accesa per me (lo dice il database; senza risposta: spenta)
   inviti: [], sezPersone: "lista", invitoId: null, archiviatiT: false,  // il Target (solo miei)
   ct: null,               // la pagina del contatto (le otto domande)
@@ -390,6 +396,8 @@ const MESSAGGI_ERRORE = {
   invito_annullato: "Questo invito è stato annullato. Chiedi a chi ti ha invitato di mandartene uno nuovo.",
   invito_scaduto: "Questo invito è scaduto (vale 7 giorni). Chiedi a chi ti ha invitato di mandartene uno nuovo.",
   troppi_inviti: "Hai già 50 inviti aperti: annulla quelli che non servono e riprova.",
+  experience_troppi_inviti: "Hai già creato 30 inviti oggi: riprova domani.",
+  firma_mancante: "Scrivi la firma.",
   troppe_richieste: "Troppi import oggi: riprova domani.",
   mai_entrato: "Questa persona non è mai entrata in Growup: invitala con «Invitalo in Growup» nella sua scheda del Gruppo.",
   codice_amway_attivo: "Con questo codice Amway c'è già qualcuno che usa l'app: entra con il tuo link personale (quello che ti eri salvato).",
@@ -6922,7 +6930,8 @@ function cifreTelefono(t){
 }
 function doppioneDi(f){
   if(!f || !f.contatto) return null;
-  const io = f.dataset.form === "persona-modifica" ? st.personaId : null;
+  const inv = f.dataset.form === "experience-dettagli" ? invitoExp() : null;
+  const io = f.dataset.form === "persona-modifica" ? st.personaId : inv ? inv.persona_id : null;
   /* in «Modifica i dati» si controlla solo un numero cambiato */
   if(io && f.contatto.value === f.contatto.defaultValue) return null;
   const c = cifreTelefono(f.contatto.value);
@@ -10657,34 +10666,161 @@ document.addEventListener("visibilitychange", async () => {
    (experience_attiva): senza, la voce nella barra e la pagina non esistono. Se la 088 non c'è o manca la rete: spenta.
    La firma («Un invito da …») si scrive una volta su ogni telefono: un profilo può essere di una coppia, e chi viene invitato
    legge il nome di chi l'ha invitato. Resta su questo telefono; ogni invito conserverà la sua (fase 3). */
-async function caricaExperience(){ try{ st.experience = await api.experienceAttiva() === true; }catch(e){ st.experience = false; } }
+async function caricaExperience(){
+  try{ st.experience = await api.experienceAttiva() === true; }catch(e){ st.experience = false; }
+  if(st.experience) await caricaInvitiExp();
+}
+async function caricaInvitiExp(){ try{ st.expInviti = await api.experienceInviti() || []; }catch(e){ st.expInviti = st.expInviti || []; } }
 const FIRMA_MAX = 40;
 const chiaveFirma = () => "growup-team.experience-firma." + st.profilo.id;
 /* si parte dalla prima parola del nome del profilo */
 function firmaExperience(){ return leggiLocale(chiaveFirma()) || String(st.profilo.nome || "").trim().split(/\s+/)[0].slice(0, FIRMA_MAX); }
+/* ---- 089, fase 3: gli inviti. Ognuno ha una persona della Lista; tolta la persona, l'invito non c'è più ---- */
+function invitoExp(id){ return st.expInviti.find(x => x.id === (id || st.expId)) || null; }
+function personaExp(x){ return x && st.persone.find(p => p.id === x.persona_id) || null; }
+/* il link: solo il codice, dopo #, mai il nome. invito/ sta accanto a growup-team/ (o a growup-team/prova/) */
+function linkExp(x){ return location.origin + location.pathname.replace(/growup-team\/.*$/, "") + "invito/#" + x.codice; }
+function messaggioExp(x){ return "Ho pensato a te per questo invito: sono 6 domande, circa 3 minuti. Aprilo quando vuoi: " + linkExp(x); }
+function statoExp(x){ return x.inviato_il ? { cl:"g", txt:"Inviato" } : { cl:"", txt:"Da inviare" }; }
+function quandoExp(x){ const g = giornoExp(x.creato_il); return g === oggi() ? "Invito di oggi" : `Invito ${delGiornoExp(g)}`; }
+/* il giorno italiano di un orario, e «del 22 dicembre», «dell'8 dicembre», «del 1° dicembre» */
+function giornoExp(t){ return new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Rome" }).format(new Date(t)); }
+function delGiornoExp(g){ const n = Number(g.slice(8, 10)), m = MESI_LUNGHI[Number(g.slice(5, 7)) - 1].toLowerCase(), a = g.slice(0, 4) !== oggi().slice(0, 4) ? " " + g.slice(0, 4) : "";
+  return `${n === 8 || n === 11 ? "dell'" : "del "}${n === 1 ? "1°" : n} ${m}${a}`; }
 function vExperience(){
+  const l = st.expInviti.filter(personaExp).sort((a, b) => a.creato_il < b.creato_il ? 1 : -1);
   return `<div class="card">
-    <span class="eyebrow">I miei inviti</span>
-    <p class="muted" style="margin:8px 0 0">Ancora nessun invito.</p>
+    <div class="spread"><span class="eyebrow">I miei inviti</span><button class="btn small primary" data-act="experience-nuovo">+ Nuovo invito</button></div>
+    ${l.length ? `<ul class="persone">${l.map(x => { const s = statoExp(x); return `<li><button class="persona" data-act="experience-apri" data-id="${esc(x.id)}">
+      <span class="grow"><b>${esc(personaExp(x).nome)}</b><br><span class="small">${esc(quandoExp(x))}</span></span><span class="pill ${s.cl}">${s.txt}</span></button></li>`; }).join("")}</ul>`
+      : `<p class="muted" style="margin:8px 0 0">Ancora nessun invito.</p>`}
   </div>
   <div class="card tight spread">
     <span class="grow firma-experience">Un invito da <b>${esc(firmaExperience())}</b></span>
     <button class="btn small" data-act="experience-firma" aria-label="Cambia la firma">Cambia</button>
   </div>`;
 }
+/* il QR si disegna sul telefono (lib/qrcode-2.0.4.js, caricata solo quando serve): il codice non va a nessun servizio.
+   Sempre scuro su bianco, anche con il tema scuro, con il bordo bianco che serve per leggerlo */
+let qrInArrivo = null;
+function caricaQr(){
+  if(window.qrcode) return Promise.resolve();
+  return qrInArrivo || (qrInArrivo = new Promise((ok, ko) => { const s = document.createElement("script");
+    s.src = new URL("lib/qrcode-2.0.4.js", document.querySelector("script[src*='app.js']").src).href;
+    s.onload = ok; s.onerror = () => { qrInArrivo = null; s.remove(); ko(new Error("qr")); }; document.head.appendChild(s); }));
+}
+function svgQr(testo){
+  if(!window.qrcode) return "";
+  const q = window.qrcode(0, "M"); q.addData(testo); q.make();
+  const n = q.getModuleCount(), m = 4; let d = "";
+  for(let r = 0; r < n; r++) for(let c = 0; c < n; c++) if(q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
+  return `<svg viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" role="img" aria-label="QR dell'invito" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h${n + 2 * m}v${n + 2 * m}H0z"/><path fill="#0a3a2c" d="${d}"/></svg>`;
+}
 function vSheetExperience(s){
-  if(s !== "experience-firma") return "";
-  return `<h2>Come ti firmi negli inviti</h2>
+  const err = st.errore ? `<p class="errore">${esc(st.errore)}</p>` : "";
+  const piede = si => `<div class="row" style="margin-top:16px"><button type="button" class="btn ghost grow" data-act="chiudi">Annulla</button><button class="btn primary grow">${si}</button></div>`;
+  if(s === "experience-firma") return `<h2>Come ti firmi negli inviti</h2>
     <p class="small">Chi apre legge: «Un invito da ${esc(firmaExperience())}». Vale per gli inviti fatti da questo telefono.</p>
     <form data-form="experience-firma" novalidate>
       <label class="field"><span>Firma</span><input name="firma" maxlength="${FIRMA_MAX}" required autocomplete="off" value="${esc(firmaExperience())}"></label>
-      <div class="row" style="margin-top:16px"><button type="button" class="btn ghost grow" data-act="chiudi">Annulla</button><button class="btn primary grow">Salva</button></div>
-      ${st.errore ? `<p class="errore">${esc(st.errore)}</p>` : ""}
+      ${piede("Salva")}${err}
     </form>`;
+  if(s === "experience-nuovo"){
+    const gia = st.expGia && st.persone.find(p => p.id === st.expGia);
+    return `<h2>Un nuovo invito</h2>
+    <p class="small">Scrivi il nome: creo il QR e il link, e la persona entra subito nella tua Lista.</p>
+    <form data-form="experience-nuovo" novalidate>
+      <label class="field"><span>Nome</span><input name="nome" maxlength="80" required autocomplete="off" value="${esc(st.expNome)}"></label>
+      ${gia ? `<div class="fermo-box" role="status"><p><b>${esc(gia.nome)}</b> è già nella tua Lista.</p>
+        <div class="row wrap" style="gap:8px;margin-top:8px"><button type="button" class="btn small primary" data-act="experience-invita-lei">Invita questa persona</button>
+        <button type="button" class="btn small" data-act="experience-altra">È un'altra persona</button></div></div>` : ""}
+      ${gia ? "" : piede("Crea l'invito")}${err}
+    </form>`;
+  }
+  const x = invitoExp(), p = personaExp(x);
+  if(s === "experience-qr" && p){
+    const link = linkExp(x);
+    return `<h2>L'invito per ${esc(p.nome)}</h2>
+    <p class="small">Fai inquadrare il QR adesso, oppure manda il link. ✓ È già nella tua Lista.</p>
+    <div class="qr-exp">${svgQr(link)}</div>
+    <p class="qr-link">${esc(link.replace(/^https?:\/\//, ""))}</p>
+    <p class="small qr-saluto">Leggerà: <b>Ciao ${esc(x.saluto)}!</b> <button type="button" class="btn link small" data-act="experience-saluto">Cambia</button></p>
+    <div class="tre-exp"><button type="button" class="btn wa" data-act="experience-wa">WhatsApp</button>
+      ${navigator.share ? `<button type="button" class="btn" data-act="experience-condividi">Condividi</button>` : ""}
+      <button type="button" class="btn" data-act="experience-copia">Copia</button></div>
+    <button type="button" class="btn primary wide" style="margin-top:12px" data-act="experience-fatto">Fatto</button>`;
+  }
+  if(s === "experience-saluto" && p) return `<h2>Come lo saluta la pagina</h2>
+    <form data-form="experience-saluto" novalidate>
+      <label class="field"><span>Ciao…</span><input name="saluto" maxlength="40" required autocomplete="off" value="${esc(x.saluto)}"></label>
+      <div class="row" style="margin-top:16px"><button type="button" class="btn ghost grow" data-act="experience-torna-qr">Annulla</button><button class="btn primary grow">Salva</button></div>${err}
+    </form>`;
+  if(s === "experience-dettagli" && p) return `<h2>Vuoi aggiungere altro su ${esc(p.nome)}?</h2>
+    <p class="small">Se vuoi, scrivilo adesso che te lo ricordi.</p>
+    <form data-form="experience-dettagli" novalidate>
+      <label class="field"><span>Telefono <i>(facoltativo)</i></span><input name="contatto" type="tel" autocomplete="off" maxlength="80" value="${esc(p.contatto || "")}"></label>
+      <div class="fermo-box avviso-doppione" aria-live="polite" hidden></div>
+      <label class="field"><span>Social <i>(facoltativo)</i></span><input name="social" maxlength="80" placeholder="es. @nome su Instagram" autocomplete="off" autocapitalize="off" value="${esc(p.social || "")}"></label>
+      <fieldset class="field come-conosci"><legend>Come lo conosci? <i>(facoltativo)</i></legend><div class="opzioni">${FONTI.map(([k, t]) =>
+        `<label class="chip"><input type="radio" name="fonte" value="${k}"${p.fonte === k ? " checked" : ""}><span>${t}</span></label>`).join("")}</div></fieldset>
+      <label class="field"><span>Dettaglio <i>(facoltativo)</i></span><input name="origine" maxlength="80" placeholder="es. collega, palestra, cugino" value="${esc(p.origine || "")}"></label>
+      <div class="row" style="margin-top:16px"><button type="button" class="btn ghost grow" data-act="chiudi">Non ora</button><button class="btn primary grow">Salva</button></div>
+    </form>`;
+  return "";
+}
+/* appena compare il foglio del QR i suoi pulsanti aspettano un attimo: il secondo tocco di un doppio tocco su «Crea l'invito»
+   cadrebbe su «Fatto» e segnerebbe un contatto mai fatto */
+let qrExpDal = 0;
+const qrExpPronto = () => Date.now() - qrExpDal > 600;
+async function apriQrExp(id){
+  qrExpDal = Date.now();
+  st.expId = id; st.errore = ""; st.sheet = "experience-qr"; render();
+  if(!window.qrcode){ try{ await caricaQr(); if(st.sheet === "experience-qr") render(); }catch(e){ toast("Il QR non si è caricato: usa il link"); } }
+}
+/* crea (o riapre) l'invito; un tocco doppio non ne crea due */
+let expCreo = false;
+async function creaExp(persona, nome){
+  if(expCreo) return; expCreo = true;
+  try{
+    const id = await api.experienceCrea(persona, nome, firmaExperience());
+    await caricaPersone(); await caricaInvitiExp();
+    st.expNome = ""; st.expGia = null;
+    await apriQrExp(id);
+  }catch(e){ st.errore = messaggio(e); render(); }
+  finally{ expCreo = false; }
+}
+/* il primo tocco su WhatsApp, Condividi, Copia o «Fatto»: il database segna l'invio e, se serve, il contatto; poi, solo quella
+   volta, si chiede se aggiungere altro. Dalle volte dopo l'invito resta aperto (e «Fatto» lo chiude) */
+async function inviatoExp(chiudi){
+  const x = invitoExp();
+  if(!x) return;
+  if(x.inviato_il){ if(chiudi){ st.sheet = null; render(); } return; }
+  if(x.inInvio) return; x.inInvio = true;
+  try{
+    await api.experienceInviato(x.id);
+    await caricaPersone(); await caricaInvitiExp();
+    st.sheet = "experience-dettagli"; render(); aggiornaAttivita();
+  }catch(e){ x.inInvio = false; toast(messaggio(e)); }
 }
 Object.assign(AZIONI, {
   "vista-experience"(){ if(!st.experience) return; st.vista = "experience"; st.personaId = null; st.invitoId = null; st.target = null; render(); window.scrollTo(0, 0); },
-  "experience-firma"(){ st.errore = ""; st.sheet = "experience-firma"; render(); focusSheet(); }
+  "experience-firma"(){ st.errore = ""; st.sheet = "experience-firma"; render(); focusSheet(); },
+  "experience-nuovo"(){ st.errore = ""; st.expNome = ""; st.expGia = null; st.sheet = "experience-nuovo"; render(); focusSheet(); },
+  "experience-apri"(el){ return apriQrExp(el.dataset.id); },
+  "experience-invita-lei"(){ return creaExp(st.expGia, null); },
+  "experience-altra"(){ const n = st.expNome; return creaExp(null, n); },
+  /* WhatsApp si apre subito, nello stesso tocco (dopo un'attesa il telefono lo bloccherebbe) */
+  "experience-wa"(){ const x = invitoExp(), p = personaExp(x); if(!p || !qrExpPronto()) return; apriWa(numeroWa(p.contatto), messaggioExp(x)); return inviatoExp(); },
+  async "experience-condividi"(){ const x = invitoExp(); if(!x || !qrExpPronto()) return;
+    /* condivisione annullata: non è partito niente e non si segna */
+    try{ await navigator.share({ text:messaggioExp(x) }); }catch(e){ return; }
+    await inviatoExp(); },
+  async "experience-copia"(){ const x = invitoExp(); if(!x || !qrExpPronto()) return;
+    try{ await navigator.clipboard.writeText(linkExp(x)); }catch(e){ toast("Tieni premuto sul link per copiarlo"); return; }
+    toast("Link copiato"); await inviatoExp(); },
+  "experience-fatto"(){ if(qrExpPronto()) return inviatoExp(true); },
+  "experience-saluto"(){ st.errore = ""; st.sheet = "experience-saluto"; render(); focusSheet(); },
+  "experience-torna-qr"(){ st.errore = ""; st.sheet = "experience-qr"; render(); }
 });
 Object.assign(MODULI, {
   async "experience-firma"(f){
@@ -10692,8 +10828,34 @@ Object.assign(MODULI, {
     if(!firma){ st.errore = "Scrivi la firma."; render(); return; }
     salvaLocale(chiaveFirma(), firma.slice(0, FIRMA_MAX));
     st.errore = ""; st.sheet = null; render(); toast("Firma salvata");
+  },
+  async "experience-nuovo"(f){
+    const nome = f.nome.value.replace(/\s+/g, " ").trim();
+    if(!nome){ st.errore = "Scrivi il nome."; render(); return; }
+    st.errore = ""; st.expNome = nome;
+    const gia = stessoNome(nome);
+    if(gia){ st.expGia = gia.id; render(); return; }
+    await creaExp(null, nome);
+  },
+  async "experience-saluto"(f){
+    const saluto = f.saluto.value.replace(/\s+/g, " ").trim(), x = invitoExp();
+    if(!saluto){ st.errore = "Scrivi il nome."; render(); return; }
+    try{ await api.experienceSaluto(x.id, saluto); await caricaInvitiExp(); st.errore = ""; st.sheet = "experience-qr"; render(); }
+    catch(e){ st.errore = messaggio(e); render(); }
+  },
+  async "experience-dettagli"(f){
+    if(fermaPerDoppione(f)) return;
+    const x = invitoExp(); if(!x) return;
+    try{
+      await api.modificaPersona(x.persona_id, { contatto:f.contatto.value.trim() || null, social:f.social.value.trim() || null, origine:f.origine.value.trim() || null,
+        fonte:(f.querySelector("input[name=fonte]:checked") || {}).value || null });
+      await caricaPersone(); st.sheet = null; render(); toast("Salvato");
+    }catch(e){ mostraErroreForm(f, messaggio(e)); }
   }
 });
+/* cambiando il nome, l'avviso «è già nella tua Lista» non vale più */
+document.addEventListener("input", e => { const t = e.target;
+  if(t && t.name === "nome" && t.form && t.form.dataset.form === "experience-nuovo"){ st.expNome = t.value; if(st.expGia){ st.expGia = null; render(); } } });
 
 /* ==== La tua strategia, punto 4: i motivi dei due binari (binariOggi), oggi nella lista unica della scheda Oggi ====
    Solo a partenza completata (con il percorso di partenza, e nei primi 30 giorni semplificati, tutto resta com'è).

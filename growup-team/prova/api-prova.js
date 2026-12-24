@@ -732,6 +732,31 @@
        con l'interruttore generale (settings «experience_per_tutti») */
     experienceAttiva: async () => { const io = mio();
       return !!io && ((db.experience || []).includes(io.id) || (db.settings || []).some(s => s.chiave === "experience_per_tutti" && s.valore === true)); },
+    /* 089: gli inviti di Experience, come nel database: solo miei, uno per persona, 30 al giorno; il primo invio segna il
+       contatto solo se la persona è ancora «In lista» */
+    experienceInviti: async () => { const io = mio(); if(!io) throw new Error("non_autenticato");
+      return (db.expInviti || []).filter(x => x.proprietario === io.id && (db.persone || []).some(p => p.id === x.persona_id)).map(x => { const c = Object.assign({}, x); delete c.proprietario; return c; }); },
+    experienceCrea: async (persona, nome, firma) => { const io = mio(); if(!io) throw new Error("non_autenticato");
+      if(!(await window.GROWUP_API.experienceAttiva())) throw new Error("non_autorizzato");
+      if(!String(firma || "").trim() || firma.trim().length > 40) throw new Error("firma_mancante");
+      let p = null;
+      if(persona){ p = (db.persone || []).find(x => x.id === persona && x.proprietario === io.id); if(!p) throw new Error("non_autorizzato");
+        const gia = (db.expInviti || []).find(x => x.persona_id === persona); if(gia) return gia.id; }
+      else if(!String(nome || "").trim()) throw new Error("nome_mancante");
+      if((db.expInviti || []).filter(x => x.proprietario === io.id && Date.now() - Date.parse(x.creato_il) < 864e5).length >= 30) throw new Error("experience_troppi_inviti");
+      if(!p){ p = { id:crypto.randomUUID(), nome:nome.trim() }; await window.GROWUP_API.nuovePersone([p]); }
+      const x = { id:crypto.randomUUID(), proprietario:io.id, persona_id:p.id, codice:hex(), saluto:p.nome.trim().split(/\s+/)[0].slice(0, 40), firma:firma.trim(),
+        creato_il:new Date().toISOString(), inviato_il:null };
+      db.expInviti = (db.expInviti || []).concat([x]); salva(); return x.id; },
+    experienceInviato: async id => { const io = mio(), x = io && (db.expInviti || []).find(y => y.id === id && y.proprietario === io.id);
+      if(!x || !(await window.GROWUP_API.experienceAttiva())) throw new Error("non_autorizzato");
+      if(x.inviato_il) return;
+      x.inviato_il = new Date().toISOString();
+      const p = db.persone.find(y => y.id === x.persona_id);
+      if((p.fase || "lista") === "lista" && !p.esito) await window.GROWUP_API.nuoviPassi([{ id:uid(), persona_id:p.id, tipo:"contatto", come:"Experience", data:new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Rome" }).format(new Date()) }]);
+      salva(); },
+    experienceSaluto: async (id, saluto) => { const io = mio(), x = io && (db.expInviti || []).find(y => y.id === id && y.proprietario === io.id);
+      if(!String(saluto || "").trim() || saluto.length > 40) throw new Error("violates check constraint"); if(x) x.saluto = saluto; salva(); },
     /* 083: «Ha pagato l'iscrizione»: la vedono la persona, lo sponsor e l'upline (vedo); la segnano e la tolgono solo sponsor e
        upline (vedo, mai sé stessi); chi e quando li mette il database */
     iscrizioniPagate: async () => { const io = mio(); if(!io) throw new Error("non_autenticato");
