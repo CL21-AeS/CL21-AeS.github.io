@@ -13377,7 +13377,7 @@ const controllaModello = async (pg, chi, vp) => {
   const ora = "2026-12-19T09:00:00.000Z", n0 = errori.length;
   const nuovo = (n, nome, chiave) => DB.partners.push({ id:id(n), nome, sponsor_id:"R", stato:"attivo", codice_invito:"EX17" + n + "X", codice_amway:"717000" + n, chiave,
     privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-10T09:00:00.000Z", data_iscrizione:"2025-01-10" });
-  const cSi = "e1".repeat(16), cNo = "e2".repeat(16);
+  const cSi = "7a".repeat(16), cNo = "7b".repeat(16);   // chiavi non usate da altre sezioni
   nuovo(1, "Marta e Paolo Prova", cSi); nuovo(2, "Nino Senza", cNo);
   DB.experience = [id(1)];
   const voci = async pg => (await pg.locator(".nav-basso .schede button").allInnerTexts()).map(t => t.trim()).join(" | ");

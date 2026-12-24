@@ -17,7 +17,8 @@ inviti con la landing e le 6 domande. Per ora è una prova: la usa solo il profi
 **Database vero**: la 088 è **da applicare con l'ok di Stefano**, e poi l'interruttore da accendere per il profilo admin.
 **Confronto del 24 dicembre 2026**: colonne, regole RLS e logica delle funzioni del database vero sono uguali al repository fino alla 087
 (nel registro mancano 016-018, 041-044 e 068, ma ci sono). Oltre all'admin, altri 2 profili hanno già un telefono collegato.
-**Test**: sezione 170 nuova e controlli «088» in `tests_rls.sql`. Anteprime `170-experience-light/dark.png`, `170-firma-light.png`.
+**Test**: sezione 170 nuova e controlli «088» in `tests_rls.sql`. Nel giro completo del 24 dicembre fallisce il controllo «153: 0% a 0 VP
+e sotto la prima soglia»: fallisce uguale anche prima di questa fase, i dati della versione di prova cambiano con la data. Da sistemare a parte. Anteprime `170-experience-light/dark.png`, `170-firma-light.png`.
 **Per tornare indietro**: Revert della PR; `088_experience_interruttore_togli.sql` toglie la parte del database.
 
 ## «Come lo conosci?», Dettaglio e note nella scheda del cliente (19 dicembre 2026, punto 2 di Stefano, app v201, database non toccato)
