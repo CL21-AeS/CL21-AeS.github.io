@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<!-- Experience: la pagina di chi riceve l'invito (piano in growup-team/EXPERIENCE.md).
+     Sta sullo stesso sito dell'app: il browser esegue solo il codice di questa cartella e non si collega a niente
+     (connect-src 'none' finché le risposte non si salvano, fase 4). Niente service worker, niente librerie. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Un invito personale</title>
+<meta name="description" content="Un invito personale: 6 domande, circa 3 minuti.">
+<!-- Anteprima del link su WhatsApp e Telegram: uguale per tutti, senza nomi -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Le piccole scelte. Il grande valore.">
+<meta property="og:description" content="Un invito personale: 6 domande, circa 3 minuti.">
+<meta property="og:url" content="https://cl21-aes.github.io/invito/">
+<meta property="og:image" content="https://cl21-aes.github.io/invito/img/anteprima.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Le piccole scelte. Il grande valore.">
+<meta property="og:locale" content="it_IT">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f8f6f0">
+<link rel="icon" href="img/icona.svg" type="image/svg+xml">
+<link rel="stylesheet" href="invito.css">
+</head>
+<body>
+<p class="prova">Versione di prova</p>
+<div id="pagina"></div>
+<noscript><p class="senza-js">Questo invito non è disponibile. Chiedi un nuovo link a chi te l'ha mandato.</p></noscript>
+<script src="invito.js"></script>
+</body>
+</html>
