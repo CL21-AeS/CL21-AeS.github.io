@@ -219,6 +219,8 @@ Nel progetto: **SQL Editor → New query**. Incolla e lancia, **in quest'ordine*
      `supabase/092_experience_notifica_togli.sql`
 41ʝ. `supabase/093_experience_scheda.sql` — Experience, la scheda: le risposte si leggono (solo il proprietario) e `experience_unisci`. Per
      toglierla: `supabase/093_experience_scheda_togli.sql`
+41ʞ. `supabase/094_experience_a_se.sql` — Experience a sé: le sue persone in `experience_persone`, separate dalla Lista; inviti, risposte e
+     funzioni puntano lì; la pulizia dei 24 mesi le comprende. Per toglierla: `supabase/094_experience_a_se_togli.sql`
 41n. `supabase/055b_contatti_cron.sql` — l'attività pianificata della cancellazione, ogni notte (solo su Supabase, come la 050b)
 42. `supabase/010_etichette.sql` — le soglie delle etichette del gruppo (Non aggiorna, Contatti / Piani / VP sotto soglia)
 20. `supabase/006b_chiusura_pianificata.sql` — non serve più: dal 4 dicembre 2026 non c'è un termine del giorno 5 (075b la ferma)

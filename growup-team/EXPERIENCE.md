@@ -3,6 +3,18 @@
 Il Partner invita una persona a una landing con 6 domande e segue l'invito dall'app. **Versione di prova: solo per il profilo di
 Stefano e Alessia, tra loro, con dati inventati. Nessun prospect vero finché non è fatto il rilascio (fase 9).**
 
+## Experience a sé (scelta di Stefano, 24 dicembre 2026, dopo la fase 8)
+
+**In questa fase Experience resta separata dal resto dell'app.** Chi si invita e chi arriva dal link girato sta solo in Experience: niente
+Lista, niente passi, niente contatti della settimana, niente 30 nomi, niente numeri per l'upline, niente agenda. Le risposte, e più avanti i
+**suggerimenti su come muoversi con il prospect** (testi di Stefano), stanno nella pagina della persona **dentro Experience**. Come integrare
+tutto con la Lista e il resto dell'app si studia dopo: **non anticiparlo**. Dove più sotto si legge «Lista», per Experience vale questo:
+- le persone stanno in `experience_persone` (094); l'elenco «Le persone» le mostra tutte con il loro stato, «Fatto» toglie solo da «Persone nuove»;
+- il numero già presente e il nome già presente si cercano solo tra le persone di Experience;
+- mandare l'invito segna solo la data;
+- «È una persona che ho già qui» unisce due persone di Experience; «Togli da Experience» cancella persona, invito, risposte e consenso;
+- dopo 24 mesi senza novità la persona si cancella da sola (`pulisci_contatti_scaduti`), con l'avviso 30 giorni prima.
+
 ## Le fasi (una PR ciascuna, la unisce Stefano; prima di ogni migrazione sul database vero serve il suo ok)
 
 | Fase | Cosa | Stato |
@@ -15,6 +27,9 @@ Stefano e Alessia, tra loro, con dati inventati. Nessun prospect vero finché no
 | 6 | Notifica «persona nuova» (092): parte entro 5 minuti; più persone insieme, una notifica sola | fatta (24 dicembre 2026) |
 | 7 | Scheda della persona (093): da quale invito, consenso, «Le sue risposte», unione, «‹ Experience» | fatta (24 dicembre 2026) |
 | 8 | Controllo finale: sicurezza, motore di Safari, database vero in locale (fatti il 24 dicembre 2026). Resta il collaudo dai telefoni, qui sotto | in parte |
+| 8b | Experience a sé (094): persone separate dalla Lista, pagina della persona in Experience | fatta (24 dicembre 2026) |
+| — | Suggerimenti su come muoversi, nella pagina della persona, sopra le risposte | da decidere con Stefano |
+| — | Integrazione con il resto dell'app | da studiare dopo |
 | 9 | Rilascio agli altri | **NON adesso** |
 
 ## Decisioni di Stefano
@@ -91,9 +106,9 @@ Il telefono con l'app riconosce i propri inviti e mostra solo l'anteprima: per f
 - [ ] Laura, stesso link da un altro posto: non vede Massimo, senza consenso non va avanti, lascia i contatti e risponde.
 - [ ] La notifica entro 5 minuti su Android e su iPhone; il tocco apre Experience.
 - [ ] Persone nuove: «Fatto», la scheda, «Le sue risposte», «Apri Massimo», «‹ Experience», Indietro del telefono.
-- [ ] Il numero di Laura scritto da un terzo posto: «Il numero è già nella tua Lista…» e la scheda non cambia.
+- [ ] Il numero di Laura scritto da un terzo posto: «Il numero è già in Experience…» e la scheda non cambia.
 - [ ] Unione con una scheda inventata (non si annulla). «L'ho aperto io».
-- [ ] Alla fine: togliere dalla Lista i nomi di prova (spariscono inviti, risposte e consensi).
+- [ ] La Lista e i contatti della settimana non cambiano. Alla fine: «Togli da Experience» per i nomi di prova.
 
 ## Da fare prima del rilascio (fase 9)
 
@@ -101,7 +116,7 @@ Il telefono con l'app riconosce i propri inviti e mostra solo l'anteprima: per f
 - [ ] Email per la privacy; informativa della landing con i titolari; `PRIVACY.md` (dati, scopo, tempi: 24 mesi dall'ultima cosa fatta).
 - [ ] Testo definitivo del consenso (nuova versione: vedi sopra) e testo per il primo telefono, che oggi è solo un avviso senza casella.
 - [ ] Chi è il titolare quando invita un altro Partner: lui, Stefano e Alessia, o insieme.
-- [ ] Come si risponde a chi chiede di vedere o cancellare i propri dati (oggi: il Partner la toglie dalla Lista).
+- [ ] Come si risponde a chi chiede di vedere o cancellare i propri dati (oggi: il Partner tocca «Togli da Experience»).
 - [ ] Se la pagina debba dichiarare lo scopo commerciale (codice del consumo e regole Amway).
 - [ ] Le foto originali e il diritto di pubblicarle.
 
