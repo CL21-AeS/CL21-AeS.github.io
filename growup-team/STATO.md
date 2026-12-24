@@ -4,6 +4,15 @@ Ultimo aggiornamento: 24 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## Experience, fase 6: la notifica «persona nuova» (24 dicembre 2026, app v206, migrazione 092)
+
+Quando qualcuno entra dal link girato, sul telefono di chi ha invitato arriva «Growup · Experience» / «Una persona nuova è arrivata da un
+tuo invito.», senza nomi, entro 5 minuti. Il tocco apre Experience. Più persone prima dello stesso giro: una notifica sola. Niente
+notifica quando qualcuno finisce le domande (scelta di Stefano). `avvisa()` non si tocca.
+**Database vero**: la 092 è **da applicare con l'ok di Stefano**; si può applicare prima o dopo l'unione.
+**Test**: sezione 175 nuova e controlli «092» in `tests_rls.sql`.
+**Per tornare indietro**: `092_experience_notifica_togli.sql`, poi Revert della PR.
+
 ## Experience, fase 5: il link girato (24 dicembre 2026, app v205, migrazione 091)
 
 Chi apre l'invito da un altro telefono scrive nome e almeno un contatto, spunta il consenso e risponde alle stesse 6 domande. Entra nella

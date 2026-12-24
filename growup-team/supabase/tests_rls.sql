@@ -3749,6 +3749,46 @@ begin
     delete from public.experience_impostazioni;
   end;
 
+  -- ---- 092: Experience, la notifica «persona nuova» ----
+  declare
+    i1 uuid; k text; ch text; n int; ok constant jsonb := '{"stato":"ok"}'; r1 constant jsonb := '[[0],[0],[0],[0],[0],[0]]';
+  begin
+    execute 'reset role';
+    insert into public.experience_impostazioni (partner_id, attiva) values (a, true);
+    delete from public.notifiche_eventi where partner_id = a;
+    insert into public.notifiche_telefoni (partner_id, endpoint, p256dh, auth) values (a, 'https://fcm.googleapis.com/fcm/send/prova-a92', 'k', 'a');
+    perform growup_test.come(u5);
+    i1 := public.experience_crea(null, 'Massimo Prova', 'Anna'); select codice into k from public.experience_inviti where id = i1;
+    perform growup_test.come(null);
+    perform public.experience_apri(k, repeat('1a', 16)); perform public.experience_rispondi(k, repeat('1a', 16), r1, 1);
+    execute 'reset role';
+    perform growup_test.ok(not exists (select 1 from public.notifiche_eventi where partner_id = a), '092: aprire e finire le domande non manda notifiche');
+    perform growup_test.come(null);
+    perform growup_test.ok(public.experience_entra(k, repeat('2b', 16), 'Laura Segreta', '3330000920', '@laura', true, 1) = ok, '092: Laura entra');
+    execute 'reset role';
+    select chiave into ch from public.notifiche_eventi where partner_id = a;
+    perform growup_test.ok((select count(*) = 1 and bool_and(titolo = 'Growup · Experience' and corpo = 'Una persona nuova è arrivata da un tuo invito.' and url = './?apri=experience')
+                              from public.notifiche_eventi where partner_id = a), '092: un avviso, con titolo e indirizzo di Experience');
+    perform growup_test.ok((select count(*) = 1 and bool_and(q.titolo = 'Growup · Experience' and q.url = './?apri=experience' and row_to_json(q)::text !~* 'laura|massimo|anna|0920')
+                              from public.notifiche_da_inviare(now()) q where q.chiave = 'evento-' || ch), '092: parte al prossimo giro, solo al telefono di A e senza nomi');
+    -- altre persone prima del giro: resta uno; dopo l'invio ne nasce un altro
+    perform growup_test.come(null); perform public.experience_entra(k, repeat('3c', 16), 'Due', null, '@due', true, 1); perform public.experience_rispondi(k, repeat('3c', 16), r1, 1);
+    execute 'reset role'; perform growup_test.ok((select count(*) from public.notifiche_eventi where partner_id = a) = 1, '092: due persone prima del giro, una notifica sola');
+    perform public.notifiche_segna(a, 'evento-' || ch);
+    perform growup_test.ok(not exists (select 1 from public.notifiche_da_inviare(now()) q where q.chiave = 'evento-' || ch), '092: inviata una volta sola');
+    perform growup_test.come(null); perform public.experience_entra(k, repeat('4d', 16), 'Tre', null, '@tre', true, 1);
+    execute 'reset role'; perform growup_test.ok((select count(*) from public.notifiche_eventi where partner_id = a) = 2, '092: chi arriva dopo l''invio fa partire una notifica nuova');
+    -- se l'avviso non si può scrivere, chi lascia i contatti entra lo stesso
+    update public.notifiche_eventi set creato_il = now() - interval '1 hour' where partner_id = a;
+    alter table public.notifiche_eventi add constraint prova92 check (chiave not like 'experience-%') not valid;
+    perform growup_test.come(null); perform growup_test.ok(public.experience_entra(k, repeat('5e', 16), 'Quattro', null, '@quattro', true, 1) = ok, '092: un errore nell''avviso non ferma chi entra');
+    execute 'reset role'; alter table public.notifiche_eventi drop constraint prova92;
+    perform growup_test.ok((select count(*) from public.notifiche_eventi where partner_id = a) = 2, '092: (in quel caso l''avviso non c''è)');
+    perform growup_test.come(u5); perform growup_test.deve_fallire('select public.experience_avvisa()', '092: dal telefono non si chiama');
+    execute 'reset role'; delete from public.persone where proprietario = a and nome in ('Massimo Prova', 'Laura Segreta', 'Due', 'Tre', 'Quattro');
+    delete from public.notifiche_telefoni where endpoint like '%prova-a92'; delete from public.experience_impostazioni;
+  end;
+
   -- ---- Nessuna tabella senza RLS ----
   execute 'reset role';
   perform growup_test.ok(not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity),

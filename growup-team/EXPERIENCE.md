@@ -12,7 +12,7 @@ Stefano e Alessia, tra loro, con dati inventati. Nessun prospect vero finché no
 | 3 | Creare l'invito (089): nome, doppioni, QR e link, condivisione, altri dettagli, «da inviare» / «inviato». Il link di un invito vero dice ancora «non è disponibile»: si collega nella fase 4 | fatta (24 dicembre 2026) |
 | 4 | Il primo telefono (090): saluto, ripresa, risposte salvate, «aperto» / «domande finite», 24 mesi, «L'ho aperto io». | fatta (24 dicembre 2026) |
 | 5 | Il link girato (091): contatti, consenso, doppioni per numero, limiti, «Persone nuove», numero sulla barra | fatta (24 dicembre 2026) |
-| 6 | Notifica «persona nuova» (092) | da fare |
+| 6 | Notifica «persona nuova» (092): parte entro 5 minuti; più persone insieme, una notifica sola | fatta (24 dicembre 2026) |
 | 7 | Scheda della persona (093): da quale invito, consenso, «Le sue risposte», unione, «‹ Experience» | da fare |
 | 8 | Controllo finale: sicurezza, Android e iPhone, chiaro e scuro, 360 px | da fare |
 | 9 | Rilascio agli altri | **NON adesso** |
