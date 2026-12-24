@@ -14,7 +14,7 @@ le risposte partono solo con «Concludi». Nell'app l'invito diventa «Aperto» 
 - **Le risposte si salvano ma nell'app non si leggono ancora** (fase 7).
 - **Database** (090): `experience_risposte`, due colonne in `experience_inviti`, due funzioni per la landing (solo `anon`), una per «L'ho
   aperto io». Cambia una sola funzione di prima, `contatti_scadenze` (055): anche aver risposto conta nei 24 mesi.
-**Database vero**: la 090 è **da applicare con l'ok di Stefano**, prima di unire la PR (senza, i link non si aprono).
+**Database vero**: 090 applicata il 24 dicembre 2026 con l'ok di Stefano.
 **Test**: sezione 173 nuova (171 adattata) e controlli «090» in `tests_rls.sql`. Anteprime `173-*.png`.
 **Per tornare indietro**: Revert della PR, poi `090_experience_risposte_togli.sql`.
 
