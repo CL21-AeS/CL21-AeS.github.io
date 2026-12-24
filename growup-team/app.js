@@ -1384,6 +1384,8 @@ function apriDaAvviso(tipo, id){
   if(tipo === "incontro" && percorsoAttivo()){
     st.vista = "io"; st.sezIo = "giorno"; st.personaId = null; st.percorsoFase = "sponsor"; st.scorriA = ".percorso-partenza"; return;
   }
+  /* 092: una persona nuova da un invito di Experience */
+  if(tipo === "experience" && st.experience){ st.vista = "experience"; st.personaId = null; return; }
   if(["contatto", "cliente", "persona"].includes(tipo) && /^[0-9a-f-]{36}$/.test(id || "")){
     const p = (st.persone || []).find(x => x.id === id && (!x.proprietario || x.proprietario === st.profilo.id));
     if(p){ st.personaDa = null; st.vista = "persone"; st.sezPersone = p.esito === "cliente" ? "clienti" : "lista"; st.personaId = p.id; return; }

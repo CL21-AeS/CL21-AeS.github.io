@@ -13848,6 +13848,24 @@ const controllaModello = async (pg, chi, vp) => {
   delete DB.experience; delete DB.expInviti; delete DB.expRisposte; DB.partners = DB.partners.filter(x => x.id !== pid); DB.persone = DB.persone.filter(x => x.proprietario !== pid);
 }
 
+// 175. Experience, fase 6 (24 dicembre 2026, 092): il tocco sulla notifica «persona nuova» apre Experience; per chi non è abilitato
+//      (o se l'interruttore è stato spento) si apre Oggi. L'indirizzo si ripulisce.
+{
+  const id = k => "a1750000-0000-4000-8000-0000000000" + String(k).padStart(2, "0"), pid = id(1), no = id(2), ora = "2026-12-01T09:00:00.000Z", n0 = errori.length;
+  [[pid, "7f", "EX175X", "7175001"], [no, "8a", "EX175Y", "7175002"]].forEach(([i, c, inv, cod]) => DB.partners.push({ id:i, nome:"Marta Prova", sponsor_id:"R", stato:"attivo", codice_invito:inv, codice_amway:cod, chiave:c.repeat(16),
+    privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-10T09:00:00.000Z", data_iscrizione:"2025-01-10" }));
+  DB.persone = DB.persone || []; DB.experience = [pid]; DB.expInviti = []; DB.expRisposte = [{ id:id(30), proprietario:pid, persona_id:id(12), invito_id:null, girato:true, nome_scritto:"Laura", contatto_scritto:null, social_scritto:"@laura", gia_in_lista:false, visto_il:null, finito_il:null, creato_il:ora }];
+  DB.persone.push({ id:id(12), proprietario:pid, nome:"Laura", social:"@laura", fase:"lista", esito:null, creato_il:ora });
+  for(const [chiave, titolo] of [["7f", "Experience"], ["8a", "Ciao Marta"]]){
+    ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "?apri=experience#chiave=" + chiave.repeat(16))); await page.locator(".nav-basso").waitFor(); await page.waitForTimeout(200);
+    check((await page.locator(".testata h1").innerText()) === titolo && !/apri=/.test(page.url()), `175: il tocco sulla notifica apre «${titolo}» (${await page.locator(".testata h1").innerText()})`);
+    if(titolo === "Experience") check(await page.locator(".nuova-exp", { hasText:"Laura" }).isVisible(), "175: con la persona nuova in cima");
+    await ctx.close();
+  }
+  const e = errori.slice(n0); check(!e.length, "175: nessun errore nella pagina (" + e.slice(0, 2).join(" | ") + ")");
+  delete DB.experience; delete DB.expInviti; delete DB.expRisposte; DB.partners = DB.partners.filter(x => x.id !== pid && x.id !== no); DB.persone = DB.persone.filter(x => x.proprietario !== pid);
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }
