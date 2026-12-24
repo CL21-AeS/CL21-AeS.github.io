@@ -13939,6 +13939,35 @@ const controllaModello = async (pg, chi, vp) => {
   delete DB.experience; delete DB.expPersone; delete DB.expInviti; delete DB.expRisposte; DB.partners = DB.partners.filter(x => x.id !== pid); DB.persone = DB.persone.filter(x => x.proprietario !== pid);
 }
 
+// 177. Experience, «Come muoverti» (24 dicembre 2026): i suggerimenti dalle risposte, con i testi approvati da Stefano. Tre righe brevi
+//      sopra «Le sue risposte», solo per chi ha finito le domande; ogni scelta ha il suo testo; niente salute né guadagni.
+{
+  const id = k => "a1770000-0000-4000-8000-0000000000" + String(k).padStart(2, "0"), pid = id(1), chiave = "ac".repeat(16), ora = "2026-12-01T09:00:00.000Z", n0 = errori.length;
+  check(!DB.partners.some(p => p.chiave === chiave), "177: la chiave del test non è di nessun altro");
+  DB.partners.push({ id:pid, nome:"Marta Prova", sponsor_id:"R", stato:"attivo", codice_invito:"EX177X", codice_amway:"7177001", chiave, privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-10T09:00:00.000Z", data_iscrizione:"2025-01-10" });
+  DB.experience = [pid]; DB.expInviti = []; const ris = (k, persona, risposte, h, extra) => Object.assign({ id:id(k), proprietario:pid, persona_id:id(persona), invito_id:null, girato:true, nome_scritto:"x", visto_il:ora, consenso_il:ora, creato_il:ora, finito_il:`2026-12-24T${h}:00:00.000Z`, versione:1, risposte }, extra);
+  DB.expPersone = ["Casa", "Tanti", "Senza", "Due Volte"].map((nome, k) => ({ id:id(10 + k), proprietario:pid, nome, creato_il:ora, aggiornato_il:ora }));
+  DB.expRisposte = [ris(30, 10, [[1], [2], [3], [0], [0], [1]], 10), ris(31, 11, [[0], [0, 5], [0, 1, 3], [2], [3], [3]], 10), ris(32, 12, null, 10, { finito_il:null }), ris(33, 13, [[0], [1], [1], [3], [1], [0]], 10), ris(34, 13, [[0], [3], [0], [1], [2], [2]], 12)];
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + chiave)); await page.click(".nav-basso [data-act=vista-experience]");
+  const vai = async nome => { if(await page.locator("[data-act=experience-elenco]").count()) await page.click("[data-act=experience-elenco]"); await page.locator(".le-persone-exp button", { hasText:nome }).click(); return (await page.locator(".suggerimenti-exp p").allInnerTexts()).join(" | "); };
+  const a = await vai("Casa");
+  check(a === "Da cosa partire. Cura della casa: chiedi cosa usa per le pulizie e cosa non la convince. Proponi un prodotto solo. | Come parlarne. Parla di costo per utilizzo, non solo di prezzo. | Il prossimo passo. Prima la prova. Risentitevi dopo che l'ha usato e riparti da com'è andata.", "177: l'esempio approvato da Stefano, parola per parola (" + a + ")");
+  check(await page.evaluate(() => { const s = document.querySelector(".suggerimenti-exp").getBoundingClientRect(), r = document.querySelector(".risposte-exp").getBoundingClientRect(); return s.bottom <= r.top && document.documentElement.scrollWidth <= 360; }), "177: sopra le risposte, dentro i 360 px");
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120); await page.screenshot({ path:S + `/e2e/177-come-muoverti-${tema}.png` }); } await page.emulateMedia({ colorScheme:"light" });
+  const b = await vai("Tanti");
+  check(b === "Da cosa partire. Ha scelto più ambiti: chiedi da quale vorrebbe iniziare. Guardate insieme cosa compra in un mese. | Come parlarne. Racconta un dettaglio concreto di come è fatto il prodotto. Di' quanto dura una confezione. Ragiona già sui numeri: portali. | Il prossimo passo. Proponi un giorno e un'ora, entro un paio di giorni.", "177: più ambiti e due cose che contano (" + b + ")");
+  check(await vai("Senza") === "", "177: senza risposte niente suggerimenti");
+  const d = await vai("Due Volte"); check(d.includes("Nutrizione e benessere: chiedi come si prende cura di sé ogni giorno.") && d.includes("Parti da un prodotto che sta per finire.") && !d.includes("Bellezza"), "177: se ha risposto due volte valgono le ultime (" + d + ")");
+  // ogni combinazione ha tre righe con un testo; una versione sconosciuta o risposte rovinate non fanno danni
+  const tutte = await page.evaluate(() => { const f = window.GROWUP_TEST.suggerimentiExp, out = new Set(); let male = 0;
+    for(let c = 0; c < 4; c++) for(let k = 0; k < 6; k++) for(let k2 = k; k2 < 6; k2++) for(let e = 0; e < 4; e++) for(let g = 0; g < 4; g++) for(let h = 0; h < 4; h++){ const l = f({ versione:1, risposte:[[0], k === k2 ? [k] : [k, k2], [c], [e], [g], [h]] }); if(l.length !== 3 || l.some(x => x[1].length < 15 || x[1].length > 190 || /undefined|null/.test(x[1]))) male++; l.forEach(x => out.add(x[1])); }
+    return { male, testo:[...out].join(" "), strane:[f({ versione:9, risposte:[[0]] }), f(null), f({ versione:1, risposte:null }), f({ versione:1, risposte:[[9], [9], [9], [9], [9], [9]] })].map(x => x.length).join() }; });
+  check(tutte.male === 0 && tutte.strane === "0,0,0,0", "177: tutte le combinazioni hanno le tre righe, quelle rovinate niente (" + tutte.male + " / " + tutte.strane + ")");
+  check(!/amway|guadagn|attività|business|reddito|salute|malatti|cura[a-z]* (il|la|le) (malatt|dolor)|dimagr/i.test(tutte.testo), "177: mai guadagni, attività o salute");
+  await ctx.close(); const e = errori.slice(n0); check(!e.length, "177: nessun errore nella pagina (" + e.slice(0, 2).join(" | ") + ")");
+  delete DB.experience; delete DB.expPersone; delete DB.expInviti; delete DB.expRisposte; DB.partners = DB.partners.filter(x => x.id !== pid);
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }

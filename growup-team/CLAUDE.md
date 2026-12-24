@@ -9,7 +9,8 @@
   profilo di Stefano e Alessia: il blocco sta nel database (`experience_abilitato`, 088), da controllare in ogni funzione nuova; per chi non
   è abilitato l'app resta identica. Risposte e contatti li vede solo il Partner. **Experience è a sé** (Stefano, 24 dicembre
   2026): le sue persone stanno in `experience_persone`, mai nella Lista, e niente di Experience compare o conta nel resto dell'app; l'integrazione
-  si studierà dopo, non anticiparla. I consigli sul prospect sono ammessi solo nella pagina della persona dentro Experience, e più avanti.
+  si studierà dopo, non anticiparla. I consigli sul prospect sono ammessi solo nella pagina della persona dentro Experience («Come
+  muoverti»), con i testi approvati da Stefano.
 - **Chi usa l'app oggi** (24 dicembre 2026): il profilo admin e altri 2 profili che hanno già un telefono collegato. Al 12 novembre 2026 era
   solo Stefano, e nessun partner aveva ancora fatto il primo ingresso:
   entreranno tutti più avanti, prima alcuni tester e poi tutti. Non servono passaggi, adattamenti o migrazioni per

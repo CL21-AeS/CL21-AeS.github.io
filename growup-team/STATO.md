@@ -4,6 +4,12 @@ Ultimo aggiornamento: 24 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## Experience, «Come muoverti» (24 dicembre 2026, testi di Stefano, app v210, database non toccato)
+
+Nella pagina della persona, sopra «Le sue risposte», tre righe ricavate dalle risposte: da cosa partire, come parlarne, il prossimo passo.
+Solo per chi ha finito le domande. I testi sono in `EXPERIENCE.md` e in `SUGGERIMENTI_EXP`. **Test**: sezione 177, con tutte le combinazioni.
+Anteprime `177-*.png`. **Per tornare indietro**: Revert della PR.
+
 ## Il messaggio di WhatsApp di Experience (24 dicembre 2026, scelta di Stefano, app v209, database non toccato)
 
 «Ciao, sono [firma]. Come d'accordo ti mando il link: 3 minuti, quando ti è comodo. [link]», per WhatsApp e Condividi; «Copia» copia solo il
