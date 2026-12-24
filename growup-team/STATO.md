@@ -14,7 +14,7 @@ QR e link si rivedono toccando la riga. Stati: «Da inviare», «Inviato» (gli 
   30 inviti al giorno. Tolta la persona, l'invito si cancella con lei.
 - **Il QR** si disegna sul telefono con `lib/qrcode-2.0.4.js` (MIT, non modificata), caricata solo quando serve.
 - **Il link di un invito vero** apre ancora «Questo invito non è disponibile»: si collega nella fase 4. Da non mandare a nessuno.
-**Database vero**: la 089 è **da applicare con l'ok di Stefano**, prima di unire la PR (senza, «Crea l'invito» dà errore).
+**Database vero**: 089 applicata il 24 dicembre 2026 con l'ok di Stefano.
 **Test**: sezione 172 nuova e controlli «089» in `tests_rls.sql`; il QR letto con un lettore indipendente. Anteprime `172-*.png`.
 **Per tornare indietro**: Revert della PR, poi `089_experience_inviti_togli.sql`.
 
