@@ -10,8 +10,8 @@ Stefano e Alessia, tra loro, con dati inventati. Nessun prospect vero finché no
 | 1 | Interruttore nel database (088), barra a 5 voci, sezione vuota, firma | fatta (24 dicembre 2026) |
 | 2 | Landing `invito/`, solo grafica e testi: non salva niente. Si guarda con `invito/#prova` (il primo telefono) e `invito/#prova-girato` | fatta (24 dicembre 2026) |
 | 3 | Creare l'invito (089): nome, doppioni, QR e link, condivisione, altri dettagli, «da inviare» / «inviato». Il link di un invito vero dice ancora «non è disponibile»: si collega nella fase 4 | fatta (24 dicembre 2026) |
-| 4 | Il primo telefono (090): saluto, ripresa, risposte salvate, «aperto» / «domande finite», 24 mesi, «L'ho aperto io». Da un altro telefono il link dice ancora «non è disponibile» (fase 5) | fatta (24 dicembre 2026) |
-| 5 | Il link girato (091): contatti, consenso, doppioni per numero, limiti, «Persone nuove», numero sulla barra | da fare |
+| 4 | Il primo telefono (090): saluto, ripresa, risposte salvate, «aperto» / «domande finite», 24 mesi, «L'ho aperto io». | fatta (24 dicembre 2026) |
+| 5 | Il link girato (091): contatti, consenso, doppioni per numero, limiti, «Persone nuove», numero sulla barra | fatta (24 dicembre 2026) |
 | 6 | Notifica «persona nuova» (092) | da fare |
 | 7 | Scheda della persona (093): da quale invito, consenso, «Le sue risposte», unione, «‹ Experience» | da fare |
 | 8 | Controllo finale: sicurezza, Android e iPhone, chiaro e scuro, 360 px | da fare |
@@ -41,10 +41,15 @@ Stefano e Alessia, tra loro, con dati inventati. Nessun prospect vero finché no
 - Ogni funzione controlla `experience_abilitato(proprietario)`: interruttore spento o profilo bloccato = niente inviti e link chiusi.
 - `invito/` è sullo stesso sito dell'app: niente sessione, niente chiavi `growup-team.*`, niente librerie esterne, niente service worker,
   CSP stretta, testi sempre come testo. L'app segna il telefono del Partner con una chiave a parte.
-- La CSP di `invito/` permette di collegarsi solo al progetto Supabase. La pagina usa solo `experience_apri` e `experience_rispondi`, senza
-  sessione.
+- La CSP di `invito/` permette di collegarsi solo al progetto Supabase. La pagina usa solo `experience_apri`, `experience_entra` e
+  `experience_rispondi`, senza sessione.
 - Sul telefono di chi risponde: `experience.invito.<codice>` (numero casuale, pagina, scelte; niente nomi). Sul telefono del Partner:
   `experience.miei` (codice, saluto e firma dei suoi inviti), scritta dall'app per l'anteprima e cancellata uscendo.
+- **Il testo del consenso, versione 1** (`CONSENSO` in `invito.js`, `consenso_versione` nel database): «Nome, contatti e risposte arrivano
+  solo a [firma], che ti ha fatto avere questo invito e vedrà da quale invito arrivi. Puoi chiedere di cancellarli quando vuoi.» e
+  «Acconsento a essere ricontattato/a da [firma].» Cambiando il testo si alza la versione, qui, nella pagina e in `experience_entra`; il
+  testo vecchio resta scritto qui.
+- Inviati i contatti il modulo non torna più: un numero scritto male non si corregge dalla pagina (il Partner ha comunque il social, se c'è).
 - Cambiando le domande della landing va cambiata la versione, lì (`VERSIONE`) e in `experience_risposte_valide`.
 - Per andare avanti serve almeno una scelta per domanda; alla 2 al massimo due (le altre si fermano).
 - Una persona ha un invito solo (`experience_crea` riapre quello che c'è). Condivisione annullata: non si segna niente.
@@ -56,7 +61,8 @@ Stefano e Alessia, tra loro, con dati inventati. Nessun prospect vero finché no
 - Link girato: «Hai ricevuto un invito da [firma]. Scrivi chi sei e inizia: sono 6 domande.» · «Il tuo nome» · «WhatsApp» · «Instagram o altro
   contatto social» · «Basta uno dei due contatti.» · «Nome, contatti e risposte arrivano solo a [firma], che ti ha fatto avere questo invito e
   vedrà da quale invito arrivi. Puoi chiedere di cancellarli quando vuoi.» · casella vuota «Acconsento a essere ricontattato/a da [firma].»
-- Errori: «Scrivi il tuo nome.» · «Lascia almeno un contatto.» · «Controlla il numero.» · «Per continuare serve il tuo consenso.»
+- Errori: «Scrivi il tuo nome.» · «Lascia almeno un contatto.» · «Controlla il numero.» · «Per continuare serve il tuo consenso.» ·
+  aggiunti nella fase 5: «Controlla i dati che hai scritto.» · «Non riesco a inviare. Controlla la connessione e riprova.»
 - Primo telefono, sotto «Inizia a scoprire»: «Il tuo nome e le tue risposte arrivano solo a [firma], che ti ha invitato.»
 - Non valido: «Questo invito non è disponibile. Chiedi un nuovo link a chi te l'ha mandato.» · senza rete aprendo: «Non riesco ad aprire l'invito. Controlla la
   connessione e riprova.» con «Riprova» (aggiunto nella fase 4) · troppi invii: «Per ora non è possibile

@@ -2239,8 +2239,10 @@ begin
     perform growup_test.ok(public.copia_dati()::text !~ 'prova_social|0000000001', '062: la copia dei dati non contiene contatto e social');
     execute 'reset role';
     perform growup_test.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                             where n.nspname = 'public' and (p.prosrc ~ '\msocial\M[^'']' or p.prosrc ~ '[^'']\mcontatto\M[^'']')),
-                           '062: nessuna funzione del database legge le colonne contatto o social');
+                             where n.nspname = 'public' and (p.prosrc ~ '\msocial\M[^'']' or p.prosrc ~ '[^'']\mcontatto\M[^'']')
+                               -- 091: experience_entra scrive i contatti di chi arriva dal link e confronta il numero; risponde solo con uno stato
+                               and p.proname <> 'experience_entra'),
+                           '062: nessuna funzione del database legge le colonne contatto o social (tranne experience_entra)');
     perform growup_test.come(u5);
     delete from public.persone where id = so;
   end;
@@ -3579,7 +3581,7 @@ begin
     perform growup_test.ok(x = '{"stato":"primo","saluto":"Massimo","firma":"Anna"}', '090: il primo telefono riceve saluto e firma');
     perform growup_test.ok(public.experience_apri(k, t1) = x, '090: riaprendo dallo stesso telefono, lo stesso');
     x := public.experience_apri(k, t2);
-    perform growup_test.ok(x = '{"stato":"altro","firma":"Anna"}' and x::text !~* 'massimo', '090: un altro telefono non riceve il nome');
+    perform growup_test.ok(x = '{"stato":"altro","firma":"Anna","entrato":false}' and x::text !~* 'massimo', '090: un altro telefono non riceve il nome');
     perform growup_test.ok(public.experience_rispondi(k, t2, buone, 1) = niente, '090: un altro telefono non risponde al suo posto');
     -- le risposte non possibili
     for j in select v::jsonb from unnest(array['[]', 'null', '{}', '[[1],[0,5],[0],[2],[3]]', '[[1],[0,5],[0],[2],[3],[]]', '[[4],[0],[0],[0],[0],[0]]', '[[0,1],[0],[0],[0],[0],[0]]',
@@ -3642,6 +3644,108 @@ begin
     update public.experience_risposte set finito_il = now() - interval '25 months' where persona_id = pe;
     perform public.pulisci_contatti_scaduti();
     perform growup_test.ok(not exists (select 1 from public.persone where id = pe) and not exists (select 1 from public.experience_risposte), '090: dopo 24 mesi spariscono la persona e le sue risposte');
+    delete from public.experience_impostazioni;
+  end;
+
+  -- ---- 091: Experience, il link girato ----
+  declare
+    i1 uuid; pe uuid; da uuid; la uuid; k text; t1 text := repeat('1a', 16); x jsonb; x_id uuid; fp text; n0 int;
+    r1 constant jsonb := '[[0],[0],[0],[0],[0],[0]]'; niente constant jsonb := '{"stato":"sconosciuto"}'; ok constant jsonb := '{"stato":"ok"}'; no constant jsonb := '{"stato":"non_valido"}';
+  begin
+    execute 'reset role';
+    -- le cifre: gli stessi casi e risultati di cifreTelefono in app.js (sezione 174 dei test)
+    perform growup_test.ok((select bool_and(public.experience_cifre(a1) = b1) from (values ('333 123 4567', '3331234567'), ('+39 333-1234567', '3331234567'), ('0039 (333) 123.45.67', '3331234567'),
+      ('+41 79 123 45 67', '0041791234567'), ('0041791234567', '0041791234567'), ('12345', ''), ('', ''), ('ciao', ''), ('02 1234567', '021234567'), ('39 333 1234567', '393331234567')) q(a1, b1))
+      and public.experience_cifre(null) = '', '091: le cifre di un numero come nell''app');
+    insert into public.experience_impostazioni (partner_id, attiva) values (a, true);
+    perform growup_test.come(u5);
+    insert into public.persone (nome, contatto, social, note) values ('Davide Prova', '333 000 0910', '@davide', 'nota mia') returning id into da;
+    i1 := public.experience_crea(null, 'Massimo Prova', 'Anna'); select persona_id, codice into pe, k from public.experience_inviti where id = i1;
+    execute 'reset role'; insert into public.persone (proprietario, nome, contatto) values (b, 'Di B', '3330000911');
+    select count(*) into n0 from public.activities;
+    perform growup_test.come(null);
+    fp := repeat('2b', 16);
+    perform growup_test.ok(public.experience_entra(k, fp, 'Laura', null, '@laura', true, 1) = niente, '091: prima che qualcuno apra non si entra');
+    perform public.experience_apri(k, t1);
+    perform growup_test.ok(public.experience_entra(k, t1, 'Laura', null, '@laura', true, 1) = niente, '091: il primo telefono non passa da qui');
+    perform growup_test.ok(public.experience_apri(k, fp) = '{"stato":"altro","firma":"Anna","entrato":false}', '091: un altro telefono, non ancora entrato');
+    perform growup_test.ok(public.experience_rispondi(k, fp, r1, 1) = niente, '091: senza lasciare i contatti non si risponde');
+    -- quello che manca o non va
+    perform growup_test.ok(public.experience_entra(k, fp, '  ', '3330000912', null, true, 1) = no and public.experience_entra(k, fp, 'Laura', '', ' ', true, 1) = no
+      and public.experience_entra(k, fp, 'Laura', '3330000912', null, false, 1) = no and public.experience_entra(k, fp, 'Laura', '3330000912', null, null, 1) = no
+      and public.experience_entra(k, fp, 'Laura', '3330000912', null, true, 2) = no and public.experience_entra(k, fp, 'Laura', '12ab', null, true, 1) = no
+      and public.experience_entra(k, fp, 'Laura', '123', '@laura', true, 1) = no and public.experience_entra(k, fp, repeat('x', 81), '3330000912', null, true, 1) = no
+      and public.experience_entra(k, fp, 'Laura', null, repeat('x', 81), true, 1) = no and public.experience_entra(k, fp, E'\u200B', '3330000912', null, true, 1) = no,
+      '091: servono nome, un contatto valido e il consenso, nelle misure giuste');
+    execute 'reset role'; perform growup_test.ok(not exists (select 1 from public.experience_risposte where invito_id = i1), '091: niente di tutto questo si salva'); perform growup_test.come(null);
+    -- Laura entra: persona nuova
+    perform growup_test.ok(public.experience_entra(k, fp, E'  Laura \n <b>Bianchi</b>\u202E ', '+39 333 000 0912', '@laura', true, 1) = ok, '091: Laura entra');
+    perform growup_test.ok(public.experience_entra(k, fp, 'Altro Nome', '3339999999', null, true, 1) = ok, '091: la stessa richiesta due volte risponde uguale');
+    perform growup_test.ok(public.experience_apri(k, fp) = '{"stato":"altro","firma":"Anna","entrato":true}', '091: riaprendo è già entrata, senza dati salvati');
+    execute 'reset role';
+    select persona_id into la from public.experience_risposte where invito_id = i1 and girato;
+    perform growup_test.ok((select nome = 'Laura <b>Bianchi</b>' and contatto = '+39 333 000 0912' and social = '@laura' and fase = 'lista' and proprietario = a from public.persone where id = la)
+      and (select count(*) from public.persone where proprietario = a and nome ilike '%laura%') = 1 and not exists (select 1 from public.persone where nome = 'Altro Nome'), '091: una persona sola, nella Lista di A, «In lista», con il testo ripulito dagli invisibili');
+    perform growup_test.ok((select girato and not gia_in_lista and consenso_il is not null and consenso_versione = 1 and visto_il is null and finito_il is null from public.experience_risposte where persona_id = la),
+      '091: con data e versione del consenso');
+    perform growup_test.ok((select count(*) from public.activities) = n0 and not exists (select 1 from public.passi where persona_id = la), '091: non segna nessun contatto');
+    -- il numero di Davide, scritto da un altro: la stessa risposta, la scheda non cambia
+    perform growup_test.come(null);
+    x := public.experience_entra(k, repeat('3c', 16), 'Finto Davide', '0039 333.000.0910', '@finto', true, 1);
+    perform growup_test.ok(x = ok, '091: con un numero già in Lista la risposta è identica');
+    -- il numero di una persona di B non si riconosce (altra Lista)
+    perform growup_test.ok(public.experience_entra(k, repeat('4d', 16), 'Di Fuori', '3330000911', null, true, 1) = ok, '091: un numero della Lista di un altro Partner non si riconosce');
+    execute 'reset role';
+    perform growup_test.ok((select nome = 'Davide Prova' and contatto = '333 000 0910' and social = '@davide' and note = 'nota mia' from public.persone where id = da), '091: la scheda di Davide non cambia');
+    perform growup_test.ok((select gia_in_lista and nome_scritto = 'Finto Davide' and social_scritto = '@finto' from public.experience_risposte where persona_id = da), '091: quello che ha scritto resta da mostrare ad A');
+    perform growup_test.ok((select count(*) from public.persone where proprietario = b and nome = 'Di Fuori') = 0 and (select count(*) from public.persone where proprietario = a and nome = 'Di Fuori') = 1, '091: e B non se ne accorge');
+    -- Laura risponde
+    perform growup_test.come(null);
+    perform growup_test.ok(public.experience_rispondi(k, fp, r1, 1) = ok, '091: Laura risponde alle domande');
+    for n in 2..5 loop perform public.experience_rispondi(k, fp, r1, 1); end loop;
+    perform growup_test.ok(public.experience_rispondi(k, fp, r1, 1) = '{"stato":"limite"}', '091: anche per lei al massimo 5 invii');
+    -- il limite: 5 l'ora per link (ne sono entrati 3)
+    perform public.experience_entra(k, repeat('5e', 16), 'Q', null, '@q', true, 1); perform public.experience_entra(k, repeat('6f', 16), 'R', null, '@r', true, 1);
+    perform growup_test.ok(public.experience_entra(k, repeat('70', 16), 'S', null, '@s', true, 1) = '{"stato":"limite"}', '091: al massimo 5 persone l''ora per link');
+    execute 'reset role'; update public.experience_risposte set creato_il = now() - interval '2 hours' where girato;
+    for n in 1..15 loop
+      insert into public.persone (proprietario, nome) values (a, 'Tanti ' || n) returning id into x_id;
+      insert into public.experience_risposte (proprietario, persona_id, invito_id, telefono_hash, girato, nome_scritto, consenso_il, consenso_versione, creato_il) values (a, x_id, i1, 'h' || n, true, 'T', now(), 1, now() - interval '3 days');
+    end loop;
+    perform growup_test.come(null); perform growup_test.ok(public.experience_entra(k, repeat('70', 16), 'S', null, '@s', true, 1) = '{"stato":"limite"}', '091: al massimo 20 persone per link');
+    execute 'reset role'; delete from public.persone where nome like 'Tanti %';
+    for n in 1..25 loop
+      insert into public.persone (proprietario, nome) values (a, 'Tanti ' || n) returning id into x_id;
+      insert into public.experience_risposte (proprietario, persona_id, invito_id, telefono_hash, girato, nome_scritto, consenso_il, consenso_versione, creato_il) values (a, x_id, null, 'g' || n, true, 'T', now(), 1, now() - interval '2 hours');
+    end loop;
+    perform growup_test.come(null); perform growup_test.ok(public.experience_entra(k, repeat('70', 16), 'S', null, '@s', true, 1) = '{"stato":"limite"}', '091: al massimo 30 persone al giorno per Partner');
+    execute 'reset role'; delete from public.persone where nome like 'Tanti %';
+    -- chi vede, «Fatto», «L'ho aperto io»
+    insert into public.experience_impostazioni (partner_id, attiva) values (r, true);
+    perform growup_test.come(u6);
+    perform growup_test.ok(growup_test.righe('select id from public.experience_risposte') = 0 and not exists (select 1 from public.persone where id = la), '091: l''admin e upline non vede né le righe né Laura');
+    perform growup_test.ok(public.copia_dati()::text !~ 'Laura|@laura|0912', '091: Laura non va nella copia dei dati');
+    execute 'reset role'; select id into x_id from public.experience_risposte where persona_id = la;
+    perform growup_test.come(u6); perform growup_test.deve_fallire(format('select public.experience_visto(%L)', x_id), '091: né segna «Fatto»');
+    perform growup_test.come(u5); perform public.experience_visto(x_id);
+    perform growup_test.ok((select visto_il is not null and nome_scritto is not null from public.experience_risposte where id = x_id), '091: A segna «Fatto»');
+    perform growup_test.deve_fallire(format('update public.experience_risposte set nome_scritto = ''x'' where id = %L', x_id), '091: quello che è stato scritto non si cambia');
+    perform growup_test.deve_fallire('select telefono_hash from public.experience_risposte', '091: l''impronta del telefono non si legge');
+    perform public.experience_riapri(i1);
+    perform growup_test.come(null);
+    perform growup_test.ok(public.experience_apri(k, fp)->>'stato' = 'altro', '091: dopo «L''ho aperto io» Laura non diventa il primo telefono');
+    perform growup_test.ok(public.experience_apri(k, t1)->>'stato' = 'primo', '091: e il posto è di chi apre adesso');
+    perform growup_test.deve_fallire(format('select public.experience_visto(%L)', x_id), '091: anon non segna «Fatto»');
+    perform growup_test.deve_fallire('select public.experience_cifre(''333'')', '091: anon non chiama le funzioni interne');
+    -- interruttore spento; tolto Massimo, Laura resta con le sue risposte; tolta Laura spariscono
+    execute 'reset role'; update public.experience_impostazioni set attiva = false where partner_id = a;
+    perform growup_test.come(null); perform growup_test.ok(public.experience_entra(k, repeat('70', 16), 'S', null, '@s', true, 1) = niente, '091: interruttore spento, non si entra');
+    execute 'reset role'; update public.experience_impostazioni set attiva = true where partner_id = a;
+    perform growup_test.come(u5); delete from public.persone where id = pe;
+    perform growup_test.ok((select invito_id is null and finito_il is not null and consenso_il is not null from public.experience_risposte where id = x_id), '091: tolto Massimo, Laura resta con il suo consenso');
+    delete from public.persone where id = la;
+    perform growup_test.ok(not exists (select 1 from public.experience_risposte where id = x_id), '091: tolta Laura spariscono le sue risposte');
+    execute 'reset role'; delete from public.persone where proprietario in (a, b) and nome in ('Davide Prova', 'Di Fuori', 'Di B', 'Q', 'R');
     delete from public.experience_impostazioni;
   end;
 

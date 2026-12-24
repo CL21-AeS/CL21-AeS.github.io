@@ -13697,9 +13697,9 @@ const controllaModello = async (pg, chi, vp) => {
   await vai(A.p); check(await passo(A.p) === "3 di 6" && await A.p.locator(".scelta input:checked").count() === 1, "173: riaprendo continua da dove era, con le scelte");
   await A.p.getByRole("button", { name:"Indietro" }).click(); check(await passo(A.p) === "2 di 6" && await A.p.locator(".scelta input:checked").count() === 2, "173: e «Indietro» torna alla domanda prima");
   await avanti(A.p).click();
-  // un altro telefono: il nome non c'è (la strada per lasciare i contatti è la fase 5)
+  // un altro telefono: il nome non c'è, si lasciano i contatti (sezione 174)
   const B = await telefono(); await vai(B.p); const tb = await B.p.locator("body").evaluate(b => b.textContent);
-  check(tb.includes(NON) && !/massimo/i.test(tb + await B.p.content()), "173: da un altro telefono il nome non compare");
+  check(tb.includes("Hai ricevuto un invito da Marta.") && !/massimo/i.test(tb + await B.p.content()), "173: da un altro telefono il nome non compare");
   await vai(B.p, "#" + "ff".repeat(16)); check(await B.p.getByText(NON).isVisible(), "173: un codice sconosciuto non si apre"); await B.c.close();
   // fino a «Concludi»: prima senza rete, poi sì
   await avanti(A.p).click(); for(let k = 4; k < 6; k++){ await prima(A.p); await avanti(A.p).click(); } await prima(A.p);
@@ -13769,6 +13769,83 @@ const controllaModello = async (pg, chi, vp) => {
   check(await miei() === null && !(await page.locator(".nav-basso").count()), "173: con l'accesso bloccato i miei inviti si cancellano dal telefono");
   await ctx.close(); const e2 = errori.slice(n0); check(!e2.length, "173: nessun errore nell'app (" + e2.slice(0, 2).join(" | ") + ")");
   delete DB.experience; delete DB.expInviti; delete DB.expRisposte; DB.partners = DB.partners.filter(p => p.id !== pid); DB.persone = DB.persone.filter(p => p.proprietario !== pid);
+}
+
+// 174. Experience, fase 5 (24 dicembre 2026, 091): il link girato. Da un altro telefono: nome, un contatto e consenso, poi le 6
+//      domande; riaprendo il modulo non torna; chi scrive non sa mai se il numero c'è già. Nell'app: «Persone nuove», il numero sulla
+//      barra, «Fatto», il numero già in Lista. Le cifre di un numero si confrontano come nel database.
+{
+  const INVITO = new URL("../invito/", BASE).href, err = [], COD = "c4".repeat(16), chiamate = [], dentro = {}; let modo = "ok";
+  const rpc = async r => { const f = r.request().url().split("/").pop(), d = r.request().postDataJSON(); chiamate.push({ f, d });
+    if(modo === "rete") return r.abort();
+    const di = x => r.fulfill({ status:200, contentType:"application/json", headers:{ "access-control-allow-origin":"*" }, body:JSON.stringify(x) });
+    if(modo !== "ok") return di({ stato:modo });
+    const io = dentro[d.p_telefono];
+    if(f === "experience_apri") return di({ stato:"altro", firma:"Marta", entrato:!!io });
+    if(f === "experience_entra"){ dentro[d.p_telefono] = io || d; return di({ stato:"ok" }); }
+    if(!io) return di({ stato:"sconosciuto" }); io.risposte = d.p_risposte; return di({ stato:"ok" }); };
+  const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", reducedMotion:"reduce", hasTouch:true, isMobile:true });
+  await c.route(/supabase\.co\/rest\/v1\/rpc\//, r => r.request().method() === "OPTIONS" ? r.fulfill({ status:204, headers:{ "access-control-allow-origin":"*", "access-control-allow-headers":"*" } }) : rpc(r));
+  const p = await c.newPage(); p.on("pageerror", e => err.push(String(e))); p.on("console", m => { if(m.type() === "error" && !/Failed to load resource/.test(m.text())) err.push(m.text()); });
+  const vai = async () => { await p.goto("about:blank"); await p.goto(INVITO + "#" + COD); await p.locator("main:not([aria-busy])").waitFor(); };
+  const passo = () => p.locator(".passo").innerText(), avanti = () => p.locator(".comandi .btn").last(), prima = () => p.locator(".scelta").first().click(), via = () => p.getByRole("button", { name:"Inizia a scoprire" }).click();
+  const entrate = () => chiamate.filter(x => x.f === "experience_entra");
+  await vai();
+  check(await p.getByText("Hai ricevuto un invito da Marta. Scrivi chi sei e inizia: sono 6 domande.").isVisible() && !(await p.locator("input[name=consenso]").isChecked()), "174: da un altro telefono si lasciano i contatti, consenso non spuntato");
+  await p.fill("input[name=nome]", " Laura  Bianchi "); await p.fill("input[name=whatsapp]", "\u202a333 000 1740\u202c"); await via();
+  check(!entrate().length && (await p.locator(".errore").first().innerText()) === "Per continuare serve il tuo consenso.", "174: senza consenso non parte niente");
+  await p.locator(".consenso").click();
+  modo = "rete"; await via(); await p.getByText("Non riesco a inviare. Controlla la connessione e riprova.").waitFor(); check(await p.inputValue("input[name=nome]") === " Laura  Bianchi ", "174: senza rete lo dice e i dati restano");
+  modo = "limite"; await via(); await p.getByText("Per ora non è possibile continuare. Riprova più tardi.").waitFor(); modo = "non_valido"; await via(); await p.getByText("Controlla i dati che hai scritto.").waitFor(); check(true, "174: limite e dati rifiutati, lo dice");
+  modo = "ok"; const n = entrate().length; await p.getByRole("button", { name:"Inizia a scoprire" }).dblclick(); await p.locator(".passo").waitFor();
+  const e = entrate().slice(n);
+  check(e.length === 1 && e[0].d.p_nome === "Laura  Bianchi" && e[0].d.p_whatsapp === "333 000 1740" && e[0].d.p_consenso === true && e[0].d.p_versione === 1, "174: un doppio tocco invia una volta sola, senza caratteri invisibili (" + JSON.stringify(e.map(x => x.d)) + ")");
+  check(await passo() === "1 di 6" && !(await p.getByRole("button", { name:"Indietro" }).count()), "174: dopo i contatti la domanda 1, senza «Indietro» verso un modulo già inviato");
+  await p.screenshot({ path:S + "/e2e/174-domanda-1.png" });
+  await prima(); await avanti().click(); await prima(); await p.goBack(); check(await passo() === "1 di 6", "174: Indietro del telefono torna alla prima domanda"); await avanti().click();
+  await vai(); check(await passo() === "2 di 6" && !(await p.locator("form").count()), "174: riaprendo continua da dove era, senza rifare il modulo");
+  for(let k = 2; k < 6; k++){ await avanti().click(); await prima(); } await avanti().click(); await p.getByText("Grazie, Laura.").waitFor();
+  check(Object.values(dentro)[0].risposte.length === 6, "174: alla fine le sue risposte e «Grazie, Laura.»");
+  await vai(); check(await p.getByText("Grazie, Laura.").isVisible(), "174: riaprendo dopo la fine, ancora il grazie");
+  const mem = await p.evaluate(() => JSON.stringify(Object.entries(localStorage))); check(!/Bianchi|1740/.test(mem), "174: sul suo telefono non restano cognome né numero");
+  await p.evaluate(k => localStorage.setItem(k, JSON.stringify(Object.assign(JSON.parse(localStorage.getItem(k)), { n:"<img src=x>", p:7 }))), "experience.invito." + COD); await vai(); check((await p.locator(".fine h1").innerText()) === "Grazie, <img src=x>.", "174: anche il nome sul telefono resta testo");
+  await c.close(); check(!err.length, "174: nessun errore nella landing (" + err.slice(0, 2).join(" | ") + ")");
+
+  // ---- nell'app ----
+  const id = k => "a1740000-0000-4000-8000-0000000000" + String(k).padStart(2, "0"), pid = id(1), chiave = "7e".repeat(16), ora = "2026-12-01T09:00:00.000Z", n0 = errori.length;
+  DB.partners.push({ id:pid, nome:"Marta Prova", sponsor_id:"R", stato:"attivo", codice_invito:"EX174X", codice_amway:"7174001", chiave, privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-10T09:00:00.000Z", data_iscrizione:"2025-01-10" });
+  DB.persone = DB.persone || []; DB.experience = [pid]; DB.expInviti = []; DB.expRisposte = [];
+  const pers = (k, nome, extra) => DB.persone.push(Object.assign({ id:id(k), proprietario:pid, nome, fase:"lista", esito:null, creato_il:ora }, extra));
+  pers(10, "Massimo Prova"); pers(11, "Davide Rossi", { contatto:"333 000 1741" }); pers(12, "Laura <b>Bianchi</b>", { contatto:"333 000 1740", social:"@laura" });
+  DB.expInviti.push({ id:id(20), proprietario:pid, persona_id:id(10), codice:COD, saluto:"Massimo", firma:"Marta", creato_il:ora, inviato_il:ora, aperto_il:ora });
+  const giro = (k, persona, h, extra) => Object.assign({ id:id(k), proprietario:pid, persona_id:id(persona), invito_id:id(20), girato:true, nome_scritto:"Laura <b>Bianchi</b>", contatto_scritto:"333 000 1740", social_scritto:"@laura", gia_in_lista:false, visto_il:null, finito_il:null, creato_il:`2026-12-24T1${h}:00:00.000Z` }, extra);
+  DB.expRisposte.push(giro(30, 12, 1));
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + chiave)); await page.locator(".nav-basso [data-act=vista-experience]").waitFor();
+  const num = async () => (await page.locator(".nav-num").count()) ? page.locator(".nav-num").innerText() : "";
+  check(await num() === "1" && (await page.locator(".nav-basso [data-act=vista-experience] .visually-hidden").innerText()).includes("1 persona nuova"), "174: il numero sulla barra si vede da Oggi");
+  check(await page.evaluate(() => { const a = document.querySelector(".nav-num").getBoundingClientRect(), t = document.querySelector("[data-act=vista-experience] .nav-t").getBoundingClientRect(); return a.top >= document.querySelector(".nav-basso").getBoundingClientRect().top && a.bottom <= t.top + 2; }), "174: il numero sta dentro la barra e non copre il nome");
+  await page.click(".nav-basso [data-act=vista-experience]");
+  const nuove = async () => (await page.locator(".nuova-exp").allInnerTexts()).map(t => t.replace(/\s+/g, " ").trim());
+  check((await nuove()).join() === "Laura <b>Bianchi</b> Dall'invito di Massimo Prova · ha lasciato i suoi contatti Fatto", "174: in cima la persona nuova, con da dove arriva (" + (await nuove()).join() + ")");
+  // arrivano una persona ancora non caricata e un numero già in Lista; Laura finisce
+  await page.evaluate(([g1, g2, p2]) => { const d = window.__DB; d.persone.push(p2); d.expRisposte[0].finito_il = new Date().toISOString(); d.expRisposte.push(g1, g2); document.dispatchEvent(new Event("visibilitychange")); },
+    [giro(31, 13, 2, { nome_scritto:"Sara", contatto_scritto:null, social_scritto:"@sara" }), giro(32, 11, 3, { gia_in_lista:true, nome_scritto:"Finto Davide", contatto_scritto:"+39 3330001741", social_scritto:null }), { id:id(13), proprietario:pid, nome:"Sara", social:"@sara", fase:"lista", esito:null, creato_il:ora }]);
+  await page.waitForTimeout(600); const l = await nuove();
+  check(await num() === "3" && l.length === 3 && l[0] === "Davide Rossi Dall'invito di Massimo Prova. Il numero è già nella tua Lista. Ha scritto: Finto Davide, +39 3330001741. La scheda non è cambiata. Fatto" && l[1].startsWith("Sara Dall'invito di Massimo Prova") && l[2].includes("e ha finito le domande"), "174: si aggiorna da sola; il numero già in Lista si spiega (" + l.join(" / ") + ")");
+  check((await page.locator("#app .card").nth(1).locator(".pill").innerText()) === "Aperto", "174: le risposte di Laura non cambiano lo stato dell'invito di Massimo");
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120); await page.screenshot({ path:S + `/e2e/174-nuove-${tema}.png` }); } await page.emulateMedia({ colorScheme:"light" });
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= 360 && [...document.querySelectorAll(".nuova-exp > .btn")].every(b => b.getBoundingClientRect().right <= 345 && b.getClientRects().length === 1)), "174: a 360 px tutto dentro");
+  await page.locator(".nuova-exp", { hasText:"Sara" }).locator("[data-act=experience-visto]").click(); await page.waitForTimeout(300);
+  check(await num() === "2" && !(await nuove()).join().includes("Sara") && await page.evaluate(k => window.__DB.persone.some(x => x.id === k), id(13)), "174: «Fatto» la toglie da lì e dal numero, non dalla Lista");
+  await page.locator(".nuova-exp button.persona", { hasText:"Laura" }).click(); check((await page.locator("#app .card h2").first().innerText()).includes("Laura <b>Bianchi</b>") && await page.locator("#app").getByText("333 000 1740").count() > 0, "174: toccandola si apre la sua scheda");
+  // tolto Massimo, Laura resta
+  await page.evaluate(k => { window.__DB.persone = window.__DB.persone.filter(x => x.id !== k); document.dispatchEvent(new Event("visibilitychange")); }, id(10)); await page.waitForTimeout(500); await page.click(".nav-basso [data-act=vista-experience]"); await page.waitForTimeout(300);
+  check((await nuove()).some(x => x.includes("Laura") && x.includes("Da un invito che hai tolto")), "174: tolto l'invito, la persona resta (" + (await nuove()).join(" / ") + ")");
+  // le cifre: gli stessi casi del controllo «091» del database
+  const cifre = [["333 123 4567", "3331234567"], ["+39 333-1234567", "3331234567"], ["0039 (333) 123.45.67", "3331234567"], ["+41 79 123 45 67", "0041791234567"], ["0041791234567", "0041791234567"], ["12345", ""], ["", ""], ["ciao", ""], ["02 1234567", "021234567"], ["39 333 1234567", "393331234567"]];
+  check(await page.evaluate(l => l.every(([a, b]) => window.GROWUP_TEST.cifreTelefono(a) === b), cifre), "174: le cifre di un numero come nel database");
+  await ctx.close(); const e2 = errori.slice(n0); check(!e2.length, "174: nessun errore nell'app (" + e2.slice(0, 2).join(" | ") + ")");
+  delete DB.experience; delete DB.expInviti; delete DB.expRisposte; DB.partners = DB.partners.filter(x => x.id !== pid); DB.persone = DB.persone.filter(x => x.proprietario !== pid);
 }
 
 await browser.close();

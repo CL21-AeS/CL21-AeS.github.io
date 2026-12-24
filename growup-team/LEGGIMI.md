@@ -213,6 +213,8 @@ Nel progetto: **SQL Editor → New query**. Incolla e lancia, **in quest'ordine*
 41ʚ. `supabase/090_experience_risposte.sql` — Experience, il primo telefono e le risposte (`experience_risposte`): le due funzioni della
      landing (`experience_apri`, `experience_rispondi`, solo per anon) e «L'ho aperto io». Cambia `contatti_scadenze` (055). Per toglierla:
      `supabase/090_experience_risposte_togli.sql`
+41ʛ. `supabase/091_experience_link_girato.sql` — Experience, il link girato: `experience_entra` (solo anon) con contatti, consenso, limiti e
+     doppioni per numero; «Fatto» sulle persone nuove. Cambia tre funzioni della 090. Per toglierla: `supabase/091_experience_link_girato_togli.sql`
 41n. `supabase/055b_contatti_cron.sql` — l'attività pianificata della cancellazione, ogni notte (solo su Supabase, come la 050b)
 42. `supabase/010_etichette.sql` — le soglie delle etichette del gruppo (Non aggiorna, Contatti / Piani / VP sotto soglia)
 20. `supabase/006b_chiusura_pianificata.sql` — non serve più: dal 4 dicembre 2026 non c'è un termine del giorno 5 (075b la ferma)
