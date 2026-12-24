@@ -21,6 +21,19 @@ node /opt/node22/lib/node_modules/playwright/cli.js install-deps webkit
 WEBKIT_PATH=/tmp/pw/webkit-<numero>/pw_run.sh S=$T node $T/e2e/test.mjs
 ```
 
+**Experience contro le funzioni vere** (la landing con un Postgres locale, mai quello di Growup), con il server acceso come sopra, dalla
+radice del repository:
+
+```sh
+createdb growup_experience
+psql -Xq -d growup_experience -f growup-team/test/stub_supabase.sql
+psql -Xq -d growup_experience -f growup-team/supabase/installa_tutto.sql
+node growup-team/test/e2e/experience-vero.mjs
+dropdb growup_experience
+```
+
+Con `WEBKIT_PATH` prova anche Safari. Deve finire con `falliti: 0`. Il database va creato nuovo ogni volta.
+
 **Database** (Postgres 16 o più recente, locale), dalla cartella `growup-team`:
 
 ```sh

@@ -4,6 +4,17 @@ Ultimo aggiornamento: 24 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## Experience, fase 8: il controllo finale (24 dicembre 2026, app e database non cambiati)
+
+- **Safari**: le sezioni 170-176 provate anche con WebKit, il motore di iPhone. Tutto bene; i gesti con il dito (170) lì non si possono
+  simulare, e «Refused to apply a stylesheet» compare solo quando lo strumento fa una schermata.
+- **Le funzioni vere**: `test/e2e/experience-vero.mjs`, il giro di Massimo e Laura su Chrome e Safari contro le funzioni del database su un
+  Postgres locale: 24 controlli, con 12 telefoni insieme, lo stesso numero da due telefoni nello stesso istante, testi ostili e la notifica.
+- **Database vero**: da fuori si possono chiamare solo le tre funzioni della landing; tabelle chiuse. Avvisi di Supabase: solo quelli attesi.
+- **Leggibilità** della landing: contrasti tutti oltre la soglia, testo ingrandito senza niente che esce di lato.
+- **Nessun difetto nuovo trovato.** Resta il **collaudo dai telefoni** (al momento del controllo sul database vero non c'era nessun invito): la
+  lista è in `EXPERIENCE.md`, insieme a quella del rilascio.
+
 ## Experience, fase 7: la scheda della persona (24 dicembre 2026, app v207, migrazione 093)
 
 - **«Le sue risposte»**: nella scheda (Lista e Clienti) le 6 domande con quello che ha scelto, senza consigli.

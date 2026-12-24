@@ -14,7 +14,7 @@ Stefano e Alessia, tra loro, con dati inventati. Nessun prospect vero finché no
 | 5 | Il link girato (091): contatti, consenso, doppioni per numero, limiti, «Persone nuove», numero sulla barra | fatta (24 dicembre 2026) |
 | 6 | Notifica «persona nuova» (092): parte entro 5 minuti; più persone insieme, una notifica sola | fatta (24 dicembre 2026) |
 | 7 | Scheda della persona (093): da quale invito, consenso, «Le sue risposte», unione, «‹ Experience» | fatta (24 dicembre 2026) |
-| 8 | Controllo finale: sicurezza, Android e iPhone, chiaro e scuro, 360 px | da fare |
+| 8 | Controllo finale: sicurezza, motore di Safari, database vero in locale (fatti il 24 dicembre 2026). Resta il collaudo dai telefoni, qui sotto | in parte |
 | 9 | Rilascio agli altri | **NON adesso** |
 
 ## Decisioni di Stefano
@@ -80,11 +80,39 @@ Stefano e Alessia, tra loro, con dati inventati. Nessun prospect vero finché no
 - Scheda: «Dall'invito di Massimo» · «✓ Consenso a essere ricontattato/a: 24 dicembre»
 - Notifica: «Growup · Experience» / «Una persona nuova è arrivata da un tuo invito.»
 
+## Il collaudo dai telefoni (da fare da Stefano e Alessia, solo nomi e numeri inventati)
+
+Il telefono con l'app riconosce i propri inviti e mostra solo l'anteprima: per fare Massimo e Laura servono una finestra in incognito, Safari
+(se l'app sta sulla Home) o un altro telefono.
+- [ ] Barra a 5 voci su tutti e due i telefoni; un altro Partner ne vede 4. Firma «Stefano» e «Alessia».
+- [ ] Nuovo invito; il QR inquadrato da un altro telefono; il messaggio di WhatsApp; «Condividi».
+- [ ] Massimo: «Ciao Massimo!», tre risposte, chiude, riapre, continua, «Concludi». Nell'app «Aperto», poi «Ha finito le domande».
+- [ ] «Guarda più tardi» → «Salva il link» su iPhone e su Android.
+- [ ] Laura, stesso link da un altro posto: non vede Massimo, senza consenso non va avanti, lascia i contatti e risponde.
+- [ ] La notifica entro 5 minuti su Android e su iPhone; il tocco apre Experience.
+- [ ] Persone nuove: «Fatto», la scheda, «Le sue risposte», «Apri Massimo», «‹ Experience», Indietro del telefono.
+- [ ] Il numero di Laura scritto da un terzo posto: «Il numero è già nella tua Lista…» e la scheda non cambia.
+- [ ] Unione con una scheda inventata (non si annulla). «L'ho aperto io».
+- [ ] Alla fine: togliere dalla Lista i nomi di prova (spariscono inviti, risposte e consensi).
+
 ## Da fare prima del rilascio (fase 9)
-- [ ] Email per la privacy; informativa e `PRIVACY.md`; testo definitivo del consenso
-- [ ] Turnstile sulla landing
-- [ ] Schermata Risultati
-- [ ] Experience anche nella versione semplificata dei primi 30 giorni
-- [ ] Verificare con il consulente e con le regole Amway se la pagina debba dichiarare lo scopo commerciale
-- [ ] Togliere «Versione di prova», cancellare i dati finti
-- [ ] Accendere l'interruttore generale: `settings` → `experience_per_tutti` = `true`
+
+**Decisioni e documenti (Stefano, con il consulente)**
+- [ ] Email per la privacy; informativa della landing con i titolari; `PRIVACY.md` (dati, scopo, tempi: 24 mesi dall'ultima cosa fatta).
+- [ ] Testo definitivo del consenso (nuova versione: vedi sopra) e testo per il primo telefono, che oggi è solo un avviso senza casella.
+- [ ] Chi è il titolare quando invita un altro Partner: lui, Stefano e Alessia, o insieme.
+- [ ] Come si risponde a chi chiede di vedere o cancellare i propri dati (oggi: il Partner la toglie dalla Lista).
+- [ ] Se la pagina debba dichiarare lo scopo commerciale (codice del consumo e regole Amway).
+- [ ] Le foto originali e il diritto di pubblicarle.
+
+**Nel codice (Claude, con l'ok di Stefano)**
+- [ ] Turnstile sulla landing, almeno per chi lascia i contatti.
+- [ ] Informativa collegata alla landing e aggiornata nell'app.
+- [ ] Experience nella versione semplificata dei primi 30 giorni.
+- [ ] Correggere un numero scritto male dopo l'invio (oggi non si può), se dal collaudo risulta utile.
+- [ ] Rivedere i limiti (20 per link, 5 l'ora, 30 al giorno) con l'uso vero.
+- [ ] Risultati e Consigli: facoltativi, le risposte si leggono già nella scheda.
+- [ ] Togliere «Versione di prova», `#prova` e `#prova-girato`; cancellare i dati finti.
+
+**Il rilascio**
+- [ ] Accendere l'interruttore generale: `settings` → `experience_per_tutti` = `true`. Per tornare indietro: `false` (i link si chiudono).
