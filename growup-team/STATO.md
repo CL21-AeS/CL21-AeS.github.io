@@ -4,6 +4,20 @@ Ultimo aggiornamento: 24 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## Experience, fase 3: creare l'invito (24 dicembre 2026, app v203, migrazione 089)
+
+«+ Nuovo invito»: si scrive il nome, la persona entra nella Lista e compaiono insieme QR e link, lo stesso invito. Se il nome c'è già
+(`stessoNome`) si sceglie «Invita questa persona» o «È un'altra persona». WhatsApp, Condividi, Copia e «Fatto»: il primo tocco segna l'invio
+e, solo se era «In lista», un contatto («Experience»); poi, quella volta sola, «Vuoi aggiungere altro su …?» con i campi di sempre.
+QR e link si rivedono toccando la riga. Stati: «Da inviare», «Inviato» (gli altri con la fase 4).
+- **Database** (089): `experience_inviti`, righe solo del proprietario; `experience_crea` e `experience_inviato` controllano l'interruttore;
+  30 inviti al giorno. Tolta la persona, l'invito si cancella con lei.
+- **Il QR** si disegna sul telefono con `lib/qrcode-2.0.4.js` (MIT, non modificata), caricata solo quando serve.
+- **Il link di un invito vero** apre ancora «Questo invito non è disponibile»: si collega nella fase 4. Da non mandare a nessuno.
+**Database vero**: 089 applicata il 24 dicembre 2026 con l'ok di Stefano.
+**Test**: sezione 172 nuova e controlli «089» in `tests_rls.sql`; il QR letto con un lettore indipendente. Anteprime `172-*.png`.
+**Per tornare indietro**: Revert della PR, poi `089_experience_inviti_togli.sql`.
+
 ## Experience, fase 2: la landing, solo grafica e testi (24 dicembre 2026, app non cambiata, database non toccato)
 
 La cartella nuova `invito/` alla radice: copertina, 6 domande una per pagina, pagina finale, il modulo di chi arriva dal link girato e il

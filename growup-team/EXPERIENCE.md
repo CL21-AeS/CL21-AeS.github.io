@@ -9,7 +9,7 @@ Stefano e Alessia, tra loro, con dati inventati. Nessun prospect vero finché no
 |---|---|---|
 | 1 | Interruttore nel database (088), barra a 5 voci, sezione vuota, firma | fatta (24 dicembre 2026) |
 | 2 | Landing `invito/`, solo grafica e testi: non salva niente. Si guarda con `invito/#prova` (il primo telefono) e `invito/#prova-girato` | fatta (24 dicembre 2026) |
-| 3 | Creare l'invito (089): nome, doppioni, QR e link, condivisione, altri dettagli, «da inviare» / «inviato» | da fare |
+| 3 | Creare l'invito (089): nome, doppioni, QR e link, condivisione, altri dettagli, «da inviare» / «inviato». Il link di un invito vero dice ancora «non è disponibile»: si collega nella fase 4 | fatta (24 dicembre 2026) |
 | 4 | Il primo telefono (090): saluto, ripresa, risposte salvate, «aperto» / «domande finite», 24 mesi, «L'ho aperto io» | da fare |
 | 5 | Il link girato (091): contatti, consenso, doppioni per numero, limiti, «Persone nuove», numero sulla barra | da fare |
 | 6 | Notifica «persona nuova» (092) | da fare |
@@ -43,6 +43,8 @@ Stefano e Alessia, tra loro, con dati inventati. Nessun prospect vero finché no
   CSP stretta, testi sempre come testo. L'app segna il telefono del Partner con una chiave a parte.
 - La CSP di `invito/` ha `connect-src 'none'`: nella fase 4 si apre solo verso il progetto Supabase, niente altro.
 - Per andare avanti serve almeno una scelta per domanda; alla 2 al massimo due (le altre si fermano).
+- Una persona ha un invito solo (`experience_crea` riapre quello che c'è). Condivisione annullata: non si segna niente.
+- Per 0,6 secondi dopo che compare il QR i suoi pulsanti non rispondono: un doppio tocco su «Crea l'invito» cadrebbe su «Fatto».
 - Nel link solo il codice (32 caratteri, dopo `#`), mai il nome. Il QR si genera sul telefono.
 - Mai Amway, attività o guadagno nella pagina, nel titolo o nell'anteprima del link.
 

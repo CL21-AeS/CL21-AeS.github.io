@@ -13566,6 +13566,102 @@ const controllaModello = async (pg, chi, vp) => {
   check(!err.length, "171: nessun errore nella pagina (" + err.slice(0, 3).join(" | ") + ")");
 }
 
+// 172. Experience, fase 3 (24 dicembre 2026, 089): creare l'invito. Il nome entra nella Lista, nascono insieme QR e link (stesso
+//      codice, nel link mai il nome), il nome già in Lista si può scegliere, il primo tocco su WhatsApp, Condividi, Copia o «Fatto»
+//      segna l'invio e un solo contatto, poi «Vuoi aggiungere altro?»; QR e link si rivedono; tolta la persona sparisce l'invito.
+{
+  const id = n => "a1720000-0000-4000-8000-0000000000" + String(n).padStart(2, "0"), pid = id(1), chiave = "7c".repeat(16), ora = "2026-12-01T09:00:00.000Z", n0 = errori.length;
+  DB.partners.push({ id:pid, nome:"Marta e Paolo Prova", sponsor_id:"R", stato:"attivo", codice_invito:"EX172X", codice_amway:"7172001", chiave,
+    privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-10T09:00:00.000Z", data_iscrizione:"2025-01-10" });
+  DB.persone = DB.persone || []; DB.experience = [pid];
+  const pers = (n, nome, extra) => DB.persone.push(Object.assign({ id:id(n), proprietario:pid, nome, fase:"lista", esito:null, contatto:null, social:null, origine:null, fonte:null, note:null, creato_il:ora }, extra));
+  pers(2, "Élena  Rossi", { contatto:"333 000 1720" }); pers(3, "Dario Avanti", { fase:"invitato" });
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + chiave));
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.evaluate(() => { window.__aperti = []; window.open = u => { window.__aperti.push(u); return null; }; });
+  await page.click(".nav-basso [data-act=vista-experience]");
+  const db = f => page.evaluate(f), righe = async () => (await page.locator("#app ul.persone li").allInnerTexts()).map(t => t.replace(/\s+/g, " ").trim());
+  const contatti = nome => page.evaluate(n => { const d = window.__DB, p = d.persone.find(x => x.nome === n); return (d.passi || []).filter(x => x.persona_id === p.id && x.tipo === "contatto").map(x => x.come).join(); }, nome);
+  const qrPronto = async () => { await page.locator(".qr-exp svg").waitFor(); await page.waitForTimeout(650); };   // i pulsanti del QR aspettano 0,6 s
+  const nuovo = async nome => { await page.click("[data-act=experience-nuovo]"); await page.fill("#sheet input[name=nome]", nome); await page.click("#sheet button.primary"); };
+  // nome vuoto, poi un nome nuovo
+  await nuovo("  "); check(await page.getByText("Scrivi il nome.").isVisible(), "172: serve il nome");
+  await page.fill("#sheet input[name=nome]", "Massimo <i>Prova</i>"); await page.screenshot({ path:S + "/e2e/172-nome.png" });
+  await page.locator("#sheet button.primary").dblclick(); await qrPronto();
+  check(await db(() => window.__DB.expInviti.length === 1 && window.__DB.persone.filter(p => p.nome.startsWith("Massimo")).length === 1), "172: un tocco doppio crea un invito solo e una persona sola");
+  check(await contatti("Massimo <i>Prova</i>") === "" && await page.locator(".qr-exp").isVisible(), "172: e il secondo tocco non cade su «Fatto»: niente contatto segnato");
+  check((await page.locator("#sheet h2").innerText()) === "L'invito per Massimo <i>Prova</i>" && (await page.locator(".qr-saluto").innerText()).includes("Ciao Massimo!"), "172: il nome resta testo, il saluto è la prima parola");
+  const inv = await db(() => window.__DB.expInviti[0]), link = new URL("../invito/#" + inv.codice, BASE).href;
+  check(/^[0-9a-f]{32}$/.test(inv.codice) && (await page.locator(".qr-link").innerText()) === link.replace("http://", "") && !/massimo/i.test(link) && inv.firma === "Marta", "172: nel link solo il codice, e la firma di questo telefono (" + link + ")");
+  /* il QR: scuro su bianco, col bordo, le stesse caselle che dà la libreria per quel link */
+  const qr = await page.evaluate(l => { const q = window.qrcode(0, "M"); q.addData(l); q.make(); let n = 0; for(let r = 0; r < q.getModuleCount(); r++) for(let c = 0; c < q.getModuleCount(); c++) if(q.isDark(r, c)) n++;
+    const p = document.querySelectorAll(".qr-exp path"); return { n, d:(p[1].getAttribute("d").match(/M/g) || []).length, bianco:p[0].getAttribute("fill"), lato:document.querySelector(".qr-exp").getBoundingClientRect().width }; }, link);
+  check(qr.n === qr.d && qr.bianco === "#fff" && qr.lato >= 200, "172: il QR è quello del link, su bianco, almeno 200 px (" + JSON.stringify(qr) + ")");
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120); await page.screenshot({ path:S + `/e2e/172-qr-${tema}.png` }); }
+  await page.emulateMedia({ colorScheme:"light" });
+  check(await page.evaluate(() => document.querySelector("#sheet .sheet-box").scrollWidth <= 360 && [...document.querySelectorAll(".tre-exp .btn")].every(b => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().height >= 44)), "172: a 360 px i tre pulsanti stanno su una riga");
+  // chiuso senza condividere: da inviare, niente contatto
+  await page.locator("#sheet .sheet-maniglia").click(); await page.locator("#sheet .sheet").waitFor({ state:"detached" });
+  check((await righe())[0] === "Massimo <i>Prova</i> Invito di oggi Da inviare" && await contatti("Massimo <i>Prova</i>") === "", "172: finché non si condivide è «Da inviare» e il contatto non si segna (" + (await righe())[0] + ")");
+  // si riapre, si cambia il saluto, WhatsApp
+  await page.click("#app ul.persone [data-act=experience-apri]"); await qrPronto();
+  check((await page.locator(".qr-link").innerText()) === link.replace("http://", ""), "172: QR e link si rivedono, gli stessi");
+  await page.click("[data-act=experience-saluto]"); await page.fill("#sheet input[name=saluto]", "Max"); await page.click("#sheet button.primary"); await page.locator(".qr-saluto").waitFor();
+  check((await page.locator(".qr-saluto").innerText()).includes("Ciao Max!"), "172: il saluto si cambia");
+  await page.click("[data-act=experience-wa]"); await page.locator("#sheet form[data-form=experience-dettagli]").waitFor();
+  const wa = decodeURIComponent((await db(() => window.__aperti))[0]);
+  check(wa === "https://wa.me/?text=Ho pensato a te per questo invito: sono 6 domande, circa 3 minuti. Aprilo quando vuoi: " + link, "172: il messaggio di WhatsApp, senza nome (" + wa + ")");
+  check(await contatti("Massimo <i>Prova</i>") === "Experience", "172: al primo invio il passo Contatto «Experience»");
+  await page.screenshot({ path:S + "/e2e/172-dettagli.png" });
+  // altri dettagli: il numero di un'altra persona si segnala, poi si salva
+  await page.fill("#sheet input[name=contatto]", "+39 333 0001720"); await page.click("#sheet button.primary");
+  check(await page.locator(".avviso-doppione", { hasText:"Élena" }).isVisible(), "172: il numero già in Lista si segnala");
+  await page.fill("#sheet input[name=contatto]", "333 000 1721"); await page.fill("#sheet input[name=social]", "@max"); await page.locator("#sheet .chip", { hasText:"Di recente" }).click();
+  await page.fill("#sheet input[name=origine]", "palestra"); await page.click("#sheet button.primary"); await page.locator("#sheet .sheet").waitFor({ state:"detached" });
+  check(await db(() => { const p = window.__DB.persone.find(x => x.nome.startsWith("Massimo")); return [p.contatto, p.social, p.fonte, p.origine].join("|"); }) === "333 000 1721|@max|dal_vivo|palestra", "172: i dettagli vanno nella persona");
+  check((await righe())[0].endsWith("Inviato"), "172: ora è «Inviato»");
+  // ancora: niente altro contatto, niente altra domanda; WhatsApp con il numero
+  await page.click("#app ul.persone [data-act=experience-apri]"); await qrPronto(); await page.click("[data-act=experience-wa]"); await page.click("[data-act=experience-copia]"); await page.waitForTimeout(200);
+  check(await page.locator(".qr-exp").isVisible() && await contatti("Massimo <i>Prova</i>") === "Experience" && (await db(() => window.__aperti))[1].startsWith("https://wa.me/393330001721?"), "172: rimandandolo il contatto resta uno, e WhatsApp si apre sul suo numero");
+  check(await page.evaluate(() => navigator.clipboard.readText()) === link, "172: «Copia» copia il link");
+  await page.click("[data-act=experience-fatto]"); await page.locator("#sheet .sheet").waitFor({ state:"detached" });
+  // un nome che c'è già (accenti, maiuscole e spazi non contano): si sceglie lei
+  await nuovo("elena rossi"); await page.locator("[data-act=experience-invita-lei]").waitFor();
+  check((await page.locator("#sheet .fermo-box").innerText()).includes("è già nella tua Lista."), "172: il nome già in Lista si segnala"); await page.screenshot({ path:S + "/e2e/172-gia.png" });
+  await page.click("[data-act=experience-invita-lei]"); await qrPronto();
+  check(await db(() => window.__DB.persone.filter(p => /lena/i.test(p.nome)).length) === 1, "172: «Invita questa persona» non crea un doppione");
+  await page.click("[data-act=experience-fatto]"); await page.locator("#sheet form[data-form=experience-dettagli]").waitFor();
+  check(await page.inputValue("#sheet input[name=contatto]") === "333 000 1720", "172: i dati che aveva già sono compilati");
+  await page.click("#sheet button.primary"); await page.locator("#sheet .sheet").waitFor({ state:"detached" });
+  check(await contatti("Élena  Rossi") === "Experience", "172: «Fatto» segna il contatto, e il suo stesso numero non è un doppione");
+  await nuovo("Elena Rossi"); await page.click("[data-act=experience-altra]"); await qrPronto();
+  check(await db(() => window.__DB.persone.filter(p => /lena/i.test(p.nome)).length) === 2, "172: «È un'altra persona» ne crea una nuova");
+  await page.locator("#sheet .sheet-maniglia").click(); await page.locator("#sheet .sheet").waitFor({ state:"detached" });
+  // chi è già più avanti non riceve il contatto; «Non ora» chiude
+  await nuovo("Dario Avanti"); await page.click("[data-act=experience-invita-lei]"); await qrPronto(); await page.click("[data-act=experience-copia]");
+  await page.locator("#sheet form[data-form=experience-dettagli]").waitFor(); await page.getByText("Non ora").click(); await page.locator("#sheet .sheet").waitFor({ state:"detached" });
+  check(await contatti("Dario Avanti") === "", "172: chi era già «Invitato» non riceve un altro contatto");
+  await page.screenshot({ path:S + "/e2e/172-elenco.png" });
+  check((await righe()).length === 4 && await page.evaluate(() => document.documentElement.scrollWidth <= 360), "172: l'elenco a 360 px (" + (await righe()).join(" / ") + ")");
+  // Condividi: se si annulla non si segna niente
+  await nuovo("Carla Condivide"); await qrPronto();
+  await page.evaluate(() => { navigator.share = async () => { throw new DOMException("no", "AbortError"); }; window.GROWUP_TEST.ridisegna(); });
+  await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "experience-condividi"; document.querySelector("#sheet .tre-exp").appendChild(b); b.click(); }); await page.waitForTimeout(150);
+  check(await contatti("Carla Condivide") === "", "172: condivisione annullata, resta «Da inviare»");
+  await page.evaluate(() => { navigator.share = async d => { window.__share = d; }; document.querySelector("#sheet [data-act=experience-condividi]").click(); }); await page.locator("#sheet form[data-form=experience-dettagli]").waitFor();
+  check(await contatti("Carla Condivide") === "Experience" && (await db(() => window.__share.text)).includes("/invito/#"), "172: «Condividi» segna l'invio");
+  await page.getByText("Non ora").click();
+  // tolta dalla Lista: via anche l'invito
+  await page.click(".nav-basso [data-act=vista-persone]"); await page.locator("button.persona", { hasText:"Carla Condivide" }).click(); await page.click("[data-act=persona-cancella]"); await page.waitForTimeout(300);
+  await page.click(".nav-basso [data-act=vista-experience]"); check(!(await righe()).join().includes("Carla"), "172: tolta la persona dalla Lista, il suo invito sparisce");
+  // se la libreria del QR non arriva resta il link
+  await page.route(/qrcode-2\.0\.4/, r => r.abort()); await riapri(page); await page.click(".nav-basso [data-act=vista-experience]"); await page.click("#app ul.persone [data-act=experience-apri] >> nth=0"); await page.waitForTimeout(300);
+  check(await page.locator(".qr-link").isVisible() && await page.getByText("Il QR non si è caricato: usa il link").isVisible(), "172: senza QR resta il link");
+  await ctx.close();
+  const err = errori.slice(n0); check(!err.length, "172: nessun errore nella pagina (" + err.slice(0, 2).join(" | ") + ")");
+  delete DB.experience; DB.partners = DB.partners.filter(p => p.id !== pid); DB.persone = DB.persone.filter(p => p.proprietario !== pid);
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }
