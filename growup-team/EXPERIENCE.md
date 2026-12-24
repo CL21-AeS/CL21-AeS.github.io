@@ -85,7 +85,8 @@ tutto con la Lista e il resto dell'app si studia dopo: **non anticiparlo**. Dove
   continuare. Riprova più tardi.» · senza rete: «Non riesco a inviare. Controlla la connessione e riprova: le tue risposte sono ancora qui.»
 - Partner: «Anteprima: la vedi così perché sei tu a invitare. Non viene salvato niente.» · su ogni pagina «Versione di prova»
 - Anteprima del link: «Le piccole scelte. Il grande valore.» / «Un invito personale: 6 domande, circa 3 minuti.»
-- WhatsApp: «Ho pensato a te per questo invito: sono 6 domande, circa 3 minuti. Aprilo quando vuoi: [link]»
+- WhatsApp e Condividi (24 dicembre 2026): «Ciao, sono [firma]. Come d'accordo ti mando il link: 3 minuti, quando ti è comodo. [link]». Di
+  solito va a una persona appena conosciuta: niente «ho pensato a te». Mai il nome di chi riceve.
 
 ## Testi nuovi dell'app
 - QR: «Fai inquadrare il QR adesso, oppure manda il link. ✓ È già nella tua Lista.» · nome già presente: «[Nome] è già nella tua Lista.» con

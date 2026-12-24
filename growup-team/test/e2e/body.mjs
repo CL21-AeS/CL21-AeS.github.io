@@ -13616,7 +13616,7 @@ const controllaModello = async (pg, chi, vp) => {
   check((await page.locator(".qr-saluto").innerText()).includes("Ciao Max!"), "172: il saluto si cambia");
   await page.click("[data-act=experience-wa]"); await page.locator("#sheet form[data-form=experience-dettagli]").waitFor();
   const wa = decodeURIComponent((await db(() => window.__aperti))[0]);
-  check(wa === "https://wa.me/?text=Ho pensato a te per questo invito: sono 6 domande, circa 3 minuti. Aprilo quando vuoi: " + link, "172: il messaggio di WhatsApp, senza nome (" + wa + ")");
+  check(wa === "https://wa.me/?text=Ciao, sono Marta. Come d'accordo ti mando il link: 3 minuti, quando ti è comodo. " + link, "172: il messaggio di WhatsApp, con la firma e senza il nome di chi lo riceve (" + wa + ")");
   check(await mandato("Massimo <i>Prova</i>"), "172: al primo invio la data");
   await page.screenshot({ path:S + "/e2e/172-dettagli.png" });
   // altri dettagli: il numero di un'altra persona si segnala, poi si salva
