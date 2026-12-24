@@ -13,8 +13,7 @@ Lista di chi ha invitato, «In lista», senza contare come contatto.
   scrive la risposta è identica nei due casi.
 - **Limiti**: 20 persone per link, 5 l'ora, 30 al giorno per Partner.
 - Tolto chi aveva l'invito, chi era arrivato da lì resta («Da un invito che hai tolto»).
-**Database vero**: la 091 è **da applicare con l'ok di Stefano**, prima di unire la PR (senza, da un altro telefono non si entra e gli stati
-degli inviti non si aggiornano).
+**Database vero**: 091 applicata il 24 dicembre 2026 con l'ok di Stefano.
 **Test**: sezione 174 nuova (173 adattata) e controlli «091» in `tests_rls.sql`; il controllo «062» ora ammette `experience_entra`, l'unica
 funzione che scrive i contatti. Anteprime `174-*.png`.
 **Per tornare indietro**: Revert della PR, poi `091_experience_link_girato_togli.sql`.
