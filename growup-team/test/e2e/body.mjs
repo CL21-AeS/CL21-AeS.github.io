@@ -11993,6 +11993,8 @@ const controllaModello = async (pg, chi, vp) => {
 //      «mancano» (scelta di Stefano: non ci sta a 360 px). Colori neutri. Con la prova (i Valenti) a 360 px, chiaro e scuro.
 {
   const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
+  /* il telefono è fermo al 10 dicembre: i dati della prova crescono con i giorni del mese e verso la fine nessuna linea resta al 15% */
+  await c.clock.install({ time:new Date("2026-12-10T10:00:00+01:00") });
   const pg = await c.newPage(); const err = [];
   pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
   await pg.addInitScript(() => { window.GROWUP_TEST = window.GROWUP_TEST || {}; });
