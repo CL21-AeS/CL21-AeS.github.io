@@ -44,7 +44,7 @@ l'invito a un'altra persona.
 | 10.2 | «Invia a un'altra persona», senza database | fatta (25 dicembre 2026) |
 | 10.3 | Il numero del Partner nell'app, il segno nel QR, la migrazione (ok di Stefano a parte prima del database vero). La pagina impara a leggere il segno in questo stesso passo, altrimenti i QR nuovi non si aprono | fatta (25 dicembre 2026); 095 applicata al database vero |
 | 10.4 | «Scambiamoci il numero» in copertina e nella pagina finale | fatta (25 dicembre 2026) |
-| 10.5 | Controlli finali, sicurezza, privacy, collaudo | da fare |
+| 10.5 | Controlli finali: sicurezza, privacy e motore di Safari fatti (25 dicembre 2026). Resta il collaudo dai telefoni | in parte |
 
 **«Invia a un'altra persona»** (fatto): per tutti, anche per chi arriva dal link girato. Pulsante pieno nella pagina finale, scritta piccola in
 copertina accanto a «Guarda più tardi» (e sotto il modulo dei contatti). Apre la condivisione del telefono con «Ti giro questo invito: 6 domande,
@@ -111,6 +111,8 @@ o lo togli, vale anche per gli inviti già fatti con questo numero.»
   nuove a `DOMANDE_EXP` in `app.js` senza togliere le vecchie: servono a leggere le risposte già date.
 - Per andare avanti serve almeno una scelta per domanda; alla 2 al massimo due (le altre si fermano).
 - Una persona ha un invito solo (`experience_crea` riapre quello che c'è). Condivisione annullata: non si segna niente.
+- Riaperto l'invito, l'Indietro **del browser** su Safari esce subito dalla pagina (Safari salta i passi aggiunti senza un tocco): le risposte restano
+  e «Indietro» della pagina funziona. Accettato.
 - Per 0,6 secondi dopo che compare il QR i suoi pulsanti non rispondono: un doppio tocco su «Crea l'invito» cadrebbe su «Fatto».
 - Nel link solo il codice (32 caratteri, dopo `#`), mai il nome. Il QR si genera sul telefono.
 - Mai Amway, attività o guadagno nella pagina, nel titolo o nell'anteprima del link.
@@ -185,6 +187,7 @@ sulla salute, promesse di risultati o accenni a guadagni. La domanda 1 non si us
 - [ ] Chi è il titolare quando invita un altro Partner: lui, Stefano e Alessia, o insieme.
 - [ ] Come si risponde a chi chiede di vedere o cancellare i propri dati (oggi: il Partner tocca «Togli da Experience»).
 - [ ] Se la pagina debba dichiarare lo scopo commerciale (codice del consumo e regole Amway).
+- [ ] Nell'informativa anche il numero del Partner e WhatsApp (`PRIVACY.md`).
 - [ ] Le foto originali e il diritto di pubblicarle.
 
 **Nel codice (Claude, con l'ok di Stefano)**
