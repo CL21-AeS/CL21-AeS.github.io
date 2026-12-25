@@ -10715,9 +10715,10 @@ async function caricaInvitiExp(){
   if(risposte) st.expRisposte = risposte;
   if(!inviti) return;   // senza rete resta quello che c'era, e sul telefono non si riscrive niente
   st.expInviti = inviti;
-  /* per la landing, che sta sullo stesso sito: aprendo un mio invito da questo telefono si vede un'anteprima e non si segna
+  /* (l'1 in fondo: l'invito ha il numero, così l'anteprima mostra «Scambiamoci il numero»; il numero non si scrive)
+     per la landing, che sta sullo stesso sito: aprendo un mio invito da questo telefono si vede un'anteprima e non si segna
      «aperto». Solo i miei inviti, solo su questo telefono (dimenticaExp li cancella) */
-  salvaLocale(CHIAVE_MIEI_EXP, JSON.stringify(Object.fromEntries(inviti.map(x => [x.codice, [x.saluto, x.firma]]))));
+  salvaLocale(CHIAVE_MIEI_EXP, JSON.stringify(Object.fromEntries(inviti.map(x => [x.codice, [x.saluto, x.firma].concat(x.numero ? [1] : [])]))));
 }
 /* tornando su Experience (o sull'app) si guarda se qualcuno ha aperto o finito; si ridisegna solo se è cambiato qualcosa */
 async function aggiornaExp(){

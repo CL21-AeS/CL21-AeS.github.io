@@ -55,6 +55,12 @@ main:focus{outline:none}
 .due{display:flex;gap:10px;margin-top:12px}
 .due .btn{flex:1}
 .tardi .menta{background:#fff}
+/* «Scambiamoci il numero»: un riquadro suo, chiaro, sotto quello verde (scelto da Stefano, versione B) */
+.scambio{background:#fff;border:2px solid var(--verde);border-radius:22px;padding:18px 18px 20px;margin-top:14px}
+.scambio p{margin-bottom:14px;line-height:1.4}
+.cambio{display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:12px 6px;font-size:17px;text-decoration:none}
+.cambio svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.fine .scambio{margin-top:20px}
 /* domande */
 .scheda{position:relative;background:var(--scuro);border-radius:18px;padding:16px 20px 20px;margin-top:-10px;color:var(--chiaro)}
 .domanda .foto{aspect-ratio:432/180}

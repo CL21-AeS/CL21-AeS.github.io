@@ -14028,10 +14028,12 @@ const controllaModello = async (pg, chi, vp) => {
   const card = () => page.locator(".firma-experience").innerText(), invito = n => page.evaluate(n => { const d = window.__DB, p = d.expPersone.find(x => x.nome === n); return d.expInviti.find(x => x.persona_id === p.id); }, n);
   const nuovo = async n => { await page.click("[data-act=experience-nuovo]"); await page.fill("#sheet input[name=nome]", n); await page.click("#sheet button.primary"); await page.locator(".qr-exp svg").waitFor(); };
   const chiudi = async () => { await page.locator("#sheet .sheet-maniglia").click(); await page.locator("#sheet .sheet").waitFor({ state:"detached" }); };
-  const scrivo = async (v, va = true) => { await page.click("[data-act=experience-firma]"); await page.fill("#sheet input[name=numero]", v); await page.click("#sheet button.primary"); if(va) await page.locator("#sheet .sheet").waitFor({ state:"detached" }); };
+  /* 30 ms dopo l'apertura il cursore va da solo sulla firma (focusSheet): scrivendo prima, il testo finirebbe lì */
+  const apriFirma = async () => { await page.click("[data-act=experience-firma]"); await page.waitForFunction(() => document.activeElement && document.activeElement.name === "firma"); };
+  const scrivo = async (v, va = true) => { await apriFirma(); await page.fill("#sheet input[name=numero]", v); await page.click("#sheet button.primary"); if(va) await page.locator("#sheet .sheet").waitFor({ state:"detached" }); };
   check((await card()).includes("Il tuo WhatsApp: non scritto"), "179: il numero parte vuoto"); await nuovo("Senza Numero"); await chiudi();
   check((await invito("Senza Numero")).numero === null, "179: senza numero l'invito non ne ha");
-  await page.click("[data-act=experience-firma]"); await page.fill("#sheet input[name=firma]", "Marta P"); await page.fill("#sheet input[name=numero]", "abc 12"); await page.click("#sheet button.primary");
+  await apriFirma(); await page.fill("#sheet input[name=firma]", "Marta P"); await page.fill("#sheet input[name=numero]", "abc 12"); await page.click("#sheet button.primary");
   check(await page.locator("#sheet .errore").innerText() === "Controlla il numero." && await page.inputValue("#sheet input[name=firma]") === "Marta P" && await page.inputValue("#sheet input[name=numero]") === "abc 12", "179: un numero sbagliato si dice, e quello che si è scritto resta");
   check((await page.locator("#sheet").innerText()).includes("Chi apre un link non lo vede."), "179: si dice chi lo vedrà"); await page.screenshot({ path:S + "/e2e/179-numero.png" });
   await page.fill("#sheet input[name=numero]", "+39 000 000 1790"); await page.click("#sheet button.primary"); await page.locator("#sheet .sheet").waitFor({ state:"detached" });
@@ -14042,6 +14044,7 @@ const controllaModello = async (pg, chi, vp) => {
   const foglio = await page.locator("#sheet").innerHTML(); check(!foglio.includes(x.segno) && !foglio.includes("0000001790"), "179: il segno e il numero non si leggono nel foglio del QR");
   await page.evaluate(() => { window.__aperti = []; window.open = u => { window.__aperti.push(u); return null; }; }); await page.waitForTimeout(650); await page.click("[data-act=experience-wa]"); await page.locator("#sheet form[data-form=experience-dettagli]").waitFor();
   check(await page.evaluate(([c, s]) => { const u = decodeURIComponent(window.__aperti[0]); return u.endsWith("#" + c) && !u.includes(s); }, [x.codice, x.segno]), "179: nel messaggio il link è senza segno"); await page.getByText("Non ora").click(); await page.locator("#sheet .sheet").waitFor({ state:"detached" });
+  check(await page.evaluate(() => { const m = JSON.parse(localStorage.getItem("experience.miei")), d = window.__DB.expInviti; return d.every(x => JSON.stringify(m[x.codice]) === JSON.stringify([x.saluto, x.firma].concat(x.numero ? [1] : []))) && !JSON.stringify(m).includes("0000001790"); }), "179: per l'anteprima si segna solo se il numero c'è, mai il numero");
   await scrivo("00390000001791"); check((await invito("Con Numero")).numero === "390000001791" && (await invito("Senza Numero")).numero === null, "179: cambiandolo cambia negli inviti fatti con quello");
   await page.evaluate(() => { const a = window.GROWUP_API, f = a.experienceNumero; a.experienceNumero = async () => { a.experienceNumero = f; throw new Error("Failed to fetch"); }; });
   await scrivo("", false); check((await page.locator("#sheet .errore").innerText()).includes("connessione"), "179: senza rete lo dice"); await chiudi(); check((await card()).includes("+390000001791"), "179: e il numero resta quello di prima");
@@ -14068,6 +14071,43 @@ const controllaModello = async (pg, chi, vp) => {
   for(const h of [".", ".xyz", "." + SEG + "0", "." + SEG.toUpperCase()]){ ({ c, p } = await tel("#" + COD + h)); check(!("p_segno" in chiamate[0]) && p.url() === LINK && await p.getByText("Ciao Massimo!").isVisible(), "179: segno rovinato (" + h + "), si apre come un link"); await c.close(); }
   ({ c, p } = await tel("#" + COD + "." + SEG, { [COD]:["Massimo", "Marta"] })); check(!chiamate.length && p.url() === LINK && await p.getByText(/^Anteprima: la vedi/).isVisible(), "179: il Partner che inquadra il suo QR vede l'anteprima"); await c.close();
   check(!err.length, "179: nessun errore nella landing (" + err.slice(0, 2).join(" | ") + ")");
+}
+
+// 180. Experience, passo 10.4 (25 dicembre 2026): «Scambiamoci il numero», in copertina e alla fine, solo se il database manda il numero
+//      (primo telefono arrivato dal QR). È un link alla chat del Partner con il testo scritto e il link senza segno; non parte niente da solo e le
+//      domande si fanno anche senza. Dal link e dal link girato non c'è; nell'anteprima del Partner si vede ma non apre niente.
+{
+  const COD = "d1".repeat(16), SEG = "cd34".repeat(4), NUM = "390000001800", INVITO = new URL("../invito/", BASE).href, LINK = INVITO + "#" + COD, err = [];
+  const tel = async (come, hash = "#" + COD, w = 390, miei) => { const c = await browser.newContext({ viewport:{ width:w, height:780 }, locale:"it-IT", reducedMotion:"reduce", hasTouch:true, isMobile:true }), wa = [], chiamate = [];
+    await c.route(/supabase\.co/, r => { const d = r.request().postDataJSON(), f = r.request().url().split("/").pop(); if(d) chiamate.push(f); return r.fulfill({ status:200, contentType:"application/json", headers:{ "access-control-allow-origin":"*", "access-control-allow-headers":"*" }, body:JSON.stringify(f === "experience_apri" ? come : { stato:"ok" }) }); });
+    await c.route(/wa\.me/, r => { wa.push(r.request().url()); return r.fulfill({ status:200, contentType:"text/html", body:"<p>chat</p>" }); });
+    if(miei) await c.addInitScript(m => { try{ localStorage.setItem("experience.miei", m); }catch(e){} }, JSON.stringify(miei));
+    const p = await c.newPage(); p.on("pageerror", e => err.push(String(e))); p.on("console", m => { if(m.type() === "error") err.push(m.text()); }); await p.goto(INVITO + hash); await p.locator("main:not([aria-busy])").waitFor(); return { c, p, wa, chiamate }; };
+  const PRIMO = { stato:"primo", saluto:"Massimo & C", firma:"Marta #1" }, QR = Object.assign({ numero:NUM }, PRIMO), RIGA = "Scrivi a Marta #1 su WhatsApp: vi scambiate il numero e nella chat ti resta anche questo invito.";
+  const testo = "Ciao Marta #1, sono Massimo & C. Ti lascio il mio numero. Qui resta anche il link dell'invito: " + LINK;
+  const box = p => p.locator(".scambio"), buono = u => { const x = new URL(u); return x.origin === "https://wa.me" && x.pathname === "/" + NUM && x.searchParams.get("text") === testo && [...x.searchParams].length === 1 && !x.hash; };
+  const fine = async p => { for(let k = 0; k < 6; k++){ await p.locator(".scelta").first().click(); await p.locator(".comandi .btn").last().click(); } await p.getByText(/^Grazie/).waitFor(); };
+  let { c, p, wa, chiamate } = await tel(QR, "#" + COD + "." + SEG);
+  check(await box(p).locator("p").innerText() === RIGA && await box(p).locator("a").innerText() === "Scambiamoci il numero", "180: dal QR, la riga e il pulsante in copertina");
+  check(await p.evaluate(() => { const y = s => document.querySelector(s).getBoundingClientRect().top; return y(".btn.oro") < y(".scambio") && y(".scambio") < y(".altro") && document.querySelectorAll(".btn.oro").length === 1; }), "180: dopo «Inizia a scoprire», prima degli altri");
+  check(buono(await box(p).locator("a").getAttribute("href")) && !(await p.content()).includes(SEG), "180: apre la chat del Partner con il testo e il link senza segno");
+  check(!wa.length && chiamate.join() === "experience_apri", "180: da solo non parte niente"); await p.screenshot({ path:S + "/e2e/180-copertina.png", fullPage:true });
+  await box(p).locator("a").click(); await p.getByText("chat").waitFor(); check(wa.length === 1 && buono(wa[0]) && chiamate.length === 1, "180: toccandolo si apre WhatsApp e Experience non registra niente");
+  await p.goBack(); await p.getByText("Ciao Massimo & C!").waitFor(); check(await box(p).isVisible(), "180: tornando indietro l'invito è ancora lì");
+  await p.getByText("Inizia a scoprire").click(); check(!(await box(p).count()), "180: durante le domande non c'è, e si fanno anche senza"); await fine(p);
+  check(buono(await box(p).locator("a").getAttribute("href")) && await p.locator(".gira").evaluate(b => b.classList.contains("menta")), "180: c'è anche alla fine"); await p.screenshot({ path:S + "/e2e/180-fine.png", fullPage:true });
+  await box(p).locator("a").click(); await p.getByText("chat").waitFor(); await p.goBack(); await p.getByText(/^Grazie/).waitFor(); check(await box(p).isVisible(), "180: e tornando si è ancora alla fine");
+  check(!(await p.evaluate(() => JSON.stringify(Object.entries(localStorage)))).includes(NUM), "180: il numero non resta sul telefono"); await c.close();
+  // senza numero, dal link, dal link girato, numero rovinato
+  for(const [n, x] of [["dal link", PRIMO], ["link girato", { stato:"altro", firma:"Marta #1", entrato:false }], ["link girato, anche se arrivasse", { stato:"altro", firma:"Marta #1", entrato:true, numero:NUM }], ["numero rovinato", Object.assign({}, PRIMO, { numero:"javascript:1" })]]){
+    ({ c, p } = await tel(x)); const prima = await box(p).count(); if(await p.locator(".oro").count()) await p.locator(".oro").click(); if(await p.locator(".passo").count()) await fine(p);
+    check(!prima && !(await box(p).count()) && !/wa\.me|0000001800/.test(await p.content()), "180: " + n + ", niente pulsante e niente numero"); await c.close(); }
+  // l'anteprima del Partner: si vede solo se l'invito ha il numero, e non apre niente
+  ({ c, p, wa, chiamate } = await tel(QR, "#" + COD, 390, { [COD]:["Massimo", "Marta", 1] })); await box(p).locator("button").click();
+  check(await p.getByText("Anteprima: non invia niente").isVisible() && !wa.length && !chiamate.length && p.url() === LINK && !(await box(p).locator("a").count()), "180: nell'anteprima si vede e non apre niente"); await c.close();
+  ({ c, p } = await tel(QR, "#" + COD, 390, { [COD]:["Massimo", "Marta"] })); check(!(await box(p).count()), "180: anteprima di un invito senza numero: non c'è"); await c.close();
+  for(const w of [360, 320]){ ({ c, p } = await tel(QR, "#" + COD, w)); check(await p.evaluate(() => { const b = document.querySelector(".cambio"); return document.documentElement.scrollWidth <= innerWidth && b.scrollWidth <= b.clientWidth && b.getBoundingClientRect().height < 60; }), "180: a " + w + " px sta su una riga"); await p.screenshot({ path:S + `/e2e/180-${w}.png`, fullPage:true }); await c.close(); }
+  check(!err.length, "180: nessun errore (" + err.slice(0, 2).join(" | ") + ")");
 }
 
 await browser.close();

@@ -43,7 +43,7 @@ l'invito a un'altra persona.
 | 10.1 | Tavola di prova. Scelta la **B**: il numero in un riquadro bianco suo, sotto quello verde | fatta (25 dicembre 2026) |
 | 10.2 | «Invia a un'altra persona», senza database | fatta (25 dicembre 2026) |
 | 10.3 | Il numero del Partner nell'app, il segno nel QR, la migrazione (ok di Stefano a parte prima del database vero). La pagina impara a leggere il segno in questo stesso passo, altrimenti i QR nuovi non si aprono | fatta (25 dicembre 2026); 095 applicata al database vero |
-| 10.4 | «Scambiamoci il numero» in copertina e nella pagina finale | da fare |
+| 10.4 | «Scambiamoci il numero» in copertina e nella pagina finale | fatta (25 dicembre 2026) |
 | 10.5 | Controlli finali, sicurezza, privacy, collaudo | da fare |
 
 **«Invia a un'altra persona»** (fatto): per tutti, anche per chi arriva dal link girato. Pulsante pieno nella pagina finale, scritta piccola in
@@ -51,7 +51,7 @@ copertina accanto a «Guarda più tardi» (e sotto il modulo dei contatti). Apre
 circa 3 minuti. [link]»; se non c'è copia testo e link e dice «Copiato». Mai un nome nel testo. Stesso link e stesso codice: chi lo riceve segue
 il percorso della fase 5. Nell'anteprima del Partner: «Anteprima: non invia niente».
 
-**«Scambiamoci il numero»** (da fare):
+**«Scambiamoci il numero»** (fatto; si apre nella stessa scheda, così tornando da WhatsApp l'invito è ancora lì):
 - Compare solo sul **primo telefono arrivato dal QR**. Chi apre un link mandato (WhatsApp, Condividi, Copia) o girato non lo vede e non riceve il
   numero: lo decide il database. Copertina e pagina finale. È facoltativo, le domande si fanno anche senza.
 - Il QR porta un **segno casuale diverso per ogni invito**, controllato dal database, che il link non ha. La pagina lo toglie subito dall'indirizzo:
@@ -64,7 +64,7 @@ il percorso della fase 5. Nell'anteprima del Partner: «Anteprima: non invia nie
 - Il Partner scrive il suo numero a mano, accanto alla firma, su ogni telefono, sapendo chi lo vedrà. Campo vuoto: niente pulsante. Cambiarlo o
   toglierlo vale anche per gli inviti già fatti con quel numero.
 - Il numero di chi risponde arriva solo nella chat: Experience non lo registra da sola.
-- Nell'anteprima del Partner non apre e non invia niente.
+- Nell'anteprima del Partner si vede solo se l'invito ha il numero, e non apre e non invia niente.
 - Nel collaudo Stefano scrive il suo numero vero, solo lui e solo nell'app: mai nel repository, nei test o nelle schermate.
 
 Com'è fatto (10.3, migrazione 095): `numero`, `segno` e `dal_qr` in `experience_inviti`. Nel QR l'indirizzo è `…/invito/#<codice>.<segno>`;
@@ -101,7 +101,7 @@ o lo togli, vale anche per gli inviti già fatti con questo numero.»
 - La CSP di `invito/` permette di collegarsi solo al progetto Supabase. La pagina usa solo `experience_apri`, `experience_entra` e
   `experience_rispondi`, senza sessione.
 - Sul telefono di chi risponde: `experience.invito.<codice>` (numero casuale, pagina, scelte; niente nomi). Sul telefono del Partner:
-  `experience.miei` (codice, saluto e firma dei suoi inviti), scritta dall'app per l'anteprima e cancellata uscendo.
+  `experience.miei` (codice, saluto e firma dei suoi inviti, e se hanno il numero, mai il numero), scritta dall'app per l'anteprima e cancellata uscendo.
 - **Il testo del consenso, versione 1** (`CONSENSO` in `invito.js`, `consenso_versione` nel database): «Nome, contatti e risposte arrivano
   solo a [firma], che ti ha fatto avere questo invito e vedrà da quale invito arrivi. Puoi chiedere di cancellarli quando vuoi.» e
   «Acconsento a essere ricontattato/a da [firma].» Cambiando il testo si alza la versione, qui, nella pagina e in `experience_entra`; il
@@ -149,6 +149,11 @@ Il telefono con l'app riconosce i propri inviti e mostra solo l'anteprima: per f
 - [ ] «Invia a un'altra persona», su iPhone e su Android: dalla copertina e dalla pagina finale si apre la condivisione; nella chat arrivano testo e
       link, senza nomi, e il link si apre. Anche da Laura. Dal telefono con l'app: «Anteprima: non invia niente».
 - [ ] «Il tuo WhatsApp» accanto alla firma, su tutti e due i telefoni; un invito nuovo; il QR si inquadra bene e l'invito si apre.
+- [ ] «Scambiamoci il numero», su iPhone e su Android, inquadrando il QR di un invito nuovo: si apre la chat giusta con il testo scritto, si può
+      cambiare, parte solo se si invia; tornando indietro l'invito è ancora lì. C'è anche nella pagina finale.
+- [ ] Dopo il QR, si riapre l'invito dal link nella chat: riprende da dov'era e il pulsante c'è ancora.
+- [ ] Un invito mandato con WhatsApp e uno girato: «Scambiamoci il numero» non c'è.
+- [ ] «L'ho aperto io», poi il QR da un altro telefono: il pulsante c'è lì, e non più su quello di prima.
 - [ ] Laura, stesso link da un altro posto: non vede Massimo, senza consenso non va avanti, lascia i contatti e risponde.
 - [ ] La notifica entro 5 minuti su Android e su iPhone; il tocco apre Experience.
 - [ ] Persone nuove: «Fatto», la scheda, «Le sue risposte», «Apri Massimo», «‹ Experience», Indietro del telefono.
