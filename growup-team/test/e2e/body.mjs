@@ -14028,10 +14028,12 @@ const controllaModello = async (pg, chi, vp) => {
   const card = () => page.locator(".firma-experience").innerText(), invito = n => page.evaluate(n => { const d = window.__DB, p = d.expPersone.find(x => x.nome === n); return d.expInviti.find(x => x.persona_id === p.id); }, n);
   const nuovo = async n => { await page.click("[data-act=experience-nuovo]"); await page.fill("#sheet input[name=nome]", n); await page.click("#sheet button.primary"); await page.locator(".qr-exp svg").waitFor(); };
   const chiudi = async () => { await page.locator("#sheet .sheet-maniglia").click(); await page.locator("#sheet .sheet").waitFor({ state:"detached" }); };
-  const scrivo = async (v, va = true) => { await page.click("[data-act=experience-firma]"); await page.fill("#sheet input[name=numero]", v); await page.click("#sheet button.primary"); if(va) await page.locator("#sheet .sheet").waitFor({ state:"detached" }); };
+  /* 30 ms dopo l'apertura il cursore va da solo sulla firma (focusSheet): scrivendo prima, il testo finirebbe lì */
+  const apriFirma = async () => { await page.click("[data-act=experience-firma]"); await page.waitForFunction(() => document.activeElement && document.activeElement.name === "firma"); };
+  const scrivo = async (v, va = true) => { await apriFirma(); await page.fill("#sheet input[name=numero]", v); await page.click("#sheet button.primary"); if(va) await page.locator("#sheet .sheet").waitFor({ state:"detached" }); };
   check((await card()).includes("Il tuo WhatsApp: non scritto"), "179: il numero parte vuoto"); await nuovo("Senza Numero"); await chiudi();
   check((await invito("Senza Numero")).numero === null, "179: senza numero l'invito non ne ha");
-  await page.click("[data-act=experience-firma]"); await page.fill("#sheet input[name=firma]", "Marta P"); await page.fill("#sheet input[name=numero]", "abc 12"); await page.click("#sheet button.primary");
+  await apriFirma(); await page.fill("#sheet input[name=firma]", "Marta P"); await page.fill("#sheet input[name=numero]", "abc 12"); await page.click("#sheet button.primary");
   check(await page.locator("#sheet .errore").innerText() === "Controlla il numero." && await page.inputValue("#sheet input[name=firma]") === "Marta P" && await page.inputValue("#sheet input[name=numero]") === "abc 12", "179: un numero sbagliato si dice, e quello che si è scritto resta");
   check((await page.locator("#sheet").innerText()).includes("Chi apre un link non lo vede."), "179: si dice chi lo vedrà"); await page.screenshot({ path:S + "/e2e/179-numero.png" });
   await page.fill("#sheet input[name=numero]", "+39 000 000 1790"); await page.click("#sheet button.primary"); await page.locator("#sheet .sheet").waitFor({ state:"detached" });
