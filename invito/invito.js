@@ -111,8 +111,10 @@ function vCopertina(){
     el("p", { class:"piccolo" }, "Un percorso di 6 domande, fatto per te. Scopri cosa conta davvero nei tuoi acquisti."),
     pulsante("Inizia a scoprire", "btn oro", () => vai(1)),
     el("p", { class:"nota" }, `Il tuo nome e le tue risposte arrivano solo a ${i.firma}, che ti ha invitato.`),
-    st.tardi ? vTardi() : pulsante("Guarda più tardi", "testuale", () => { st.tardi = true; disegna(); document.querySelector(".tardi").focus(); }),
-    el("p", { class:"nota" }, "Circa 3 minuti · Nessun impegno")))), piede()];
+    el("p", { class:"nota" }, "Circa 3 minuti · Nessun impegno"))),
+    el("div", { class:"altro" }, st.tardi ? null : pulsante("Guarda più tardi", "testuale", () => { st.tardi = true; disegna(); document.querySelector(".tardi").focus(); }),
+      pulsanteGira("testuale")),
+    st.tardi ? vTardi() : null), piede()];
 }
 /* chi ha inquadrato il QR non ha un messaggio da riaprire: il link se lo salva da qui */
 function vTardi(){
@@ -122,6 +124,23 @@ function vTardi(){
   });
   return el("div", { class:"tardi", tabindex:-1, role:"status" }, el("p", {}, "Va bene. Salva il link per riaprirlo quando vuoi."),
     el("div", { class:"due" }, navigator.share ? pulsante("Salva il link", "btn menta", () => { navigator.share({ url:location.href }).catch(() => {}); }) : null, copia));
+}
+
+/* «Invia a un'altra persona»: lo stesso link per tutti, con un testo fisso. Mai il nome di chi è stato invitato per primo.
+   Il link sta nel testo, perché alcune app tengono solo una delle due cose. Se la condivisione non c'è o non parte, si copia */
+function pulsanteGira(classe){
+  const b = pulsante("Invia a un'altra persona", classe, async () => {
+    const i = st.invito;
+    if(i.anteprima || !i.codice){ b.textContent = "Anteprima: non invia niente"; return; }
+    const testo = `Ti giro questo invito: 6 domande, circa 3 minuti. ${location.origin}${location.pathname}#${i.codice}`;
+    if(navigator.share){
+      try{ await navigator.share({ text:testo }); return; }
+      catch(e){ if(e && e.name === "AbortError") return; }   // ha chiuso senza scegliere
+    }
+    try{ await navigator.clipboard.writeText(testo); b.textContent = "Copiato"; }
+    catch(e){ window.prompt("Copia", testo); }
+  }, { "aria-live":"polite" });
+  return b;
 }
 
 /* chi arriva dal link girato: il nome di chi l'ha ricevuto per primo non compare mai */
@@ -169,7 +188,8 @@ function vContatti(){
         onchange:e => { d.consenso = e.target.checked; e.target.removeAttribute("aria-invalid"); } }), el("span", {}, `Acconsento a essere ricontattato/a da ${f}.`)),
       errore,
       el("button", { class:"btn" }, "Inizia a scoprire"),
-      el("p", { class:"nota" }, "Circa 3 minuti · Nessun impegno"))), piede()];
+      el("p", { class:"nota" }, "Circa 3 minuti · Nessun impegno"),
+      el("div", { class:"altro" }, pulsanteGira("testuale")))), piede()];
 }
 /* un numero di telefono plausibile: solo cifre (con spazi, trattini, punti, barre, parentesi e + o 00 davanti), da 6 a 15 */
 function numeroOk(t){ return /^\+?\d{6,15}$/.test(t.replace(/[\s\u200e\u200f\u202a-\u202e\-().\/]/g, "").replace(/^00/, "+")); }
@@ -199,6 +219,7 @@ function vFine(){
     el("h1", {}, (c => c ? `Grazie, ${c}.` : "Grazie.")(st.invito.nome || st.invito.chi || primaParola(st.dati.nome))),
     el("p", { class:"testo" }, "Le scelte migliori iniziano da ciò che conta per te. Ora puoi approfondire con la persona che ti ha invitato e scoprire insieme a lei quali soluzioni sono adatte alle tue esigenze."),
     el("div", { class:"chi" }, el("b", {}, st.invito.firma), el("span", {}, "La persona che ti ha invitato")),
+    pulsanteGira("btn gira"),
     pulsante("Rivedi le risposte", "testuale", () => vai(1))), piede()];
 }
 function primaParola(n){ return n.trim().split(/\s+/)[0]; }

@@ -43,15 +43,18 @@ main:focus{outline:none}
 .btn.menta{background:var(--menta);color:var(--verde)}
 .btn:disabled{background:#dfe5df;color:#5c6863;cursor:default}
 .testuale{display:block;margin:6px auto 0;min-height:44px;padding:8px 14px;border:0;background:none;font-weight:700;cursor:pointer;color:var(--verde)}
-.copertina .testuale{color:var(--chiaro)}
+/* in copertina, sotto il riquadro verde: «Guarda più tardi» e «Invia a un'altra persona», più discreti */
+.altro{display:flex;flex-wrap:wrap;justify-content:center;column-gap:6px;margin-top:8px}
+.altro .testuale{margin:0;padding:8px 6px;font-size:14px}
 :focus-visible{outline:3px solid #528464;outline-offset:2px}
 .copertina :focus-visible{outline-color:#fff}
 .nota{font-size:13.5px;color:var(--grigio);text-align:center;margin-top:10px}
 .copertina .nota{color:var(--chiaro)}
-.tardi{background:rgba(255,255,255,.1);border-radius:16px;padding:14px;margin-top:10px;text-align:center;font-size:15px}
+.tardi{background:var(--menta);border-radius:16px;padding:14px;margin-top:10px;text-align:center;font-size:15px}
 .tardi:focus{outline:none}
 .due{display:flex;gap:10px;margin-top:12px}
 .due .btn{flex:1}
+.tardi .menta{background:#fff}
 /* domande */
 .scheda{position:relative;background:var(--scuro);border-radius:18px;padding:16px 20px 20px;margin-top:-10px;color:var(--chiaro)}
 .domanda .foto{aspect-ratio:432/180}
@@ -95,6 +98,7 @@ main:focus{outline:none}
 .chi{background:var(--menta);border-radius:12px;padding:15px 18px;margin:24px 0 8px}
 .chi b{display:block;font-size:17px;color:var(--verde)}
 .chi span{font-size:14px;color:var(--grigio)}
+.gira{margin-top:20px}
 .avviso-invio{position:sticky;bottom:74px;background:var(--carta);margin:0;padding:10px 0 4px}
 .vuota .btn{margin-top:20px}
 .vuota{min-height:60vh;display:grid;place-content:center;text-align:center;font-size:18px}
