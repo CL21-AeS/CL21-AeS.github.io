@@ -42,7 +42,7 @@ l'invito a un'altra persona.
 |---|---|---|
 | 10.1 | Tavola di prova. Scelta la **B**: il numero in un riquadro bianco suo, sotto quello verde | fatta (25 dicembre 2026) |
 | 10.2 | «Invia a un'altra persona», senza database | fatta (25 dicembre 2026) |
-| 10.3 | Il numero del Partner nell'app, il segno nel QR, la migrazione (ok di Stefano a parte prima del database vero). La pagina impara a leggere il segno in questo stesso passo, altrimenti i QR nuovi non si aprono | pronta (25 dicembre 2026), 095 da applicare con l'ok di Stefano |
+| 10.3 | Il numero del Partner nell'app, il segno nel QR, la migrazione (ok di Stefano a parte prima del database vero). La pagina impara a leggere il segno in questo stesso passo, altrimenti i QR nuovi non si aprono | fatta (25 dicembre 2026); 095 applicata al database vero |
 | 10.4 | «Scambiamoci il numero» in copertina e nella pagina finale | da fare |
 | 10.5 | Controlli finali, sicurezza, privacy, collaudo | da fare |
 

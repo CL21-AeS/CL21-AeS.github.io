@@ -7,8 +7,8 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 ## Experience, il numero del Partner e il segno nel QR (25 dicembre 2026, passo 10.3, app v211, migrazione 095)
 
 Accanto alla firma «Il tuo WhatsApp», facoltativo. Il QR porta un segno che il link non ha; il database dà il numero solo al primo telefono arrivato dal
-QR. La pagina riceve il numero ma **non lo mostra ancora**: il pulsante «Scambiamoci il numero» è il passo 10.4. **Prima la 095 sul database vero,
-con l'ok di Stefano, poi la PR.** **Test**: «095» in `tests_rls.sql`, sezione 179, `experience-vero.mjs`. **Per tornare indietro**: Revert della PR,
+QR. La pagina riceve il numero ma **non lo mostra ancora**: il pulsante «Scambiamoci il numero» è il passo 10.4. **La 095 è applicata
+al database vero** (25 dicembre 2026, con l'ok di Stefano): funzioni identiche al file, da fuori tutto chiuso, i 2 inviti che c'erano intatti. **Test**: «095» in `tests_rls.sql`, sezione 179, `experience-vero.mjs`. **Per tornare indietro**: Revert della PR,
 poi `095_experience_numero_togli.sql`.
 
 ## Experience, «Invia a un'altra persona» (25 dicembre 2026, scelta di Stefano, app e database non toccati)
