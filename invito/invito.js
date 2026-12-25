@@ -1,5 +1,5 @@
 /* Experience: la pagina di chi riceve l'invito.
-   L'indirizzo ha solo un codice: …/invito/#<32 caratteri>. La pagina parla con il database senza accesso, con la sola chiave
+   L'indirizzo ha solo un codice: …/invito/#<32 caratteri>; nel QR c'è in più il segno (095), …#<codice>.<16 caratteri>, che la pagina toglie. La pagina parla con il database senza accesso, con la sola chiave
    pubblica e solo con tre funzioni (migrazioni 090 e 091): experience_apri, experience_entra (nome e contatti di chi ha
    ricevuto il link da un'altra persona, con il consenso) e experience_rispondi. Le risposte partono solo con «Concludi»; prima restano su questo telefono, così riaprendo si continua da dove si era.
    Senza salvare niente si guarda ancora con …/invito/#prova (chi è stato invitato) e …/invito/#prova-girato (chi ha ricevuto il
@@ -254,20 +254,23 @@ function mostra(n){ st.pagina = n; st.tardi = false; salvaPercorso(); disegna();
 function vai(n){ history.pushState({ pagina:n }, ""); mostra(n); }
 let giro = 0;
 async function parti(){
-  const io = ++giro, codice = location.hash.slice(1);
+  const io = ++giro, [codice, segno] = location.hash.slice(1).split(".");
+  /* il segno del QR (095) si usa una volta e si toglie dall'indirizzo: da qui in poi ogni link che esce è quello normale */
+  const togliSegno = () => { if(segno !== undefined) history.replaceState(history.state, "", "#" + codice); };
   Object.assign(st, { invito:ESEMPI[location.hash] || null, caso:"", pagina:0, tardi:false, inviate:"", risposte:DOMANDE.map(() => []), dati:{ nome:"", whatsapp:"", social:"", consenso:false } });
   history.replaceState({ pagina:0 }, "");
   if(!/^[0-9a-f]{32}$/.test(codice)){ disegna(); return; }
   /* il telefono di chi ha fatto l'invito: anteprima, senza chiedere niente al database e senza segnare «aperto» */
   const miei = leggi("experience.miei"), mio = miei && Object.prototype.hasOwnProperty.call(miei, codice) && miei[codice];
-  if(Array.isArray(mio)){ st.invito = { nome:String(mio[0]), firma:String(mio[1]), codice, anteprima:true }; disegna(); return; }
+  if(Array.isArray(mio)){ togliSegno(); st.invito = { nome:String(mio[0]), firma:String(mio[1]), codice, anteprima:true }; disegna(); return; }
   /* il numero di questo telefono si scrive prima di aprire: se la risposta si perde, riaprendo si è ancora «il primo» */
   const c = leggi(chiavePercorso(codice)) || {}, telefono = /^[0-9a-f]{32}$/.test(c.t) ? c.t : casuale();
   if(c.t !== telefono) scrivi(chiavePercorso(codice), { t:telefono, p:0, r:[], i:"" });
   st.caso = "attesa"; disegna();
   let x = null;
-  try{ x = await chiama("experience_apri", { p_codice:codice, p_telefono:telefono }); }catch(e){}
+  try{ x = await chiama("experience_apri", Object.assign({ p_codice:codice, p_telefono:telefono }, /^[0-9a-f]{16}$/.test(segno) ? { p_segno:segno } : null)); }catch(e){}
   if(io !== giro) return;
+  if(x) togliSegno();   // senza risposta resta, per «Riprova»
   st.caso = x ? "" : "rete";
   /* un altro telefono: il nome del primo invitato non arriva nemmeno. Se è già entrato si salta il modulo */
   if(x && x.stato === "altro" && x.entrato !== true) st.invito = { nome:"", firma:String(x.firma), codice, telefono, girato:true };

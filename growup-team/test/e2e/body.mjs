@@ -13416,7 +13416,7 @@ const controllaModello = async (pg, chi, vp) => {
     if(w !== 360) await ctx.close();
     else {
       check(await page.getByText("Ancora nessun invito.").isVisible() && !(await page.locator(".sottoschede").count()), "170: sezione vuota, senza sotto-schede");
-      check((await page.locator(".firma-experience").innerText()).trim() === "Un invito da Marta", "170: la firma parte dalla prima parola del nome del profilo");
+      check((await page.locator(".firma-experience").innerText()).split("\n")[0].trim() === "Un invito da Marta", "170: la firma parte dalla prima parola del nome del profilo");
       for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120); await page.screenshot({ path:S + `/e2e/170-experience-${tema}.png` }); }
       await page.emulateMedia({ colorScheme:"light" });
       // la firma: si cambia, è testo semplice, resta su questo telefono
@@ -13426,7 +13426,7 @@ const controllaModello = async (pg, chi, vp) => {
       check(await page.getByText("Scrivi la firma.").isVisible(), "170: la firma vuota non si salva");
       await page.fill("#sheet input[name=firma]", "  Paolo <b>x</b> "); await page.click("#sheet button.primary");
       await page.locator("#sheet input[name=firma]").waitFor({ state:"detached" });
-      check((await page.locator(".firma-experience").innerText()).trim() === "Un invito da Paolo <b>x</b>", "170: la firma si salva e si mostra come testo");
+      check((await page.locator(".firma-experience").innerText()).split("\n")[0].trim() === "Un invito da Paolo <b>x</b>", "170: la firma si salva e si mostra come testo");
       await page.click("[data-act=experience-firma]"); await page.fill("#sheet input[name=firma]", "Paolo"); await page.click("#sheet button.primary");
       await page.locator("#sheet input[name=firma]").waitFor({ state:"detached" });
       // i gesti seguono la barra
@@ -13435,7 +13435,7 @@ const controllaModello = async (pg, chi, vp) => {
       await trascinaIn(page, 80, 320); check(await titolo(page) === "Persone", "170: da Experience, verso destra, Persone");
       await trascinaIn(page, 320, 80); check(await titolo(page) === "Experience", "170: da Persone, verso sinistra, Experience");
       await riapri(page); await page.locator(".nav-basso [data-act=vista-experience]").waitFor(); await page.click(".nav-basso [data-act=vista-experience]");
-      check((await page.locator(".firma-experience").innerText()).trim() === "Un invito da Paolo", "170: riaprendo l'app la firma resta");
+      check((await page.locator(".firma-experience").innerText()).split("\n")[0].trim() === "Un invito da Paolo", "170: riaprendo l'app la firma resta");
       await ctx.close();
     }
   }
@@ -13601,8 +13601,8 @@ const controllaModello = async (pg, chi, vp) => {
   check(/^[0-9a-f]{32}$/.test(inv.codice) && (await page.locator(".qr-link").innerText()) === link.replace("http://", "") && !/massimo/i.test(link) && inv.firma === "Marta", "172: nel link solo il codice, e la firma di questo telefono (" + link + ")");
   /* il QR: scuro su bianco, col bordo, le stesse caselle che dà la libreria per quel link */
   const qr = await page.evaluate(l => { const q = window.qrcode(0, "M"); q.addData(l); q.make(); let n = 0; for(let r = 0; r < q.getModuleCount(); r++) for(let c = 0; c < q.getModuleCount(); c++) if(q.isDark(r, c)) n++;
-    const p = document.querySelectorAll(".qr-exp path"); return { n, d:(p[1].getAttribute("d").match(/M/g) || []).length, bianco:p[0].getAttribute("fill"), lato:document.querySelector(".qr-exp").getBoundingClientRect().width }; }, link);
-  check(qr.n === qr.d && qr.bianco === "#fff" && qr.lato >= 200, "172: il QR è quello del link, su bianco, almeno 200 px (" + JSON.stringify(qr) + ")");
+    const p = document.querySelectorAll(".qr-exp path"); return { n, d:(p[1].getAttribute("d").match(/M/g) || []).length, bianco:p[0].getAttribute("fill"), lato:document.querySelector(".qr-exp").getBoundingClientRect().width }; }, link + "." + inv.segno);
+  check(qr.n === qr.d && qr.bianco === "#fff" && qr.lato >= 200, "172: il QR è quello del link con il segno (095), su bianco, almeno 200 px (" + JSON.stringify(qr) + ")");
   for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120); await page.screenshot({ path:S + `/e2e/172-qr-${tema}.png` }); }
   await page.emulateMedia({ colorScheme:"light" });
   check(await page.evaluate(() => document.querySelector("#sheet .sheet-box").scrollWidth <= 360 && [...document.querySelectorAll(".tre-exp .btn")].every(b => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().height >= 44)), "172: a 360 px i tre pulsanti stanno su una riga");
@@ -14014,6 +14014,60 @@ const controllaModello = async (pg, chi, vp) => {
   for(const w of [360, 320]) for(const s of [PRIMO, ALTRO]){ ({ c, p } = await apri(s, "ok", "#" + COD, null, w)); check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && (await gira(p).boundingBox()).height >= 44, "178: a " + w + " px ci sta (" + s.stato + ")");
     await p.screenshot({ path:S + `/e2e/178-${s.stato}-${w}.png`, fullPage:true }); await c.close(); }
   check(!err.length, "178: nessun errore nella landing (" + err.slice(0, 2).join(" | ") + ")");
+}
+
+// 179. Experience, passo 10.3 (25 dicembre 2026, 095): il mio numero accanto alla firma, facoltativo, su ogni telefono; entra negli inviti
+//      nuovi e, cambiato o tolto, in quelli già fatti con quel numero; il segno sta nel QR e mai nel link. Nella landing il segno si manda al
+//      database una volta e sparisce dall'indirizzo: condividendo e copiando esce il link normale. Numeri inventati (39000…).
+{
+  const pid = "a1790000-0000-4000-8000-000000000001", chiave = "79".repeat(16), ora = "2026-12-01T09:00:00.000Z", n0 = errori.length;
+  DB.partners.push({ id:pid, nome:"Marta Prova", sponsor_id:"R", stato:"attivo", codice_invito:"EX179X", codice_amway:"7179001", chiave, privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-10T09:00:00.000Z", data_iscrizione:"2025-01-10" });
+  DB.persone = DB.persone || []; DB.experience = [pid]; DB.expPersone = []; DB.expInviti = []; DB.expRisposte = [];
+  ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + chiave));
+  await page.click(".nav-basso [data-act=vista-experience]");
+  const card = () => page.locator(".firma-experience").innerText(), invito = n => page.evaluate(n => { const d = window.__DB, p = d.expPersone.find(x => x.nome === n); return d.expInviti.find(x => x.persona_id === p.id); }, n);
+  const nuovo = async n => { await page.click("[data-act=experience-nuovo]"); await page.fill("#sheet input[name=nome]", n); await page.click("#sheet button.primary"); await page.locator(".qr-exp svg").waitFor(); };
+  const chiudi = async () => { await page.locator("#sheet .sheet-maniglia").click(); await page.locator("#sheet .sheet").waitFor({ state:"detached" }); };
+  const scrivo = async (v, va = true) => { await page.click("[data-act=experience-firma]"); await page.fill("#sheet input[name=numero]", v); await page.click("#sheet button.primary"); if(va) await page.locator("#sheet .sheet").waitFor({ state:"detached" }); };
+  check((await card()).includes("Il tuo WhatsApp: non scritto"), "179: il numero parte vuoto"); await nuovo("Senza Numero"); await chiudi();
+  check((await invito("Senza Numero")).numero === null, "179: senza numero l'invito non ne ha");
+  await page.click("[data-act=experience-firma]"); await page.fill("#sheet input[name=firma]", "Marta P"); await page.fill("#sheet input[name=numero]", "abc 12"); await page.click("#sheet button.primary");
+  check(await page.locator("#sheet .errore").innerText() === "Controlla il numero." && await page.inputValue("#sheet input[name=firma]") === "Marta P" && await page.inputValue("#sheet input[name=numero]") === "abc 12", "179: un numero sbagliato si dice, e quello che si è scritto resta");
+  check((await page.locator("#sheet").innerText()).includes("Chi apre un link non lo vede."), "179: si dice chi lo vedrà"); await page.screenshot({ path:S + "/e2e/179-numero.png" });
+  await page.fill("#sheet input[name=numero]", "+39 000 000 1790"); await page.click("#sheet button.primary"); await page.locator("#sheet .sheet").waitFor({ state:"detached" });
+  check((await card()).includes("+390000001790") && (await card()).includes("Marta P"), "179: firma e numero salvati"); await page.screenshot({ path:S + "/e2e/179-elenco.png" });
+  check((await invito("Senza Numero")).numero === null, "179: gli inviti fatti prima di scriverlo restano senza");
+  await nuovo("Con Numero"); const x = await invito("Con Numero");
+  check(x.numero === "390000001790" && /^[0-9a-f]{16}$/.test(x.segno), "179: l'invito nuovo ha il numero e il suo segno");
+  const foglio = await page.locator("#sheet").innerHTML(); check(!foglio.includes(x.segno) && !foglio.includes("0000001790"), "179: il segno e il numero non si leggono nel foglio del QR");
+  await page.evaluate(() => { window.__aperti = []; window.open = u => { window.__aperti.push(u); return null; }; }); await page.waitForTimeout(650); await page.click("[data-act=experience-wa]"); await page.locator("#sheet form[data-form=experience-dettagli]").waitFor();
+  check(await page.evaluate(([c, s]) => { const u = decodeURIComponent(window.__aperti[0]); return u.endsWith("#" + c) && !u.includes(s); }, [x.codice, x.segno]), "179: nel messaggio il link è senza segno"); await page.getByText("Non ora").click(); await page.locator("#sheet .sheet").waitFor({ state:"detached" });
+  await scrivo("00390000001791"); check((await invito("Con Numero")).numero === "390000001791" && (await invito("Senza Numero")).numero === null, "179: cambiandolo cambia negli inviti fatti con quello");
+  await page.evaluate(() => { const a = window.GROWUP_API, f = a.experienceNumero; a.experienceNumero = async () => { a.experienceNumero = f; throw new Error("Failed to fetch"); }; });
+  await scrivo("", false); check((await page.locator("#sheet .errore").innerText()).includes("connessione"), "179: senza rete lo dice"); await chiudi(); check((await card()).includes("+390000001791"), "179: e il numero resta quello di prima");
+  await scrivo(""); check((await invito("Con Numero")).numero === null && (await card()).includes("non scritto"), "179: togliendolo sparisce anche dagli inviti");
+  await ctx.close(); const ea = errori.slice(n0); check(!ea.length, "179: nessun errore nell'app (" + ea.slice(0, 2).join(" | ") + ")");
+  delete DB.experience; delete DB.expPersone; delete DB.expInviti; delete DB.expRisposte; DB.partners = DB.partners.filter(p => p.id !== pid);
+
+  // ---- la landing ----
+  const COD = "c9".repeat(16), SEG = "ab12".repeat(4), INVITO = new URL("../invito/", BASE).href, LINK = INVITO + "#" + COD, err = []; let rete = true, chiamate = [];
+  const tel = async (hash, miei) => { chiamate = []; const c = await browser.newContext({ viewport:{ width:390, height:780 }, locale:"it-IT", reducedMotion:"reduce", hasTouch:true, isMobile:true });
+    await c.route(/supabase\.co/, r => { const d = r.request().postDataJSON(); if(d) chiamate.push(d); if(!rete) return r.abort(); return r.fulfill({ status:200, contentType:"application/json", headers:{ "access-control-allow-origin":"*", "access-control-allow-headers":"*" },
+      body:JSON.stringify(Object.assign({ stato:"primo", saluto:"Massimo", firma:"Marta" }, d && d.p_segno === SEG ? { numero:"390000001790" } : {})) }); });
+    await c.addInitScript(m => { window.__share = []; Object.defineProperty(navigator, "share", { configurable:true, value:async d => { window.__share.push(d); } }); if(m) try{ localStorage.setItem("experience.miei", m); }catch(e){} }, miei ? JSON.stringify(miei) : "");
+    const p = await c.newPage(); p.on("pageerror", e => err.push(String(e))); await p.goto(INVITO + hash); await p.locator("main:not([aria-busy])").waitFor(); return { c, p }; };
+  let { c, p } = await tel("#" + COD + "." + SEG);
+  check(chiamate.length === 1 && chiamate[0].p_codice === COD && chiamate[0].p_segno === SEG && p.url() === LINK, "179: dal QR il segno va al database e sparisce dall'indirizzo (" + p.url() + ")");
+  await p.getByRole("button", { name:"Invia a un'altra persona" }).click(); await p.getByRole("button", { name:"Guarda più tardi" }).click(); await p.getByRole("button", { name:"Salva il link" }).click();
+  check(await p.evaluate(() => JSON.stringify(window.__share)) === JSON.stringify([{ text:"Ti giro questo invito: 6 domande, circa 3 minuti. " + LINK }, { url:LINK }]), "179: quello che esce è sempre il link normale");
+  await p.getByText("Inizia a scoprire").click(); await p.locator(".scelta").first().click(); await p.locator(".comandi .btn").last().click(); await p.reload(); await p.locator(".passo").waitFor();
+  check((await p.locator(".passo").innerText()) === "2 di 6" && !("p_segno" in chiamate[1]) && chiamate[1].p_telefono === chiamate[0].p_telefono && p.url() === LINK, "179: riaprendo dal link riprende da dov'era, stesso telefono e senza segno");
+  check(!/ab12|0000001790/.test(await p.evaluate(() => JSON.stringify(Object.entries(localStorage)))), "179: segno e numero non restano sul telefono"); await c.close();
+  rete = false; ({ c, p } = await tel("#" + COD + "." + SEG)); rete = true; await p.getByRole("button", { name:"Riprova" }).click(); await p.getByText("Ciao Massimo!").waitFor();
+  check(chiamate[1].p_segno === SEG && p.url() === LINK, "179: senza rete, riprovando il segno c'è ancora"); await c.close();
+  for(const h of [".", ".xyz", "." + SEG + "0", "." + SEG.toUpperCase()]){ ({ c, p } = await tel("#" + COD + h)); check(!("p_segno" in chiamate[0]) && p.url() === LINK && await p.getByText("Ciao Massimo!").isVisible(), "179: segno rovinato (" + h + "), si apre come un link"); await c.close(); }
+  ({ c, p } = await tel("#" + COD + "." + SEG, { [COD]:["Massimo", "Marta"] })); check(!chiamate.length && p.url() === LINK && await p.getByText(/^Anteprima: la vedi/).isVisible(), "179: il Partner che inquadra il suo QR vede l'anteprima"); await c.close();
+  check(!err.length, "179: nessun errore nella landing (" + err.slice(0, 2).join(" | ") + ")");
 }
 
 await browser.close();
