@@ -11565,9 +11565,13 @@ const controllaModello = async (pg, chi, vp) => {
 //      righe); «Fatto» e l'etichetta restano al loro posto e non vanno a capo. Con un nome lungo di prova («Maria Antonietta Bianchi
 //      Ferraresi»): Marisa Leone dei Valenti rinominata (la sua riga «La aiuti» ha il motivo più lungo) e la persona della prova in
 //      agenda tra 3 giorni. A 360 px, chiaro e scuro.
+//      Sempre il 10 del mese (anche la 149): i VP della prova crescono con i giorni e negli ultimi 10 Marisa può essere vicina a una
+//      percentuale («! Da sentire · Mancano … VP», davanti a «La aiuti») o scendere sotto le 5 righe. È giusto così, ma qui si prova altro.
+const GIORNO_148 = "2026-12-10T10:00:00+01:00";
 {
   const LUNGO = "Maria Antonietta Bianchi Ferraresi";
   const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
+  await c.clock.install({ time:new Date(GIORNO_148) });
   const pg = await c.newPage(); const err = [];
   pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
   await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });
@@ -11632,6 +11636,7 @@ const controllaModello = async (pg, chi, vp) => {
 //      database. Con la prova (Giulia «Due mesi dopo» e i Valenti) a 360 px, chiaro e scuro.
 {
   const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
+  await c.clock.install({ time:new Date(GIORNO_148) });
   const pg = await c.newPage(); const err = [];
   pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
   await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });

@@ -7,8 +7,9 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 ## Experience, i controlli finali dello scambio del numero (25 dicembre 2026, passo 10.5, app e database non toccati)
 
 Sicurezza: nessun problema nuovo (`SICUREZZA.md`). Privacy: Experience e il numero del Partner sono in `PRIVACY.md`. Safari: prova nuova
-`test/e2e/experience-safari.mjs`, 21 controlli superati. **Resta** il collaudo dai telefoni veri (lista in `EXPERIENCE.md`). A parte: 3 controlli della
-scheda Oggi (148 e 149) falliscono da prima di questo lavoro, causa da cercare.
+`test/e2e/experience-safari.mjs`, 21 controlli superati. **Resta** il collaudo dai telefoni veri (lista in `EXPERIENCE.md`). A parte, 3 controlli della
+scheda Oggi (148 e 149) fallivano: l'app è giusta, dipendeva dal giorno. Negli ultimi 10 giorni del mese Marisa, nella prova, può essere vicina a
+una percentuale e il suo motivo cambia. Ora quei due test girano sempre il 10 del mese.
 
 ## Experience, «Scambiamoci il numero» (25 dicembre 2026, passo 10.4, app v212, database non toccato)
 
