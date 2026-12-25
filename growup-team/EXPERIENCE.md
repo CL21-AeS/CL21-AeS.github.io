@@ -29,8 +29,43 @@ tutto con la Lista e il resto dell'app si studia dopo: **non anticiparlo**. Dove
 | 8 | Controllo finale: sicurezza, motore di Safari, database vero in locale (fatti il 24 dicembre 2026). Resta il collaudo dai telefoni, qui sotto | in parte |
 | 8b | Experience a sé (094): persone separate dalla Lista, pagina della persona in Experience | fatta (24 dicembre 2026) |
 | 8c | «Come muoverti»: i suggerimenti nella pagina della persona, sopra le risposte | fatta (24 dicembre 2026) |
+| 10 | «Invia a un'altra persona» e «Scambiamoci il numero»: piano e decisioni nella sezione qui sotto | in corso |
 | — | Integrazione con il resto dell'app | da studiare dopo |
 | 9 | Rilascio agli altri | **NON adesso** |
+
+## «Scambiamoci il numero» e «Invia a un'altra persona» (piano approvato da Stefano il 25 dicembre 2026)
+
+Chi inquadra il QR spesso è appena conosciuto. Deve poter scambiare il numero con il Partner, sapendo che è questo che sta facendo, e girare
+l'invito a un'altra persona.
+
+| Passo | Cosa | Stato |
+|---|---|---|
+| 10.1 | Tavola di prova. Scelta la **B**: il numero in un riquadro bianco suo, sotto quello verde | fatta (25 dicembre 2026) |
+| 10.2 | «Invia a un'altra persona», senza database | fatta (25 dicembre 2026) |
+| 10.3 | Il numero del Partner nell'app, il segno nel QR, la migrazione (ok di Stefano a parte prima del database vero). La pagina impara a leggere il segno in questo stesso passo, altrimenti i QR nuovi non si aprono | da fare |
+| 10.4 | «Scambiamoci il numero» in copertina e nella pagina finale | da fare |
+| 10.5 | Controlli finali, sicurezza, privacy, collaudo | da fare |
+
+**«Invia a un'altra persona»** (fatto): per tutti, anche per chi arriva dal link girato. Pulsante pieno nella pagina finale, scritta piccola in
+copertina accanto a «Guarda più tardi» (e sotto il modulo dei contatti). Apre la condivisione del telefono con «Ti giro questo invito: 6 domande,
+circa 3 minuti. [link]»; se non c'è copia testo e link e dice «Copiato». Mai un nome nel testo. Stesso link e stesso codice: chi lo riceve segue
+il percorso della fase 5. Nell'anteprima del Partner: «Anteprima: non invia niente».
+
+**«Scambiamoci il numero»** (da fare):
+- Compare solo sul **primo telefono arrivato dal QR**. Chi apre un link mandato (WhatsApp, Condividi, Copia) o girato non lo vede e non riceve il
+  numero: lo decide il database. Copertina e pagina finale. È facoltativo, le domande si fanno anche senza.
+- Il QR porta un **segno casuale diverso per ogni invito**, controllato dal database, che il link non ha. La pagina lo toglie subito dall'indirizzo:
+  nella chat, in «Invia a un'altra persona», «Salva il link» e «Copia» va sempre il link senza segno. Una foto del QR vale come il QR.
+- Chi ha inquadrato il QR e riapre dal link nella chat, sullo stesso telefono, lo vede ancora: il database ricorda che era arrivato dal QR.
+- Dopo «L'ho aperto io» il numero va al nuovo primo telefono, se arriva dal QR, e non più a quello di prima.
+- La riga: «Scrivi a [firma] su WhatsApp: vi scambiate il numero e nella chat ti resta anche questo invito.» Mai presentarlo come un modo per salvare
+  l'invito. Il messaggio, modificabile e inviato solo dalla persona: «Ciao [firma], sono [nome]. Ti lascio il mio numero. Qui resta anche il link
+  dell'invito: [link]».
+- Il Partner scrive il suo numero a mano, accanto alla firma, su ogni telefono, sapendo chi lo vedrà. Campo vuoto: niente pulsante. Cambiarlo o
+  toglierlo vale anche per gli inviti già fatti con quel numero.
+- Il numero di chi risponde arriva solo nella chat: Experience non lo registra da sola.
+- Nell'anteprima del Partner non apre e non invia niente.
+- Nel collaudo Stefano scrive il suo numero vero, solo lui e solo nell'app: mai nel repository, nei test o nelle schermate.
 
 ## Decisioni di Stefano
 - **Firma**: un solo nome, scritta una volta **su ogni telefono** (il profilo è di coppia); ogni invito conserva la sua.
@@ -104,6 +139,8 @@ Il telefono con l'app riconosce i propri inviti e mostra solo l'anteprima: per f
 - [ ] Nuovo invito; il QR inquadrato da un altro telefono; il messaggio di WhatsApp; «Condividi».
 - [ ] Massimo: «Ciao Massimo!», tre risposte, chiude, riapre, continua, «Concludi». Nell'app «Aperto», poi «Ha finito le domande».
 - [ ] «Guarda più tardi» → «Salva il link» su iPhone e su Android.
+- [ ] «Invia a un'altra persona», su iPhone e su Android: dalla copertina e dalla pagina finale si apre la condivisione; nella chat arrivano testo e
+      link, senza nomi, e il link si apre. Anche da Laura. Dal telefono con l'app: «Anteprima: non invia niente».
 - [ ] Laura, stesso link da un altro posto: non vede Massimo, senza consenso non va avanti, lascia i contatti e risponde.
 - [ ] La notifica entro 5 minuti su Android e su iPhone; il tocco apre Experience.
 - [ ] Persone nuove: «Fatto», la scheda, «Le sue risposte», «Apri Massimo», «‹ Experience», Indietro del telefono.

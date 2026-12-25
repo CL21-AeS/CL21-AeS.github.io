@@ -1,8 +1,15 @@
 # Growup Team — a che punto siamo
 
-Ultimo aggiornamento: 24 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
+Ultimo aggiornamento: 25 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+
+## Experience, «Invia a un'altra persona» (25 dicembre 2026, scelta di Stefano, app e database non toccati)
+
+Nella landing `invito/`, per tutti: scritta piccola in copertina e sotto il modulo dei contatti, pulsante pieno nella pagina finale. Condivide un
+testo fisso con lo stesso link, mai un nome; senza condivisione copia. «Guarda più tardi» fa quello di prima, ora sta sotto il riquadro verde.
+Prossimo passo: il numero del Partner e il segno nel QR (10.3 in `EXPERIENCE.md`), con migrazione. **Test**: sezione 178, anteprime `178-*.png`.
+Il motore di Safari non è stato provato in questa consegna: da fare nei controlli finali (10.5). **Per tornare indietro**: Revert della PR.
 
 ## Experience, «Come muoverti» (24 dicembre 2026, testi di Stefano, app v210, database non toccato)
 

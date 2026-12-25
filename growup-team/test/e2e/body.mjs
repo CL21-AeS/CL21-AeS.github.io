@@ -13968,6 +13968,54 @@ const controllaModello = async (pg, chi, vp) => {
   delete DB.experience; delete DB.expPersone; delete DB.expInviti; delete DB.expRisposte; DB.partners = DB.partners.filter(x => x.id !== pid);
 }
 
+// 178. Experience, «Invia a un'altra persona» (25 dicembre 2026): nella copertina, nel modulo di chi arriva dal link girato e alla fine;
+//      testo fisso con lo stesso link, mai il nome di chi è stato invitato; annullando non succede niente; senza condivisione, o se non
+//      parte, si copia; nell'anteprima del Partner e negli esempi non invia niente. «Guarda più tardi» manda ancora solo il link.
+{
+  const COD = "c8".repeat(16), INVITO = new URL("../invito/", BASE).href, LINK = INVITO + "#" + COD, err = [], chiamate = [];
+  const TESTO = "Ti giro questo invito: 6 domande, circa 3 minuti. " + LINK, GIRA = "Invia a un'altra persona";
+  const apri = async (stato, share, hash = "#" + COD, miei, w = 390) => { const c = await browser.newContext({ viewport:{ width:w, height:780 }, locale:"it-IT", reducedMotion:"reduce", hasTouch:true, isMobile:true });
+    await c.route(/supabase\.co/, r => { const d = r.request().postDataJSON(), f = r.request().url().split("/").pop(); if(d) chiamate.push(f);
+      return r.fulfill({ status:200, contentType:"application/json", headers:{ "access-control-allow-origin":"*", "access-control-allow-headers":"*" }, body:JSON.stringify(f === "experience_apri" ? stato : { stato:"ok" }) }); });
+    await c.addInitScript(([s, m]) => { window.__share = []; window.__copia = []; window.__prompt = [];
+      Object.defineProperty(navigator, "share", { configurable:true, value:s === "no" ? undefined : async d => { window.__share.push(d); if(s !== "ok") throw new DOMException("x", s); } });
+      Object.defineProperty(navigator, "clipboard", { configurable:true, value:{ writeText:async t => { if(window.__chiusi) throw new Error("no"); window.__copia.push(t); } } }); window.prompt = (a, t) => { window.__prompt.push(t); return null; };
+      if(m) try{ localStorage.setItem("experience.miei", m); }catch(e){} }, [share, miei ? JSON.stringify(miei) : ""]);
+    const p = await c.newPage(); p.on("pageerror", e => err.push(String(e))); p.on("console", m => { if(m.type() === "error") err.push(m.text()); });
+    await p.goto(INVITO + hash); await p.locator("main:not([aria-busy])").waitFor(); return { c, p }; };
+  const PRIMO = { stato:"primo", saluto:"Massimo", firma:"Marta" }, ALTRO = { stato:"altro", firma:"Marta", entrato:false };
+  const usciti = p => p.evaluate(() => JSON.stringify([window.__share, window.__copia, window.__prompt])), gira = p => p.getByRole("button", { name:GIRA });
+  const fine = async p => { for(let k = 0; k < 6; k++){ await p.locator(".scelta").first().click(); await p.locator(".comandi .btn").last().click(); } await p.getByText(/^Grazie/).waitFor(); };
+  const giusto = JSON.stringify([[{ text:TESTO }], [], []]);
+  // il primo telefono: copertina e fine
+  let { c, p } = await apri(PRIMO, "ok");
+  check(await p.locator(".btn").count() === 1 && await p.locator(".btn.oro").innerText() === "Inizia a scoprire", "178: in copertina l'unico pulsante pieno è «Inizia a scoprire»");
+  await gira(p).click(); check(await usciti(p) === giusto, "178: dalla copertina parte il testo con il link, senza nomi (" + await usciti(p) + ")");
+  await p.screenshot({ path:S + "/e2e/178-copertina.png", fullPage:true });
+  await p.evaluate(() => { window.__share = []; }); await p.getByRole("button", { name:"Guarda più tardi" }).click(); await p.getByRole("button", { name:"Salva il link" }).click();
+  check(await usciti(p) === JSON.stringify([[{ url:LINK }], [], []]) && await gira(p).isVisible(), "178: «Guarda più tardi» salva ancora solo il link"); await p.screenshot({ path:S + "/e2e/178-tardi.png", fullPage:true });
+  await p.evaluate(() => { window.__share = []; }); await p.getByText("Inizia a scoprire").click(); check(await gira(p).count() === 0, "178: durante le domande non c'è");
+  await fine(p); check(await p.locator(".btn").innerText() === GIRA, "178: alla fine è il pulsante pieno"); await gira(p).click(); check(await usciti(p) === giusto, "178: e manda lo stesso testo");
+  await p.screenshot({ path:S + "/e2e/178-fine.png", fullPage:true }); await c.close();
+  // chi arriva dal link girato: dal modulo (senza inviarlo) e alla fine
+  ({ c, p } = await apri(ALTRO, "ok")); const n = chiamate.length; await p.locator("[name=nome]").fill("Laura"); await gira(p).click();
+  check(await usciti(p) === giusto && chiamate.length === n && await p.locator(".errore").innerText() === "" && await p.locator("[name=nome]").inputValue() === "Laura", "178: dal modulo gira l'invito senza inviare i contatti");
+  await p.screenshot({ path:S + "/e2e/178-modulo.png", fullPage:true });
+  await p.locator("[name=whatsapp]").fill("000 000 0178"); await p.locator("[name=consenso]").check(); await p.locator("button.btn").click(); await p.locator(".passo").waitFor(); await fine(p);
+  await p.evaluate(() => { window.__share = []; }); await gira(p).click(); check(await usciti(p) === giusto, "178: e alla fine, senza il suo nome"); await c.close();
+  // ha annullato: niente. Condivisione che non parte o che non c'è: si copia
+  ({ c, p } = await apri(PRIMO, "AbortError")); await gira(p).click(); check(await usciti(p) === giusto && await gira(p).isVisible(), "178: annullando non succede niente"); await c.close();
+  for(const s of ["NotAllowedError", "no"]){ ({ c, p } = await apri(PRIMO, s)); await gira(p).click(); await p.getByRole("button", { name:"Copiato" }).waitFor();
+    check(JSON.parse(await usciti(p))[1].join() === TESTO, "178: senza condivisione (" + s + ") copia testo e link e dice «Copiato»"); await c.close(); }
+  ({ c, p } = await apri(PRIMO, "no")); await p.evaluate(() => { window.__chiusi = true; }); await gira(p).click(); check(JSON.parse(await usciti(p))[2].join() === TESTO, "178: se non può copiare mostra il testo da copiare"); await c.close();
+  // l'anteprima del Partner e gli esempi
+  for(const [h, m] of [["#" + COD, { [COD]:["Massimo", "Marta"] }], ["#prova", null], ["#prova-girato", null]]){ ({ c, p } = await apri(PRIMO, "ok", h, m)); await gira(p).click();
+    check(await usciti(p) === "[[],[],[]]" && await p.getByText("Anteprima: non invia niente").isVisible(), "178: anteprima (" + (m ? "Partner" : h) + "), non invia niente"); await c.close(); }
+  for(const w of [360, 320]) for(const s of [PRIMO, ALTRO]){ ({ c, p } = await apri(s, "ok", "#" + COD, null, w)); check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && (await gira(p).boundingBox()).height >= 44, "178: a " + w + " px ci sta (" + s.stato + ")");
+    await p.screenshot({ path:S + `/e2e/178-${s.stato}-${w}.png`, fullPage:true }); await c.close(); }
+  check(!err.length, "178: nessun errore nella landing (" + err.slice(0, 2).join(" | ") + ")");
+}
+
 await browser.close();
 console.log(`controlli superati: ${ok}`);
 if(errori.length){ console.log("ERRORI CONSOLE:", errori); process.exitCode = 1; }
