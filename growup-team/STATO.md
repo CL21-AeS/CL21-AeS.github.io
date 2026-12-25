@@ -4,6 +4,12 @@ Ultimo aggiornamento: 25 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## Experience, «Scambiamoci il numero» (25 dicembre 2026, passo 10.4, app v212, database non toccato)
+
+Nella landing un riquadro bianco sotto quello verde, e nella pagina finale, solo sul primo telefono arrivato dal QR: apre la chat del Partner con il testo
+scritto. Nell'app cambia solo il segno per l'anteprima (`experience.miei`: se l'invito ha il numero, mai il numero). Restano i controlli finali (10.5): Safari,
+telefoni veri, privacy. **Test**: sezione 180, `experience-vero.mjs`; anteprime `180-*.png`. **Per tornare indietro**: Revert della PR.
+
 ## Experience, il numero del Partner e il segno nel QR (25 dicembre 2026, passo 10.3, app v211, migrazione 095)
 
 Accanto alla firma «Il tuo WhatsApp», facoltativo. Il QR porta un segno che il link non ha; il database dà il numero solo al primo telefono arrivato dal

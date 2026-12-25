@@ -54,9 +54,9 @@ const VERSIONE = 1;                // delle domande: cambiandole va cambiata anc
 const SUPABASE = "https://mxpuvmggexjyieylmfss.supabase.co", CHIAVE = "sb_publishable_4OGHTbJBMGDoonaKsDp_HQ_b3eCkAfo";   // chiave pubblica, come in config.js
 
 /* gli esempi, senza salvare niente */
-const ESEMPI = { "#prova":{ nome:"Massimo", firma:"Stefano" }, "#prova-girato":{ nome:"", firma:"Stefano", girato:true } };
+const ESEMPI = { "#prova":{ nome:"Massimo", firma:"Stefano", scambio:true }, "#prova-girato":{ nome:"", firma:"Stefano", girato:true } };
 
-/* invito: { nome, firma, codice, telefono, girato, entrato, chi, anteprima } (chi: come ha scritto di chiamarsi chi è entrato); caso: "" | attesa | rete | limite (senza invito: non disponibile) */
+/* invito: { nome, firma, codice, telefono, numero, scambio, girato, entrato, chi, anteprima } (numero: del Partner, solo se lo manda il database; scambio: nell'anteprima, il numero c'è) (chi: come ha scritto di chiamarsi chi è entrato); caso: "" | attesa | rete | limite (senza invito: non disponibile) */
 const st = { invito:null, caso:"", pagina:0, tardi:false, inviate:"", risposte:DOMANDE.map(() => []), dati:{ nome:"", whatsapp:"", social:"", consenso:false } };
 
 /* ---- il telefono: se la memoria è chiusa (navigazione privata) si va avanti lo stesso, senza ripresa ---- */
@@ -112,6 +112,7 @@ function vCopertina(){
     pulsante("Inizia a scoprire", "btn oro", () => vai(1)),
     el("p", { class:"nota" }, `Il tuo nome e le tue risposte arrivano solo a ${i.firma}, che ti ha invitato.`),
     el("p", { class:"nota" }, "Circa 3 minuti · Nessun impegno"))),
+    vScambio(),
     el("div", { class:"altro" }, st.tardi ? null : pulsante("Guarda più tardi", "testuale", () => { st.tardi = true; disegna(); document.querySelector(".tardi").focus(); }),
       pulsanteGira("testuale")),
     st.tardi ? vTardi() : null), piede()];
@@ -126,13 +127,32 @@ function vTardi(){
     el("div", { class:"due" }, navigator.share ? pulsante("Salva il link", "btn menta", () => { navigator.share({ url:location.href }).catch(() => {}); }) : null, copia));
 }
 
+/* «Scambiamoci il numero»: solo sul primo telefono arrivato dal QR, perché solo lì il database manda il numero del Partner. È un link alla sua
+   chat con il testo già scritto: lo invia la persona, mai da solo. Si apre in questa scheda, così tornando da WhatsApp l'invito è ancora qui.
+   Lo scambio del numero va detto per primo: mai presentarlo come un modo per salvare l'invito */
+function vScambio(){
+  const i = st.invito;
+  if(!i.numero && !i.scambio) return null;
+  const testo = `Ciao ${i.firma}, sono ${i.nome}. Ti lascio il mio numero. Qui resta anche il link dell'invito: ${linkNormale(i)}`;
+  const dentro = [simboloChat(), el("span", {}, "Scambiamoci il numero")];
+  const b = i.numero && !i.anteprima ? el("a", { class:"btn cambio", href:`https://wa.me/${i.numero}?text=${encodeURIComponent(testo)}`, rel:"noopener noreferrer" }, ...dentro)
+    : el("button", { type:"button", class:"btn cambio", "aria-live":"polite", onclick:() => { b.textContent = "Anteprima: non invia niente"; } }, ...dentro);
+  return el("div", { class:"scambio" }, el("p", {}, `Scrivi a ${i.firma} su WhatsApp: vi scambiate il numero e nella chat ti resta anche questo invito.`), b);
+}
+function simboloChat(){
+  const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
+  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", "M4 20l1.4-4.2A8 8 0 1 1 8.6 19zM8.5 12h7M8.5 9h7"); s.append(p); return s;
+}
+/* il link dell'invito, sempre senza il segno del QR */
+const linkNormale = i => `${location.origin}${location.pathname}#${i.codice}`;
+
 /* «Invia a un'altra persona»: lo stesso link per tutti, con un testo fisso. Mai il nome di chi è stato invitato per primo.
    Il link sta nel testo, perché alcune app tengono solo una delle due cose. Se la condivisione non c'è o non parte, si copia */
 function pulsanteGira(classe){
   const b = pulsante("Invia a un'altra persona", classe, async () => {
     const i = st.invito;
     if(i.anteprima || !i.codice){ b.textContent = "Anteprima: non invia niente"; return; }
-    const testo = `Ti giro questo invito: 6 domande, circa 3 minuti. ${location.origin}${location.pathname}#${i.codice}`;
+    const testo = `Ti giro questo invito: 6 domande, circa 3 minuti. ${linkNormale(i)}`;
     if(navigator.share){
       try{ await navigator.share({ text:testo }); return; }
       catch(e){ if(e && e.name === "AbortError") return; }   // ha chiuso senza scegliere
@@ -219,7 +239,8 @@ function vFine(){
     el("h1", {}, (c => c ? `Grazie, ${c}.` : "Grazie.")(st.invito.nome || st.invito.chi || primaParola(st.dati.nome))),
     el("p", { class:"testo" }, "Le scelte migliori iniziano da ciò che conta per te. Ora puoi approfondire con la persona che ti ha invitato e scoprire insieme a lei quali soluzioni sono adatte alle tue esigenze."),
     el("div", { class:"chi" }, el("b", {}, st.invito.firma), el("span", {}, "La persona che ti ha invitato")),
-    pulsanteGira("btn gira"),
+    vScambio(),
+    pulsanteGira(st.invito.numero || st.invito.scambio ? "btn menta gira" : "btn gira"),
     pulsante("Rivedi le risposte", "testuale", () => vai(1))), piede()];
 }
 function primaParola(n){ return n.trim().split(/\s+/)[0]; }
@@ -262,7 +283,7 @@ async function parti(){
   if(!/^[0-9a-f]{32}$/.test(codice)){ disegna(); return; }
   /* il telefono di chi ha fatto l'invito: anteprima, senza chiedere niente al database e senza segnare «aperto» */
   const miei = leggi("experience.miei"), mio = miei && Object.prototype.hasOwnProperty.call(miei, codice) && miei[codice];
-  if(Array.isArray(mio)){ togliSegno(); st.invito = { nome:String(mio[0]), firma:String(mio[1]), codice, anteprima:true }; disegna(); return; }
+  if(Array.isArray(mio)){ togliSegno(); st.invito = { nome:String(mio[0]), firma:String(mio[1]), codice, anteprima:true, scambio:mio[2] === 1 }; disegna(); return; }
   /* il numero di questo telefono si scrive prima di aprire: se la risposta si perde, riaprendo si è ancora «il primo» */
   const c = leggi(chiavePercorso(codice)) || {}, telefono = /^[0-9a-f]{32}$/.test(c.t) ? c.t : casuale();
   if(c.t !== telefono) scrivi(chiavePercorso(codice), { t:telefono, p:0, r:[], i:"" });
@@ -275,7 +296,7 @@ async function parti(){
   /* un altro telefono: il nome del primo invitato non arriva nemmeno. Se è già entrato si salta il modulo */
   if(x && x.stato === "altro" && x.entrato !== true) st.invito = { nome:"", firma:String(x.firma), codice, telefono, girato:true };
   if(x && (x.stato === "primo" || x.stato === "altro" && x.entrato === true)){
-    st.invito = x.stato === "primo" ? { nome:String(x.saluto), firma:String(x.firma), codice, telefono }
+    st.invito = x.stato === "primo" ? { nome:String(x.saluto), firma:String(x.firma), codice, telefono, numero:/^[1-9]\d{7,14}$/.test(x.numero) ? String(x.numero) : "" }
       : { nome:"", firma:String(x.firma), codice, telefono, girato:true, entrato:true, chi:typeof c.n === "string" ? c.n.slice(0, 40) : "" };
     st.risposte = risposteBuone(c.r); st.inviate = typeof c.i === "string" ? c.i : "";
     /* si riprende da dove si era: al massimo alla prima domanda senza risposta, e alla fine solo se le risposte sono partite */
