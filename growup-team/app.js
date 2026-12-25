@@ -214,7 +214,7 @@ function creaApi(){
     /* 088: Experience è accesa per me? (l'interruttore sta nel database: dal telefono si può solo chiedere) */
     experienceAttiva: () => q(sb.rpc("experience_attiva")),
     /* 089: gli inviti di Experience (righe solo mie); si creano e si segnano solo con le funzioni */
-    experienceInviti: () => q(sb.from("experience_inviti").select("id,persona_id,codice,saluto,firma,creato_il,inviato_il,aperto_il")),
+    experienceInviti: () => q(sb.from("experience_inviti").select("id,persona_id,codice,saluto,firma,numero,segno,creato_il,inviato_il,aperto_il")),
     /* 090, 093: chi ha finito le domande, con le risposte, e «L'ho aperto io» */
     experienceRisposte: () => q(sb.from("experience_risposte").select("id,persona_id,invito_id,finito_il,girato,nome_scritto,contatto_scritto,social_scritto,gia_in_lista,visto_il,creato_il,risposte,versione,consenso_il")),
     /* 094: le persone di Experience (righe solo mie), separate dalla Lista */
@@ -226,7 +226,9 @@ function creaApi(){
     /* 091: «Fatto» su una persona nuova arrivata dal link girato */
     experienceVisto: id => q(sb.rpc("experience_visto", { p_risposta:id })),
     experienceRiapri: id => q(sb.rpc("experience_riapri", { p_invito:id })),
-    experienceCrea: (persona, nome, firma) => q(sb.rpc("experience_crea", { p_persona:persona, p_nome:nome, p_firma:firma })),
+    experienceCrea: (persona, nome, firma, numero) => q(sb.rpc("experience_crea", { p_persona:persona, p_nome:nome, p_firma:firma, p_numero:numero })),
+    /* 095: il numero cambiato o tolto vale anche per gli inviti già fatti con quello */
+    experienceNumero: (vecchio, nuovo) => q(sb.rpc("experience_numero", { p_vecchio:vecchio, p_nuovo:nuovo })),
     experienceInviato: id => q(sb.rpc("experience_inviato", { p_invito:id })),
     experienceSaluto: (id, saluto) => q(sb.from("experience_inviti").update({ saluto }).eq("id", id)),
     contattiInScadenza: () => q(sb.rpc("contatti_in_scadenza")),
@@ -414,6 +416,7 @@ const MESSAGGI_ERRORE = {
   experience_non_si_unisce: "Si può unire solo una persona appena arrivata dal link.",
   experience_ha_risposto: "Ha già risposto alle domande: l'invito resta così.",
   firma_mancante: "Scrivi la firma.",
+  numero_non_valido: "Controlla il numero.",
   troppe_richieste: "Troppi import oggi: riprova domani.",
   mai_entrato: "Questa persona non è mai entrata in Growup: invitala con «Invitalo in Growup» nella sua scheda del Gruppo.",
   codice_amway_attivo: "Con questo codice Amway c'è già qualcuno che usa l'app: entra con il tuo link personale (quello che ti eri salvato).",
@@ -10727,12 +10730,18 @@ const FIRMA_MAX = 40;
 const chiaveFirma = () => "growup-team.experience-firma." + st.profilo.id;
 /* si parte dalla prima parola del nome del profilo */
 function firmaExperience(){ return leggiLocale(chiaveFirma()) || String(st.profilo.nome || "").trim().split(/\s+/)[0].slice(0, FIRMA_MAX); }
+/* 095: il mio numero WhatsApp, scritto a mano su ogni telefono come la firma (solo cifre, con il prefisso); vuoto: niente «Scambiamoci il numero» */
+const chiaveNumeroExp = () => "growup-team.experience-numero." + st.profilo.id;
+function numeroExperience(){ return numeroWa(leggiLocale(chiaveNumeroExp())); }
 /* ---- 089, fase 3: gli inviti. Ognuno ha una persona di Experience; tolta la persona, l'invito non c'è più ---- */
 function invitoExp(id){ return st.expInviti.find(x => x.id === (id || st.expId)) || null; }
 function personaExp(x){ return x && st.expPersone.find(p => p.id === x.persona_id) || null; }
 function stessoNomeExp(nome){ const k = chiaveNome(nome); return k ? st.expPersone.find(p => chiaveNome(p.nome) === k) || null : null; }
 /* il link: solo il codice, dopo #, mai il nome. invito/ sta accanto a growup-team/ (o a growup-team/prova/) */
 function linkExp(x){ return location.origin + location.pathname.replace(/growup-team\/.*$/, "") + "invito/#" + x.codice; }
+/* 095: nel QR lo stesso link con in più il segno dell'invito: così il database sa chi è arrivato inquadrandolo. Il segno sta solo qui, mai nel
+   link che si manda, si copia o si legge sotto il QR */
+function linkQrExp(x){ return linkExp(x) + (x.segno ? "." + x.segno : ""); }
 /* il testo di WhatsApp e Condividi (scelto da Stefano il 24 dicembre 2026): di solito va a una persona appena conosciuta, quindi dice chi
    scrive (la firma dell'invito) e non dà confidenza. Mai il nome di chi lo riceve: il messaggio si può girare */
 function messaggioExp(x){ return `Ciao, sono ${x.firma}. Come d'accordo ti mando il link: 3 minuti, quando ti è comodo. ${linkExp(x)}`; }
@@ -10775,8 +10784,8 @@ function vExperience(){
       : `<p class="muted" style="margin:8px 0 0">Ancora nessun invito.</p>`}
   </div>
   <div class="card tight spread">
-    <span class="grow firma-experience">Un invito da <b>${esc(firmaExperience())}</b></span>
-    <button class="btn small" data-act="experience-firma" aria-label="Cambia la firma">Cambia</button>
+    <span class="grow firma-experience">Un invito da <b>${esc(firmaExperience())}</b><br><span class="small">${numeroExperience() ? `Il tuo WhatsApp: +${esc(numeroExperience())}` : "Il tuo WhatsApp: non scritto"}</span></span>
+    <button class="btn small" data-act="experience-firma" aria-label="Cambia la firma e il numero">Cambia</button>
   </div>`;
 }
 /* la pagina di una persona, dentro Experience: contatti, provenienza, consenso, «Come muoverti» e le sue risposte */
@@ -10902,10 +10911,13 @@ function svgQr(testo){
 function vSheetExperience(s){
   const err = st.errore ? `<p class="errore">${esc(st.errore)}</p>` : "";
   const piede = si => `<div class="row" style="margin-top:16px"><button type="button" class="btn ghost grow" data-act="chiudi">Annulla</button><button class="btn primary grow">${si}</button></div>`;
+  const bozza = st.errore && st.expBozza;   // dopo un errore resta quello che si è scritto
   if(s === "experience-firma") return `<h2>Come ti firmi negli inviti</h2>
     <p class="small">Chi apre legge: «Un invito da ${esc(firmaExperience())}». Vale per gli inviti fatti da questo telefono.</p>
     <form data-form="experience-firma" novalidate>
-      <label class="field"><span>Firma</span><input name="firma" maxlength="${FIRMA_MAX}" required autocomplete="off" value="${esc(firmaExperience())}"></label>
+      <label class="field"><span>Firma</span><input name="firma" maxlength="${FIRMA_MAX}" required autocomplete="off" value="${esc(bozza ? bozza[0] : firmaExperience())}"></label>
+      <label class="field"><span>Il tuo WhatsApp <i>(facoltativo)</i></span><input name="numero" type="tel" maxlength="30" autocomplete="off" value="${esc(bozza ? bozza[1] : numeroExperience() ? "+" + numeroExperience() : "")}"></label>
+      <p class="small">Lo riceve solo chi inquadra il tuo QR e apre l'invito per primo, per scambiarvi il numero. Chi apre un link non lo vede. Se lo cambi o lo togli, vale anche per gli inviti già fatti con questo numero.</p>
       ${piede("Salva")}${err}
     </form>`;
   if(s === "experience-nuovo"){
@@ -10937,7 +10949,7 @@ function vSheetExperience(s){
     const link = linkExp(x);
     return `<h2>L'invito per ${esc(p.nome)}</h2>
     <p class="small">Fai inquadrare il QR adesso, oppure manda il link.</p>
-    <div class="qr-exp">${svgQr(link)}</div>
+    <div class="qr-exp">${svgQr(linkQrExp(x))}</div>
     <p class="qr-link">${esc(link.replace(/^https?:\/\//, ""))}</p>
     <p class="small qr-saluto">Leggerà: <b>Ciao ${esc(x.saluto)}!</b> <button type="button" class="btn link small" data-act="experience-saluto">Cambia</button></p>
     <div class="tre-exp"><button type="button" class="btn wa" data-act="experience-wa">WhatsApp</button>
@@ -10981,7 +10993,7 @@ let expCreo = false;
 async function creaExp(persona, nome){
   if(expCreo) return; expCreo = true;
   try{
-    const id = await api.experienceCrea(persona, nome, firmaExperience());
+    const id = await api.experienceCrea(persona, nome, firmaExperience(), numeroExperience() || null);
     await caricaInvitiExp();
     st.expNome = ""; st.expGia = null;
     await apriQrExp(id);
@@ -11042,10 +11054,17 @@ Object.assign(AZIONI, {
 });
 Object.assign(MODULI, {
   async "experience-firma"(f){
-    const firma = f.firma.value.replace(/\s+/g, " ").trim();
+    const firma = f.firma.value.replace(/\s+/g, " ").trim(); st.expBozza = [f.firma.value, f.numero.value];
     if(!firma){ st.errore = "Scrivi la firma."; render(); return; }
-    salvaLocale(chiaveFirma(), firma.slice(0, FIRMA_MAX));
-    st.errore = ""; st.sheet = null; render(); toast("Firma salvata");
+    const scritto = f.numero.value.trim(), numero = numeroWa(scritto), prima = numeroExperience();
+    if(scritto && !/^[1-9]/.test(numero)){ st.errore = "Controlla il numero."; render(); return; }
+    /* prima il database, poi il telefono: senza rete non resta un numero diverso da quello degli inviti */
+    if(prima && prima !== numero){
+      try{ await api.experienceNumero(prima, numero || null); }catch(e){ st.errore = messaggio(e); render(); return; }
+      await caricaInvitiExp();
+    }
+    salvaLocale(chiaveFirma(), firma.slice(0, FIRMA_MAX)); salvaLocale(chiaveNumeroExp(), numero || null);
+    st.errore = ""; st.expBozza = null; st.sheet = null; render(); toast("Salvato");
   },
   async "experience-nuovo"(f){
     const nome = f.nome.value.replace(/\s+/g, " ").trim();

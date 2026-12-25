@@ -42,7 +42,7 @@ l'invito a un'altra persona.
 |---|---|---|
 | 10.1 | Tavola di prova. Scelta la **B**: il numero in un riquadro bianco suo, sotto quello verde | fatta (25 dicembre 2026) |
 | 10.2 | «Invia a un'altra persona», senza database | fatta (25 dicembre 2026) |
-| 10.3 | Il numero del Partner nell'app, il segno nel QR, la migrazione (ok di Stefano a parte prima del database vero). La pagina impara a leggere il segno in questo stesso passo, altrimenti i QR nuovi non si aprono | da fare |
+| 10.3 | Il numero del Partner nell'app, il segno nel QR, la migrazione (ok di Stefano a parte prima del database vero). La pagina impara a leggere il segno in questo stesso passo, altrimenti i QR nuovi non si aprono | pronta (25 dicembre 2026), 095 da applicare con l'ok di Stefano |
 | 10.4 | «Scambiamoci il numero» in copertina e nella pagina finale | da fare |
 | 10.5 | Controlli finali, sicurezza, privacy, collaudo | da fare |
 
@@ -66,6 +66,13 @@ il percorso della fase 5. Nell'anteprima del Partner: «Anteprima: non invia nie
 - Il numero di chi risponde arriva solo nella chat: Experience non lo registra da sola.
 - Nell'anteprima del Partner non apre e non invia niente.
 - Nel collaudo Stefano scrive il suo numero vero, solo lui e solo nell'app: mai nel repository, nei test o nelle schermate.
+
+Com'è fatto (10.3, migrazione 095): `numero`, `segno` e `dal_qr` in `experience_inviti`. Nel QR l'indirizzo è `…/invito/#<codice>.<segno>`;
+`experience_apri` dà il numero solo al primo telefono che ha portato il segno giusto, e poi lo ricorda. `experience_numero` cambia o toglie il numero
+negli inviti già fatti con quello; gli inviti creati prima di scriverlo restano senza. Sul telefono di chi riceve non restano né segno né numero.
+**Ordine**: prima la 095 sul database vero, poi si unisce la PR (l'app nuova legge le colonne nuove; quella vecchia funziona anche con la 095).
+Testo nell'app: «Lo riceve solo chi inquadra il tuo QR e apre l'invito per primo, per scambiarvi il numero. Chi apre un link non lo vede. Se lo cambi
+o lo togli, vale anche per gli inviti già fatti con questo numero.»
 
 ## Decisioni di Stefano
 - **Firma**: un solo nome, scritta una volta **su ogni telefono** (il profilo è di coppia); ogni invito conserva la sua.
@@ -141,6 +148,7 @@ Il telefono con l'app riconosce i propri inviti e mostra solo l'anteprima: per f
 - [ ] «Guarda più tardi» → «Salva il link» su iPhone e su Android.
 - [ ] «Invia a un'altra persona», su iPhone e su Android: dalla copertina e dalla pagina finale si apre la condivisione; nella chat arrivano testo e
       link, senza nomi, e il link si apre. Anche da Laura. Dal telefono con l'app: «Anteprima: non invia niente».
+- [ ] «Il tuo WhatsApp» accanto alla firma, su tutti e due i telefoni; un invito nuovo; il QR si inquadra bene e l'invito si apre.
 - [ ] Laura, stesso link da un altro posto: non vede Massimo, senza consenso non va avanti, lascia i contatti e risponde.
 - [ ] La notifica entro 5 minuti su Android e su iPhone; il tocco apre Experience.
 - [ ] Persone nuove: «Fatto», la scheda, «Le sue risposte», «Apri Massimo», «‹ Experience», Indietro del telefono.

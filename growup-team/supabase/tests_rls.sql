@@ -3862,6 +3862,59 @@ begin
     delete from public.experience_persone where proprietario = a; delete from public.persone where id = li; delete from public.experience_impostazioni;
   end;
 
+  -- ---- 095: Experience, il numero del Partner solo al primo telefono arrivato dal QR ----
+  declare
+    i1 uuid; i2 uuid; k text; g text; k2 text; g2 text; t1 text := repeat('a1', 16); t2 text := repeat('b2', 16); t3 text := repeat('c3', 16); x jsonb; n1 constant text := '390000000951'; n2 constant text := '390000000952';
+  begin
+    execute 'reset role'; insert into public.experience_impostazioni (partner_id, attiva) values (a, true);
+    perform growup_test.come(u5);
+    perform growup_test.deve_fallire('select public.experience_crea(null, ''Massimo'', ''Anna'', ''+39 000'')', '095: un numero scritto male non passa');
+    i1 := public.experience_crea(null, 'Massimo Prova', 'Anna', n1); select codice, segno into k, g from public.experience_inviti where id = i1;
+    i2 := public.experience_crea(null, 'Senza Numero', 'Anna'); select codice, segno into k2, g2 from public.experience_inviti where id = i2;
+    perform growup_test.ok(g ~ '^[0-9a-f]{16}$' and g <> g2 and position(g in k) = 0, '095: ogni invito ha il suo segno, che dal codice non si ricava');
+    perform growup_test.deve_fallire('update public.experience_inviti set numero = ''390000000999''', '095: il numero non si cambia direttamente');
+    perform growup_test.deve_fallire('update public.experience_inviti set segno = repeat(''0'', 16)', '095: né il segno');
+    perform growup_test.deve_fallire('select dal_qr from public.experience_inviti', '095: dal_qr non si legge');
+    -- il primo telefono dal link: niente numero, neanche con un segno sbagliato o di un altro invito
+    perform growup_test.come(null);
+    x := public.experience_apri(k, t1);
+    perform growup_test.ok(x = '{"stato":"primo","saluto":"Massimo","firma":"Anna"}', '095: dal link il primo telefono non riceve il numero');
+    perform growup_test.ok(public.experience_apri(k, t1, g2) = x and public.experience_apri(k, t1, '') = x and public.experience_apri(k, t1, null) = x and public.experience_apri(k, t1, left(g, 15)) = x
+                           and public.experience_apri(k, t1, repeat('0', 5000)) = x, '095: con un segno sbagliato nemmeno');
+    -- un altro telefono, anche con il segno giusto
+    perform growup_test.ok(public.experience_apri(k, t2, g) = '{"stato":"altro","firma":"Anna","entrato":false}', '095: un altro telefono non lo riceve neanche inquadrando il QR');
+    perform growup_test.ok(public.experience_apri(k, t1) = x, '095: e il suo QR non cambia niente per il primo');
+    -- «L'ho aperto io», poi il QR: il nuovo primo telefono sì, quello di prima no
+    perform growup_test.come(u5); perform public.experience_riapri(i1); perform growup_test.come(null);
+    x := public.experience_apri(k, t2, g);
+    perform growup_test.ok(x = jsonb_build_object('stato', 'primo', 'saluto', 'Massimo', 'firma', 'Anna', 'numero', n1), '095: il primo telefono dal QR riceve il numero');
+    perform growup_test.ok(public.experience_apri(k, t2) = x, '095: e anche riaprendo dal link');
+    perform growup_test.ok(public.experience_apri(k, t1, g)->>'stato' = 'altro' and public.experience_apri(k, t1, g)::text !~ n1, '095: quello di prima non più');
+    perform growup_test.come(u5); perform public.experience_riapri(i1); perform growup_test.come(null);
+    perform growup_test.ok(not (public.experience_apri(k, t3) ? 'numero') and not (public.experience_apri(k, t2, g) ? 'numero'), '095: riaperto di nuovo, chi arriva dal link non eredita il QR di prima');
+    perform growup_test.ok(public.experience_apri(k, t3, g)->>'numero' = n1, '095: se poi il primo telefono inquadra il QR, sì');
+    perform growup_test.ok(public.experience_entra(k, t1, 'Laura', '000 000 0953', null, true, 1) = '{"stato":"ok"}' and public.experience_apri(k, t1, g)::text !~ n1, '095: chi è entrato dal link girato non lo riceve');
+    perform growup_test.ok(not (public.experience_apri(k2, t1, g2) ? 'numero'), '095: senza numero scritto non arriva niente');
+    perform growup_test.deve_fallire('select public.experience_numero(''1'', null)', '095: anon non cambia i numeri');
+    perform growup_test.deve_fallire('select numero from public.experience_inviti', '095: anon non legge i numeri');
+    -- cambiarlo e toglierlo
+    execute 'reset role'; insert into public.experience_impostazioni (partner_id, attiva) values (r, true); perform growup_test.come(u6);
+    perform growup_test.ok(growup_test.righe('select numero from public.experience_inviti') = 0 and position(n1 in public.copia_dati()::text) = 0 and position(g in public.copia_dati()::text) = 0, '095: l''admin e upline non lo vede, nemmeno nella copia');
+    perform public.experience_numero(n1, n2);
+    perform growup_test.come(u5);
+    perform growup_test.ok((select numero from public.experience_inviti where id = i1) = n1, '095: né lo cambia');
+    perform growup_test.deve_fallire(format('select public.experience_numero(%L, ''abc'')', n1), '095: cambiandolo si controlla');
+    perform public.experience_numero(n1, n2);
+    perform growup_test.ok((select numero from public.experience_inviti where id = i1) = n2 and (select numero is null from public.experience_inviti where id = i2), '095: cambia solo negli inviti fatti con quel numero');
+    perform growup_test.come(null); perform growup_test.ok(public.experience_apri(k, t3)->>'numero' = n2, '095: e il primo telefono riceve quello nuovo');
+    perform growup_test.come(u5); perform public.experience_numero(n2, null); perform growup_test.come(null);
+    perform growup_test.ok(not (public.experience_apri(k, t3, g) ? 'numero'), '095: tolto, non lo riceve più');
+    execute 'reset role'; update public.experience_impostazioni set attiva = false where partner_id = a; perform growup_test.come(null);
+    perform growup_test.ok(public.experience_apri(k, t3, g) = '{"stato":"sconosciuto"}', '095: interruttore spento, il QR è chiuso');
+    perform growup_test.come(u5); perform growup_test.deve_fallire('select public.experience_numero(null, null)', '095: né si cambia il numero');
+    execute 'reset role'; delete from public.experience_persone where proprietario = a; delete from public.experience_impostazioni;
+  end;
+
   -- ---- Nessuna tabella senza RLS ----
   execute 'reset role';
   perform growup_test.ok(not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity),

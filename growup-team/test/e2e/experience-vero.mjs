@@ -41,6 +41,21 @@ for(const [nome, m] of [["Chrome", await chromium.launch()], ...(process.env.WEB
   check(sql("select to_regclass('public.experience_persone') is not null") === "t", "la tabella c'è ancora"); }
 // 4. tempi: il codice giusto e quello sbagliato non si distinguono molto; niente nomi nelle risposte pubbliche
 { const x = crea("Tempi"); await rpc("experience_apri", { p_codice:x.codice, p_telefono:tel() }); const r = JSON.stringify([await rpc("experience_apri", { p_codice:x.codice, p_telefono:tel() }), await rpc("experience_apri", { p_codice:tel(), p_telefono:tel() })]); check(!/Tempi/.test(r), "nessun nome nelle risposte agli altri telefoni " + r); }
+// 4b. (095) il QR con il numero: Massimo lo riceve, anche riaprendo dal link nella chat; Laura no; «L'ho aperto io» lo passa al nuovo primo telefono
+{ const m = await chromium.launch(), N = "390000000955", id = app(`select experience_crea(null, 'Massimo QR', 'Anna', '${N}')`), [cod, seg] = sql(`select codice||' '||segno from experience_inviti where id='${id}'`).split(" ");
+  const casa = "http://127.0.0.1:8765/invito/#" + cod, tel1 = async () => { const c = await m.newContext({ viewport:{ width:390, height:780 }, locale:"it-IT" }), avuti = []; c.setDefaultTimeout(8000);
+    await c.route(/supabase\.co/, async r => { const h = { "access-control-allow-origin":"*", "access-control-allow-headers":"*" }; if(r.request().method() === "OPTIONS") return r.fulfill({ status:204, headers:h });
+      const x = await rpc(r.request().url().split("/").pop(), r.request().postDataJSON()); avuti.push(x); return r.fulfill({ status:200, headers:h, contentType:"application/json", body:JSON.stringify(x) }); });
+    const p = await c.newPage(); return { p, avuti, apre:async u => { avuti.length = 0; await p.goto("about:blank"); await p.goto(u); await p.locator("main:not([aria-busy])").waitFor(); return avuti[0]; } }; };
+  const A = await tel1(), L = await tel1(), C = await tel1();
+  check((await A.apre(casa + "." + seg)).numero === N && A.p.url() === casa, "095: dal QR il primo telefono riceve il numero e il segno sparisce dall'indirizzo");
+  await A.p.getByText("Inizia a scoprire").click(); for(let i = 0; i < 3; i++){ await A.p.locator(".scelta").first().click(); await A.p.locator(".comandi .btn").last().click(); }
+  check((await A.apre(casa)).numero === N && await A.p.locator(".passo").innerText() === "4 di 6", "095: riaprendo dal link nella chat riprende da dov'era e ha ancora il numero");
+  let x = await L.apre(casa); check(x.stato === "altro" && !JSON.stringify(x).includes(N) && !/Massimo/.test(await L.p.content()), "095: il secondo telefono non riceve il numero né il nome");
+  x = await L.apre(casa + "." + seg); check(x.stato === "altro" && !JSON.stringify(x).includes(N), "095: nemmeno inquadrando lo stesso QR");
+  app(`select experience_riapri('${id}')`); check((await C.apre(casa + "." + seg)).numero === N, "095: dopo «L'ho aperto io» il numero va al nuovo primo telefono"); x = await A.apre(casa); check(x.stato === "altro" && !JSON.stringify(x).includes(N), "095: e non più a quello di prima");
+  const g = app(`select experience_crea(null, 'Gara QR', 'Anna', '${N}')`), [gc, gs] = sql(`select codice||' '||segno from experience_inviti where id='${g}'`).split(" "), r = await Promise.all(Array.from({ length:12 }, () => rpc("experience_apri", { p_codice:gc, p_telefono:tel(), p_segno:gs })));
+  check(r.filter(y => y.numero).length === 1, "095: 12 telefoni inquadrano insieme il QR, il numero va a uno solo"); await m.close(); }
 // 5. la notifica: una sola anche con tanti arrivi, senza nomi
 check(sql(`select count(*)||'|'||bool_or(corpo||titolo||url ~* 'laura|folla|massimo|anna') from notifiche_eventi where partner_id='${io}' and chiave like 'experience-%'`) === "1|false", "tanti arrivi, un avviso solo e senza nomi");
 // 6. Experience a sé (094): la Lista, i passi e i contatti della settimana restano vuoti

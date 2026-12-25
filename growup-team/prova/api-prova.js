@@ -759,18 +759,23 @@
     experienceRiapri: async id => { const io = mio(), x = io && (db.expInviti || []).find(y => y.id === id && y.proprietario === io.id);
       if(!x) throw new Error("non_autorizzato"); if((db.expRisposte || []).some(y => y.invito_id === id && !y.girato)) throw new Error("experience_ha_risposto");
       x.aperto_il = null; salva(); },
-    experienceCrea: async (persona, nome, firma) => { const io = mio(); if(!io) throw new Error("non_autenticato");
+    experienceCrea: async (persona, nome, firma, numero) => { const io = mio(); if(!io) throw new Error("non_autenticato");
       if(!(await window.GROWUP_API.experienceAttiva())) throw new Error("non_autorizzato");
       if(!String(firma || "").trim() || firma.trim().length > 40) throw new Error("firma_mancante");
+      if(numero != null && !/^[1-9]\d{7,14}$/.test(numero)) throw new Error("numero_non_valido");
       let p = null;
       if(persona){ p = (db.expPersone || []).find(x => x.id === persona && x.proprietario === io.id); if(!p) throw new Error("non_autorizzato");
         const gia = (db.expInviti || []).find(x => x.persona_id === persona); if(gia) return gia.id; }
       else if(!String(nome || "").trim()) throw new Error("nome_mancante");
       if((db.expInviti || []).filter(x => x.proprietario === io.id && Date.now() - Date.parse(x.creato_il) < 864e5).length >= 30) throw new Error("experience_troppi_inviti");
       if(!p){ p = { id:crypto.randomUUID(), proprietario:io.id, nome:nome.trim(), contatto:null, social:null, fonte:null, origine:null, note:null, creato_il:new Date().toISOString(), aggiornato_il:new Date().toISOString() }; db.expPersone = (db.expPersone || []).concat([p]); }
-      const x = { id:crypto.randomUUID(), proprietario:io.id, persona_id:p.id, codice:hex(), saluto:p.nome.trim().split(/\s+/)[0].slice(0, 40), firma:firma.trim(),
+      const x = { id:crypto.randomUUID(), proprietario:io.id, persona_id:p.id, codice:hex(), saluto:p.nome.trim().split(/\s+/)[0].slice(0, 40), firma:firma.trim(), numero:numero || null, segno:hex().slice(0, 16),
         creato_il:new Date().toISOString(), inviato_il:null };
       db.expInviti = (db.expInviti || []).concat([x]); salva(); return x.id; },
+    /* 095: il numero cambiato o tolto, negli inviti fatti con quello */
+    experienceNumero: async (vecchio, nuovo) => { const io = mio(); if(!io || !(await window.GROWUP_API.experienceAttiva())) throw new Error("non_autorizzato");
+      if(nuovo != null && !/^[1-9]\d{7,14}$/.test(nuovo)) throw new Error("numero_non_valido");
+      (db.expInviti || []).forEach(x => { if(x.proprietario === io.id && x.numero === vecchio) x.numero = nuovo; }); salva(); },
     experienceInviato: async id => { const io = mio(), x = io && (db.expInviti || []).find(y => y.id === id && y.proprietario === io.id);
       if(!x || !(await window.GROWUP_API.experienceAttiva())) throw new Error("non_autorizzato");
       if(x.inviato_il) return;
