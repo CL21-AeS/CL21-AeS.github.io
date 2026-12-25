@@ -4,6 +4,12 @@ Ultimo aggiornamento: 25 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## Experience, i controlli finali dello scambio del numero (25 dicembre 2026, passo 10.5, app e database non toccati)
+
+Sicurezza: nessun problema nuovo (`SICUREZZA.md`). Privacy: Experience e il numero del Partner sono in `PRIVACY.md`. Safari: prova nuova
+`test/e2e/experience-safari.mjs`, 21 controlli superati. **Resta** il collaudo dai telefoni veri (lista in `EXPERIENCE.md`). A parte: 3 controlli della
+scheda Oggi (148 e 149) falliscono da prima di questo lavoro, causa da cercare.
+
 ## Experience, «Scambiamoci il numero» (25 dicembre 2026, passo 10.4, app v212, database non toccato)
 
 Nella landing un riquadro bianco sotto quello verde, e nella pagina finale, solo sul primo telefono arrivato dal QR: apre la chat del Partner con il testo

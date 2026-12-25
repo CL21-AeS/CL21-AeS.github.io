@@ -34,6 +34,15 @@ dropdb growup_experience
 
 Con `WEBKIT_PATH` prova anche Safari. Deve finire con `falliti: 0`. Il database va creato nuovo ogni volta.
 
+**Experience nel motore di Safari** (WebKitGTK dai pacchetti di Ubuntu: `apt-get install webkit2gtk-driver`), con un database locale creato nuovo come qui
+sopra. Non serve il server: la prova serve da sé una copia di `invito/` collegata al database locale.
+
+```sh
+xvfb-run -a env WEBKIT_DISABLE_COMPOSITING_MODE=1 node growup-team/test/e2e/experience-safari.mjs
+```
+
+È lo stesso motore, non un iPhone: condivisione, apertura di WhatsApp e lettura del QR si provano dal telefono.
+
 **Database** (Postgres 16 o più recente, locale), dalla cartella `growup-team`:
 
 ```sh

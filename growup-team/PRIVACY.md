@@ -25,6 +25,8 @@ strumento: va scritto nelle condizioni d'uso dell'app.
 | «Il suo perché» di chi non usa l'app (084): la data in cui se ne è parlato e una nota facoltativa (al massimo 300 caratteri) | Persone nuove della mappa che non usano l'app, seguite in «I miei nuovi» | Ricordare a chi segue il perché che la persona gli ha detto | Solo chi l'ha scritta (né la persona, né l'upline, né gli altri che la seguono); non va nella copia dei dati né negli avvisi | Finché chi segue toglie il segno; si cancella con la persona o con chi segue (050). Con × («Non lo seguo più») la riga resta e la nota con lei |
 | «Ha pagato l'iscrizione» (083): il segno, chi l'ha messo e quando (nessun importo, nessun dato di pagamento) | Persone della mappa Amway, con o senza l'app | Non contare più i 30 giorni del primo ordine per chi ha pagato i 40 € di iscrizione | La persona, il suo sponsor e la sua upline nella mappa; lo cambiano solo sponsor e upline | Finché qualcuno lo annulla; si cancella con la persona (050) |
 | I «Fatto» della scheda Oggi (085): chi li segna, la persona, il tipo di motivo da un elenco fisso (es. «primo ordine», «non aggiorna»), «fatto» o «visto» (il giorno in cui l'app ha visto un complimento) e il giorno; niente nomi né testi | Persone della propria downline (o invitate da sé) che compaiono nella scheda Oggi | Non ripresentare un motivo già seguito, su ogni telefono | **Solo** chi li segna (né la persona, né l'upline, né gli admin); non vanno nella copia dei dati | Si cancellano con la persona o con chi li ha segnati (050); prima restavano solo sul telefono |
+| Experience, in prova (094): nome, telefono o social, come lo conosci, note, le 6 risposte, quando ha aperto e finito, da quale invito arriva; per chi arriva dal link girato anche il consenso con data e versione | Persone invitate o arrivate da un invito (esterni). Durante la prova solo nomi inventati | Conoscere cosa interessa alla persona e ricontattarla | **Solo** il Partner che ha invitato; mai sponsor, upline o admin; non va nella copia dei dati | 24 mesi dall'ultima novità, poi si cancella da sola; il Partner può toglierla prima («Togli da Experience») |
+| Experience: il numero WhatsApp del Partner (095), facoltativo, scritto da lui | Partner che usano Experience | Scambiarsi il numero con chi inquadra il QR | Il Partner e il primo telefono che apre l'invito dal QR; mai chi apre un link, mai un secondo telefono | Finché il Partner lo cambia o lo toglie, o si cancella l'invito. Resta anche sul suo telefono, pure dopo l'uscita dall'app |
 | Indirizzo del telefono per le notifiche | Partner che le attivano | Mandare i promemoria | Solo il server | Finché le notifiche restano attive |
 | Indirizzo IP al primo ingresso | Chi entra | Captcha contro gli accessi automatici | Cloudflare | Secondo le regole di Cloudflare |
 
@@ -37,6 +39,9 @@ email, indirizzo e Paesi esteri non arrivano mai al database.
   `partners.privacy_accettata_il`).
 - Persone della mappa senza app: **interesse legittimo** dell'organizzazione del gruppo. Non ricevono un'informativa
   da Growup: scelta di Stefano (3 novembre), perché chi importa vede già gli stessi dati nel sito Amway.
+- Experience: chi arriva dal link girato dà il **consenso** (casella non spuntata). Chi è invitato direttamente oggi legge solo un avviso:
+  da decidere prima del rilascio. Il numero di chi tocca «Scambiamoci il numero» arriva al Partner in WhatsApp, inviato dalla persona:
+  Growup non lo registra.
 - Persone della Lista e Clienti: interesse legittimo del partner a ricontattare chi conosce; niente dati che non
   servono.
 
@@ -47,6 +52,7 @@ email, indirizzo e Paesi esteri non arrivano mai al database.
 | Supabase | Database e accessi | UE (Francoforte) | Controllare che l'accordo DPA sia accettato (Organization → Legal) |
 | GitHub Pages | Ospita il codice dell'app; registra l'indirizzo IP di chi apre la pagina | USA (Data Privacy Framework) | Citato nell'informativa |
 | Cloudflare Turnstile | Captcha al primo ingresso | USA (Data Privacy Framework) | Citato nell'informativa |
+| WhatsApp (Meta) | Solo se la persona tocca «Scambiamoci il numero» o condivide: il messaggio passa da lì, non dai nostri server | UE / USA | Da citare nell'informativa della landing |
 | Google, Apple, Mozilla, Microsoft | Consegnano le notifiche (contenuto cifrato, senza nomi) | USA | Citati nell'informativa |
 | jsDelivr | Solo per l'admin che importa il listino Amway (lettore PDF) | CDN mondiale | Nessuno |
 
@@ -69,6 +75,7 @@ un admin dall'SQL Editor (`ADMIN.md`). La Lista si scarica dall'app («Scarica u
 ## Da fare
 
 - [x] Informativa con conservazione, fornitori, reclamo al Garante e solo maggiorenni (3 novembre, v84).
+- [ ] Experience, prima del rilascio: informativa della landing e aggiornamento di quella dell'app (elenco in `EXPERIENCE.md`, «Da fare prima del rilascio»).
 - [ ] Nomi e contatto dei titolari nell'informativa (in attesa di Stefano).
 - [x] Cancellazione automatica dei contatti e dei clienti 24 mesi dopo l'ultimo passo o ordine, con avviso 30 giorni prima (055).
 - [x] Copie di sicurezza: le gestisce Stefano su Drive (cartella privata), compresi i tempi.
