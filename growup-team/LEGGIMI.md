@@ -223,6 +223,8 @@ Nel progetto: **SQL Editor → New query**. Incolla e lancia, **in quest'ordine*
      funzioni puntano lì; la pulizia dei 24 mesi le comprende. Per toglierla: `supabase/094_experience_a_se_togli.sql`
 41ʟ. `supabase/095_experience_numero.sql` — Experience, il numero del Partner e il segno nel QR: il numero va solo al primo telefono arrivato dal
      QR. Si applica **prima** di pubblicare l'app v211. Per toglierla: `supabase/095_experience_numero_togli.sql` (dopo il Revert della PR)
+41ʠ. `supabase/096_experience_domande2.sql` — Experience, le domande versione 2: il database accetta anche le risposte nuove, la versione 1 resta
+     valida. Si applica **prima** di pubblicare l'app v213. Per toglierla: `supabase/096_experience_domande2_togli.sql` (dopo il Revert della PR)
 41n. `supabase/055b_contatti_cron.sql` — l'attività pianificata della cancellazione, ogni notte (solo su Supabase, come la 050b)
 42. `supabase/010_etichette.sql` — le soglie delle etichette del gruppo (Non aggiorna, Contatti / Piani / VP sotto soglia)
 20. `supabase/006b_chiusura_pianificata.sql` — non serve più: dal 4 dicembre 2026 non c'è un termine del giorno 5 (075b la ferma)

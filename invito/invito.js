@@ -7,50 +7,45 @@
    Regole: ogni testo entra come testo (textContent), mai come HTML; questa pagina sta sullo stesso sito dell'app e non legge né
    scrive le sue chiavi «growup-team.*» né la sua sessione. Usa solo «experience.miei» (la scrive l'app: gli inviti di chi usa
    questo telefono, per mostrare un'anteprima senza segnare «aperto») e «experience.invito.<codice>» (il percorso di chi risponde).
-   I testi delle domande sono quelli del PDF, identici. */
+   I testi delle domande li ha scritti Stefano (29 dicembre 2026, versione 2): si cambiano solo con il suo ok, alzando VERSIONE. */
 "use strict";
 (function(){
 
 const DOMANDE = [
   { foto:1, sopra:"Le tue scelte quotidiane", titolo:"Quanto valore dai alle tue scelte?",
-    testo:"Dal risveglio alla sera, ci prendiamo cura di noi, delle persone che amiamo e della casa. Sono piccoli gesti che si ripetono ogni giorno. E se potessimo scegliere con maggiore consapevolezza?",
-    chiedo:"Quando acquisti i prodotti che utilizzi ogni giorno, quanto sei aperto a valutare nuove alternative?",
+    testo:"Dal risveglio alla sera, ci prendiamo cura di noi, delle persone che amiamo e della casa. Sono piccoli gesti che si ripetono ogni giorno.",
+    chiedo:"E tu, come scegli?",
     aiuto:"Scegli la risposta che senti più vicina a te.", max:1,
-    scelte:["Sono abituato ai prodotti che utilizzo.", "Ogni tanto mi piace provare qualcosa di nuovo.",
-      "Sono sempre interessato a conoscere alternative migliori.", "Sto cercando un modo per migliorare i miei acquisti."] },
+    scelte:["Uso quasi sempre gli stessi prodotti.", "Ogni tanto mi piace provare qualcosa di nuovo.", "Cerco spesso alternative migliori."] },
   { foto:2, sopra:"Dietro ogni prodotto", titolo:"La qualità fa la differenza.",
     testo:"L’azienda che ti invito a conoscere sviluppa prodotti per le esigenze quotidiane, con attenzione alla ricerca, alla qualità e al loro utilizzo. Comprendere ciò che scegliamo ci aiuta a valutare meglio il suo valore.",
-    chiedo:"Quando scegli un prodotto, quali aspetti sono più importanti per te?",
-    aiuto:"Scegli al massimo due risposte.", max:2,
-    scelte:["La qualità", "L’efficacia e i risultati", "Il prezzo", "Gli ingredienti e la composizione", "La fiducia in chi lo produce", "La durata del prodotto"] },
-  { foto:3, sopra:"Le tue esigenze", titolo:"Tutto ciò di cui hai già bisogno.",
-    testo:"Dal benessere alla cura di sé, dai gesti di bellezza alla casa: esistono alternative da esplorare nelle categorie che fanno già parte della nostra vita.",
+    chiedo:"Quale aspetto è più importante per te?",
+    aiuto:"Scegli la risposta che senti più vicina a te.", max:1,
+    scelte:["La qualità", "L’efficacia e i risultati", "Il prezzo"] },
+  /* senza un titolo grande: il testo è il titolo della pagina */
+  { foto:3, sopra:"Le tue esigenze", testo:"Tutto ciò di cui hai bisogno, dal benessere alla cura di sé, dai gesti di bellezza alla casa.",
     chiedo:"In quali ambiti della tua quotidianità ti piacerebbe scoprire qualcosa di nuovo?",
     aiuto:"Puoi scegliere più risposte.", max:4,
     scelte:["Nutrizione e benessere", "Bellezza", "Cura della persona", "Cura della casa"] },
   { foto:4, sopra:"Il consumo intelligente", titolo:"Oltre il prezzo, il valore.",
     testo:"Due prodotti possono avere prezzi diversi e durate diverse. Guardare al dosaggio, al costo per utilizzo e ai risultati aiuta a capire quale sia davvero più adatto alle proprie esigenze.",
-    chiedo:"Se due prodotti soddisfano la stessa esigenza, come scegli quale acquistare?",
+    chiedo:"Come scegli quale acquistare?",
     aiuto:"Scegli la risposta che senti più vicina a te.", max:1,
-    scelte:["Scelgo quello che costa meno al momento dell’acquisto.", "Cerco il miglior rapporto tra qualità e prezzo.",
-      "Valuto anche quanto dura e quanto mi costa utilizzarlo.", "Preferisco quello che mi offre i risultati migliori."] },
+    scelte:["Scelgo quello che costa meno al momento dell’acquisto.", "Cerco il miglior rapporto tra qualità e prezzo.", "Preferisco quello che mi offre i risultati migliori."] },
   { foto:5, sopra:"Un modo diverso di consumare", titolo:"Il cambiamento può iniziare da poco.",
     testo:"Non serve cambiare tutto. Si può provare un prodotto, valutarne l’esperienza e, se si è soddisfatti, sostituire progressivamente ciò che si usa già. Senza acquistare più del necessario.",
-    chiedo:"Se scoprissi prodotti in grado di soddisfare meglio le tue esigenze, come preferiresti iniziare?",
+    chiedo:"Come preferiresti iniziare?",
     aiuto:"Scegli la risposta che senti più vicina a te.", max:1,
-    scelte:["Provando un singolo prodotto.", "Provando alcuni prodotti che mi interessano.",
-      "Sostituendo gradualmente alcuni prodotti che utilizzo abitualmente.", "Valutando un nuovo modo di gestire i miei acquisti quotidiani."] },
+    scelte:["Provando un singolo prodotto.", "Provando alcuni prodotti che mi interessano.", "Sostituendo gradualmente alcuni prodotti che utilizzo abitualmente."] },
   { foto:6, sopra:"La libertà di scegliere", titolo:"Una possibilità da conoscere.",
-    testo:"C’è chi preferisce provare qualcosa di nuovo, chi desidera conoscere più prodotti e chi vuole valutare una modalità di acquisto continuativa. Il punto di partenza è ciò che interessa a te.",
     chiedo:"Se esistesse una modalità di acquisto con vantaggi dedicati a chi utilizza abitualmente questi prodotti, quanto ti interesserebbe conoscerla?",
     aiuto:"Scegli la risposta che senti più vicina a te.", max:1,
-    scelte:["Per il momento mi interessa solamente conoscere i prodotti.", "Potrebbe interessarmi dopo averli provati.",
-      "Mi piacerebbe capire quali vantaggi potrei avere.", "Vorrei approfondire questa possibilità."] }
+    scelte:["Per il momento mi interessa solamente conoscere i prodotti.", "Potrebbe interessarmi dopo averli provati.", "Mi piacerebbe capire quali vantaggi potrei avere."] }
 ];
 const FINE = DOMANDE.length + 1;   // le pagine: 0 copertina, 1-6 domande, 7 fine
 
 const CONSENSO = 1;                // versione dei testi su dati e consenso (EXPERIENCE.md): cambiandoli va alzata qui e in experience_entra
-const VERSIONE = 1;                // delle domande: cambiandole va cambiata anche nel database (experience_risposte_valide)
+const VERSIONE = 2;                // delle domande: cambiandole va cambiata anche nel database (experience_risposte_valide, 096) e nell'app (DOMANDE_EXP)
 const SUPABASE = "https://mxpuvmggexjyieylmfss.supabase.co", CHIAVE = "sb_publishable_4OGHTbJBMGDoonaKsDp_HQ_b3eCkAfo";   // chiave pubblica, come in config.js
 
 /* gli esempi, senza salvare niente */
@@ -63,10 +58,13 @@ const st = { invito:null, caso:"", pagina:0, tardi:false, inviate:"", risposte:D
 const leggi = k => { try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } };
 const scrivi = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
 const chiavePercorso = c => "experience.invito." + c;
-function salvaPercorso(){ const i = st.invito; if(i && i.codice && !i.anteprima) scrivi(chiavePercorso(i.codice), { t:i.telefono, p:st.pagina, r:st.risposte, i:st.inviate, n:i.chi || "" }); }
+function salvaPercorso(){ const i = st.invito; if(i && i.codice && !i.anteprima) scrivi(chiavePercorso(i.codice), { v:VERSIONE, t:i.telefono, p:st.pagina, r:st.risposte, i:st.inviate, n:i.chi || "" }); }
 /* quello che c'è sul telefono si controlla: solo scelte che esistono */
 function risposteBuone(r){ return DOMANDE.map((d, k) => { const l = Array.isArray(r) && Array.isArray(r[k]) ? r[k] : [];
   return [...new Set(l.filter(x => Number.isInteger(x) && x >= 0 && x < d.scelte.length))].sort().slice(0, d.max); }); }
+/* il percorso salvato vale solo per le sue domande: se sono cambiate si riparte dall'inizio, ma il telefono resta lo stesso (così chi è già
+   entrato non rifà il modulo) e resta il nome che ha scritto */
+function percorso(codice){ const c = leggi(chiavePercorso(codice)) || {}; return c.v === VERSIONE ? c : { t:c.t, n:c.n }; }
 function casuale(){ return [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join(""); }
 
 /* ---- il database: solo le tre funzioni pubbliche, senza sessione ---- */
@@ -107,11 +105,11 @@ function vCopertina(){
     el("p", { class:"saluto" }, `Ciao ${i.nome}!`),
     el("p", { class:"da" }, `Un invito da ${i.firma}, pensato per te.`),
     titolone(),
-    el("p", { class:"grande" }, "Ogni giorno scegli qualcosa per te, per chi ami e per la tua casa. E se da quelle stesse scelte potessi ottenere qualcosa in più?"),
-    el("p", { class:"piccolo" }, "Un percorso di 6 domande, fatto per te. Scopri cosa conta davvero nei tuoi acquisti."),
+    el("p", { class:"grande" }, "Ogni giorno scegli qualcosa per te, per chi ami e per la tua casa. E se potessi scegliere ancora meglio?"),
+    el("p", { class:"piccolo" }, "6 domande veloci per scoprire cosa conta davvero per te."),
     pulsante("Inizia a scoprire", "btn inizia", () => vai(1)),
     el("p", { class:"nota" }, `Il tuo nome e le tue risposte arrivano solo a ${i.firma}, che ti ha invitato.`),
-    el("p", { class:"nota" }, "Circa 3 minuti · Nessun impegno"))),
+    el("p", { class:"nota" }, "Circa 2 minuti · Nessun impegno"))),
     vScambio("btn cambio blu"),
     el("div", { class:"altro" }, st.tardi ? null : pulsante("Guarda più tardi", "testuale", () => { st.tardi = true; disegna(); document.querySelector(".tardi").focus(); }),
       pulsanteGira("testuale")),
@@ -153,7 +151,7 @@ function pulsanteGira(classe){
   const b = pulsante("Invia a un'altra persona", classe, async () => {
     const i = st.invito;
     if(i.anteprima || !i.codice){ b.textContent = "Anteprima: non invia niente"; return; }
-    const testo = `Ti giro questo invito: 6 domande, circa 3 minuti. ${linkNormale(i)}`;
+    const testo = `Ti giro questo invito: 6 domande, circa 2 minuti. ${linkNormale(i)}`;
     if(navigator.share){
       try{ await navigator.share({ text:testo }); return; }
       catch(e){ if(e && e.name === "AbortError") return; }   // ha chiuso senza scegliere
@@ -209,7 +207,7 @@ function vContatti(){
         onchange:e => { d.consenso = e.target.checked; e.target.removeAttribute("aria-invalid"); } }), el("span", {}, `Acconsento a essere ricontattato/a da ${f}.`)),
       errore,
       el("button", { class:"btn" }, "Inizia a scoprire"),
-      el("p", { class:"nota" }, "Circa 3 minuti · Nessun impegno"),
+      el("p", { class:"nota" }, "Circa 2 minuti · Nessun impegno"),
       el("div", { class:"altro" }, pulsanteGira("testuale")))), piede()];
 }
 /* un numero di telefono plausibile: solo cifre (con spazi, trattini, punti, barre, parentesi e + o 00 davanti), da 6 a 15 */
@@ -218,17 +216,13 @@ function numeroOk(t){ return /^\+?\d{6,15}$/.test(t.replace(/[\s\u200e\u200f\u20
 function vDomanda(n){
   const d = DOMANDE[n - 1], scelte = st.risposte[n - 1];
   const avanti = pulsante(n === DOMANDE.length ? "Concludi" : "Continua", "btn", () => n === DOMANDE.length ? concludi(avanti) : vai(n + 1), { disabled:!scelte.length });
-  /* con più risposte possibili, arrivati al massimo le altre si fermano finché non se ne toglie una */
-  const aggiorna = () => { avanti.disabled = !scelte.length;
-    if(d.max > 1) righe.forEach((r, k) => { const no = scelte.length >= d.max && !scelte.includes(k); r.firstChild.disabled = no; r.classList.toggle("ferma", no); }); };
   const righe = d.scelte.map((t, k) => el("label", { class:"scelta" }, el("input", { type:d.max > 1 ? "checkbox" : "radio", name:"r" + n, checked:scelte.includes(k),
-    onchange:e => { if(d.max === 1) scelte.splice(0, 9, k); else if(e.target.checked) scelte.push(k); else scelte.splice(scelte.indexOf(k), 1); scelte.sort(); aggiorna(); salvaPercorso(); } }), el("span", {}, t)));
-  aggiorna();
+    onchange:e => { if(d.max === 1) scelte.splice(0, 9, k); else if(e.target.checked) scelte.push(k); else scelte.splice(scelte.indexOf(k), 1); scelte.sort(); avanti.disabled = !scelte.length; salvaPercorso(); } }), el("span", {}, t)));
   const barra = el("i"); barra.style.width = n / DOMANDE.length * 100 + "%";
   return [testa(el("span", { class:"passo" }, `${n} di ${DOMANDE.length}`)), el("div", { class:"barra", "aria-hidden":"true" }, barra),
     el("main", { class:"domanda", tabindex:-1 }, foto(d.foto),
-      el("div", { class:"scheda" }, el("p", { class:"etichetta" }, d.sopra), el("h1", {}, d.titolo), el("p", {}, d.testo)),
-      el("div", { class:"punto", role:"group", "aria-labelledby":"chiedo", "aria-describedby":"aiuto" }, el("p", { class:"etichetta" }, "Il tuo punto di vista"),
+      el("div", { class:"scheda" }, el("p", { class:"etichetta" }, d.sopra), d.titolo ? el("h1", {}, d.titolo) : null, d.testo ? el(d.titolo ? "p" : "h1", { class:d.titolo ? null : "intero" }, d.testo) : null),
+      el("div", { class:"punto", role:"group", "aria-labelledby":"chiedo", "aria-describedby":"aiuto" },
         el("h2", { id:"chiedo" }, d.chiedo), el("p", { class:"aiuto", id:"aiuto" }, d.aiuto), ...righe),
       el("div", { class:"comandi" }, el("p", { class:"errore avviso-invio", role:"alert" }), n === 1 && st.invito.entrato ? null : pulsante("Indietro", "btn azzurro", () => history.back()), avanti)), piede()];
 }
@@ -285,8 +279,8 @@ async function parti(){
   const miei = leggi("experience.miei"), mio = miei && Object.prototype.hasOwnProperty.call(miei, codice) && miei[codice];
   if(Array.isArray(mio)){ togliSegno(); st.invito = { nome:String(mio[0]), firma:String(mio[1]), codice, anteprima:true, scambio:mio[2] === 1 }; disegna(); return; }
   /* il numero di questo telefono si scrive prima di aprire: se la risposta si perde, riaprendo si è ancora «il primo» */
-  const c = leggi(chiavePercorso(codice)) || {}, telefono = /^[0-9a-f]{32}$/.test(c.t) ? c.t : casuale();
-  if(c.t !== telefono) scrivi(chiavePercorso(codice), { t:telefono, p:0, r:[], i:"" });
+  const c = percorso(codice), telefono = /^[0-9a-f]{32}$/.test(c.t) ? c.t : casuale();
+  if(c.t !== telefono) scrivi(chiavePercorso(codice), { v:VERSIONE, t:telefono, p:0, r:[], i:"" });
   st.caso = "attesa"; disegna();
   let x = null;
   try{ x = await chiama("experience_apri", Object.assign({ p_codice:codice, p_telefono:telefono }, /^[0-9a-f]{16}$/.test(segno) ? { p_segno:segno } : null)); }catch(e){}

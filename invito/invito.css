@@ -67,9 +67,11 @@ main:focus{outline:none}
 .scheda{position:relative;background:var(--blu);border-radius:18px;padding:16px 20px 20px;margin-top:-10px;color:var(--chiaro)}
 .domanda .foto{aspect-ratio:432/180}
 .scheda h1{font:400 clamp(21px,6.2vw,24px)/1.25 var(--titoli);color:#fff;margin:8px 0 10px}
+.scheda h1:last-child{margin-bottom:0}
+.scheda h1.intero{font:400 18px/1.45 Arial,Helvetica,"Liberation Sans",sans-serif}
 .scheda p:last-child{font-size:15px}
 .punto{margin-top:22px}
-.punto h2{font-size:19.5px;line-height:1.25;margin-top:8px}
+.punto h2{font-size:19.5px;line-height:1.25}
 .aiuto{font-size:15px;color:var(--grigio);margin:8px 0 12px}
 .scelta{display:flex;align-items:center;gap:13px;background:#fff;border:1px solid var(--linea);border-radius:12px;min-height:48px;padding:10px 13px;margin-top:8px;cursor:pointer;line-height:1.35}
 .scelta input{appearance:none;-webkit-appearance:none;flex:none;width:20px;height:20px;margin:0;border:1.5px solid var(--segno);background:#fff;cursor:inherit;display:grid;place-items:center}
@@ -82,7 +84,6 @@ main:focus{outline:none}
 .scelta input[type=checkbox]::after,.consenso input::after{content:"";width:6px;height:11px;margin-top:-3px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) scale(0)}
 .scelta input[type=checkbox]:checked::after,.consenso input:checked::after{transform:rotate(45deg) scale(1)}
 .scelta:has(input:checked){border-color:var(--blu);background:var(--azzurro)}
-.scelta.ferma{cursor:default;color:var(--grigio);background:var(--spento)}
 .scelta:focus-within:has(:focus-visible){outline:3px solid var(--blu);outline-offset:2px}
 .scelta input:focus-visible{outline:none}
 .comandi{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:10px;background:var(--carta);padding:12px 0;margin-top:14px;box-shadow:0 -10px 14px -8px rgba(255,255,255,.95)}

@@ -13483,8 +13483,8 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
   let { c, p } = await apriI("#prova");
   let t = await testo(p); tutto += t;
   for(const x of ["Il consumo intelligente", "Ciao Massimo!", "Un invito da Stefano, pensato per te.", "Le piccole scelte. Il grande valore.",
-    "Ogni giorno scegli qualcosa per te, per chi ami e per la tua casa. E se da quelle stesse scelte potessi ottenere qualcosa in più?",
-    "Un percorso di 6 domande, fatto per te. Scopri cosa conta davvero nei tuoi acquisti.", "Inizia a scoprire", "Circa 3 minuti · Nessun impegno", "Scopri. Valuta. Scegli.",
+    "Ogni giorno scegli qualcosa per te, per chi ami e per la tua casa. E se potessi scegliere ancora meglio?",
+    "6 domande veloci per scoprire cosa conta davvero per te.", "Inizia a scoprire", "Circa 2 minuti · Nessun impegno", "Scopri. Valuta. Scegli.",
     "Il tuo nome e le tue risposte arrivano solo a Stefano, che ti ha invitato.", "Versione di prova"])
     check(t.includes(x), "171: nella copertina «" + x + "»");
   await p.getByText("Guarda più tardi").click();
@@ -13492,7 +13492,7 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
   await p.screenshot({ path:S + "/e2e/171-copertina.png", fullPage:true });
   await p.getByText("Inizia a scoprire").click();
   check(await avanti(p).isDisabled(), "171: senza una scelta «Continua» è fermo");
-  await scegli(p, "Ogni tanto mi piace"); await scegli(p, "Sto cercando un modo");
+  await scegli(p, "Ogni tanto mi piace"); await scegli(p, "Cerco spesso alternative");
   check(await p.locator(".scelta input:checked").count() === 1, "171: domanda 1, una sola risposta");
   const alta = () => p.locator(".foto").evaluate(i => i.getBoundingClientRect().height / i.getBoundingClientRect().width);
   check(Math.abs(await alta() - 180 / 432) < 0.01, "171: nelle domande la foto è larga e bassa, come nel PDF (" + (await alta()).toFixed(2) + ")");
@@ -13501,34 +13501,35 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
   await p.screenshot({ path:S + "/e2e/171-domanda-1.png", fullPage:true }); tutto += await testo(p); await avanti(p).click();
   check((await p.locator(".passo").innerText()) === "2 di 6" && await p.evaluate(() => scrollY) === 0, "171: si passa alla 2 di 6, dall'inizio della pagina");
   await scegli(p, "La qualità"); await scegli(p, "Il prezzo");
-  check(await p.locator(".scelta input:disabled").count() === 4, "171: domanda 2, scelte due risposte le altre si fermano");
+  check(await p.locator(".scelta input:checked").count() === 1 && await p.locator(".scelta input[type=radio]").count() === 3, "171: domanda 2, una sola risposta");
   check(await taglio() === "50% 18%", "171: domanda 2, il taglio del PDF: il volto si vede intero");
   await p.screenshot({ path:S + "/e2e/171-domanda-2.png", fullPage:true });
-  await scegli(p, "Il prezzo"); check(await p.locator(".scelta input:disabled").count() === 0, "171: tolta una, si può scegliere di nuovo"); await scegli(p, "La durata del prodotto");
   tutto += await testo(p); await avanti(p).click();
+  check(await p.locator("h1").count() === 1 && (await p.locator("h1").innerText()) === "Tutto ciò di cui hai bisogno, dal benessere alla cura di sé, dai gesti di bellezza alla casa." && await p.locator("h1").evaluate(h => getComputedStyle(h).fontSize) === "18px" && await p.locator(".scheda p").count() === 1, "171: domanda 3, senza titolo grande: il testo è il titolo della pagina");
   for(const x of ["Nutrizione", "Bellezza", "Cura della persona", "Cura della casa"]) await scegli(p, x);
   check(await p.locator(".scelta input:checked").count() === 4, "171: domanda 3, anche tutte"); tutto += await testo(p); await avanti(p).click();
   await p.goBack(); check((await p.locator(".passo").innerText()) === "3 di 6" && await p.locator(".scelta input:checked").count() === 4, "171: Indietro del telefono torna alla domanda prima con le scelte");
   await avanti(p).click(); await scegli(p, "Cerco il miglior rapporto"); tutto += await testo(p); await avanti(p).click();
   await scegli(p, "Provando un singolo"); tutto += await testo(p); await avanti(p).click();
   check((await avanti(p).innerText()) === "Concludi", "171: all'ultima domanda «Concludi»");
-  await scegli(p, "Potrebbe interessarmi"); await p.screenshot({ path:S + "/e2e/171-domanda-6.png", fullPage:true }); tutto += await testo(p); await avanti(p).click();
+  check(await p.locator(".scheda").innerText().then(x => x.split("\n").filter(Boolean).length) === 2, "171: domanda 6, nel riquadro solo il titolo"); await scegli(p, "Potrebbe interessarmi"); await p.screenshot({ path:S + "/e2e/171-domanda-6.png", fullPage:true }); tutto += await testo(p); await avanti(p).click();
   t = await testo(p); tutto += t;
   check(t.includes("Grazie, Massimo.") && t.includes("La persona che ti ha invitato") && t.includes("scoprire insieme a lei quali soluzioni sono adatte alle tue esigenze."), "171: la pagina finale");
   check(Math.abs(await alta() - 280 / 432) < 0.01, "171: alla fine la foto ha le proporzioni del PDF (" + (await alta()).toFixed(2) + ")");
   await p.screenshot({ path:S + "/e2e/171-fine.png", fullPage:true });
   await p.getByText("Rivedi le risposte").click();
-  check((await p.locator(".passo").innerText()) === "1 di 6" && await p.locator(".scelta", { hasText:"Sto cercando un modo" }).locator("input").isChecked(), "171: «Rivedi le risposte» riparte dalla prima, con le scelte");
-  /* i testi del PDF, uno per uno (senza spazi e a capo) */
-  const PDF = ["Quanto valore dai alle tue scelte?", "Dal risveglio alla sera, ci prendiamo cura di noi, delle persone che amiamo e della casa. Sono piccoli gesti che si ripetono ogni giorno. E se potessimo scegliere con maggiore consapevolezza?",
-    "Quando acquisti i prodotti che utilizzi ogni giorno, quanto sei aperto a valutare nuove alternative?", "Sono abituato ai prodotti che utilizzo.", "Sono sempre interessato a conoscere alternative migliori.",
-    "L’azienda che ti invito a conoscere sviluppa prodotti per le esigenze quotidiane, con attenzione alla ricerca, alla qualità e al loro utilizzo. Comprendere ciò che scegliamo ci aiuta a valutare meglio il suo valore.",
-    "Gli ingredienti e la composizione", "La fiducia in chi lo produce", "Dal benessere alla cura di sé, dai gesti di bellezza alla casa: esistono alternative da esplorare nelle categorie che fanno già parte della nostra vita.",
-    "Due prodotti possono avere prezzi diversi e durate diverse. Guardare al dosaggio, al costo per utilizzo e ai risultati aiuta a capire quale sia davvero più adatto alle proprie esigenze.",
-    "Valuto anche quanto dura e quanto mi costa utilizzarlo.", "Non serve cambiare tutto. Si può provare un prodotto, valutarne l’esperienza e, se si è soddisfatti, sostituire progressivamente ciò che si usa già. Senza acquistare più del necessario.",
-    "Valutando un nuovo modo di gestire i miei acquisti quotidiani.", "C’è chi preferisce provare qualcosa di nuovo, chi desidera conoscere più prodotti e chi vuole valutare una modalità di acquisto continuativa. Il punto di partenza è ciò che interessa a te.",
-    "Se esistesse una modalità di acquisto con vantaggi dedicati a chi utilizza abitualmente questi prodotti, quanto ti interesserebbe conoscerla?", "Vorrei approfondire questa possibilità."];
-  for(const x of PDF) check(tutto.includes(x), "171: il testo del PDF «" + x.slice(0, 50) + "…»");
+  check((await p.locator(".passo").innerText()) === "1 di 6" && await p.locator(".scelta", { hasText:"Cerco spesso alternative" }).locator("input").isChecked(), "171: «Rivedi le risposte» riparte dalla prima, con le scelte");
+  /* i testi di Stefano (29 dicembre 2026, versione 2), uno per uno; quelli tolti non ci sono più */
+  const TESTI = ["Quanto valore dai alle tue scelte?", "Sono piccoli gesti che si ripetono ogni giorno.E tu, come scegli?Scegli la risposta che senti più vicina a te.", "Uso quasi sempre gli stessi prodotti.", "Ogni tanto mi piace provare qualcosa di nuovo.", "Cerco spesso alternative migliori.",
+    "Comprendere ciò che scegliamo ci aiuta a valutare meglio il suo valore.Quale aspetto è più importante per te?Scegli la risposta che senti più vicina a te.La qualitàL’efficacia e i risultatiIl prezzoIndietro",
+    "In quali ambiti della tua quotidianità ti piacerebbe scoprire qualcosa di nuovo?Puoi scegliere più risposte.Nutrizione e benessereBellezzaCura della personaCura della casaIndietro",
+    "Oltre il prezzo, il valore.Due prodotti possono avere prezzi diversi e durate diverse. Guardare al dosaggio, al costo per utilizzo e ai risultati aiuta a capire quale sia davvero più adatto alle proprie esigenze.Come scegli quale acquistare?",
+    "Scelgo quello che costa meno al momento dell’acquisto.Cerco il miglior rapporto tra qualità e prezzo.Preferisco quello che mi offre i risultati migliori.Indietro",
+    "Senza acquistare più del necessario.Come preferiresti iniziare?", "Provando un singolo prodotto.Provando alcuni prodotti che mi interessano.Sostituendo gradualmente alcuni prodotti che utilizzo abitualmente.Indietro",
+    "Una possibilità da conoscere.Se esistesse una modalità di acquisto con vantaggi dedicati a chi utilizza abitualmente questi prodotti, quanto ti interesserebbe conoscerla?",
+    "Per il momento mi interessa solamente conoscere i prodotti.Potrebbe interessarmi dopo averli provati.Mi piacerebbe capire quali vantaggi potrei avere.Indietro"];
+  for(const x of TESTI) check(tutto.includes(x), "171: il testo «" + x.slice(0, 50) + "…»");
+  check(!/Il tuo punto di vista|3 minuti|maggiore consapevolezza|al massimo due|Gli ingredienti|Vorrei approfondire|Il punto di partenza/.test(tutto), "171: i testi tolti non ci sono più");
   const letti = await p.evaluate(() => [window.__letti.filter(k => k !== "growup-team.chiave"), Object.keys(localStorage), Object.keys(sessionStorage)]);
   check(!letti[0].length && letti[1].join() === "growup-team.chiave" && !letti[2].length, "171: sul telefono non scrive e non legge niente (" + JSON.stringify(letti) + ")");
   await c.close();
@@ -13621,7 +13622,7 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
   check((await page.locator(".qr-saluto").innerText()).includes("Ciao Max!"), "172: il saluto si cambia");
   await page.click("[data-act=experience-wa]"); await page.locator("#sheet form[data-form=experience-dettagli]").waitFor();
   const wa = decodeURIComponent((await db(() => window.__aperti))[0]);
-  check(wa === "https://wa.me/?text=Ciao, sono Marta. Come d'accordo ti mando il link: 3 minuti, quando ti è comodo. " + link, "172: il messaggio di WhatsApp, con la firma e senza il nome di chi lo riceve (" + wa + ")");
+  check(wa === "https://wa.me/?text=Ciao, sono Marta. Come d'accordo ti mando il link: 2 minuti, quando ti è comodo. " + link, "172: il messaggio di WhatsApp, con la firma e senza il nome di chi lo riceve (" + wa + ")");
   check(await mandato("Massimo <i>Prova</i>"), "172: al primo invio la data");
   await page.screenshot({ path:S + "/e2e/172-dettagli.png" });
   // altri dettagli: il numero di un'altra persona si segnala, poi si salva
@@ -13704,10 +13705,10 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
   check(await A.p.getByText("Un invito da Marta, pensato per te.").isVisible() && chiamate[0].d.p_telefono === chiamate[1].d.p_telefono, "173: riprovando si apre, con lo stesso numero di telefono di prima");
   check(chiamate.every(x => !x.h.authorization && !x.h.cookie && /^sb_publishable_/.test(x.h.apikey)), "173: chiama con la sola chiave pubblica, senza sessione");
   // tre risposte, si chiude, si riapre
-  await A.p.getByText("Inizia a scoprire").click(); await prima(A.p); await avanti(A.p).click(); await prima(A.p); await A.p.locator(".scelta").nth(5).click(); await avanti(A.p).click(); await prima(A.p);
+  await A.p.getByText("Inizia a scoprire").click(); await prima(A.p); await avanti(A.p).click(); await prima(A.p); await A.p.locator(".scelta").nth(2).click(); await avanti(A.p).click(); await prima(A.p);
   check(chiamate.filter(x => x.f === "experience_rispondi").length === 0, "173: durante le domande non parte niente");
   await vai(A.p); check(await passo(A.p) === "3 di 6" && await A.p.locator(".scelta input:checked").count() === 1, "173: riaprendo continua da dove era, con le scelte");
-  await A.p.getByRole("button", { name:"Indietro" }).click(); check(await passo(A.p) === "2 di 6" && await A.p.locator(".scelta input:checked").count() === 2, "173: e «Indietro» torna alla domanda prima");
+  await A.p.getByRole("button", { name:"Indietro" }).click(); check(await passo(A.p) === "2 di 6" && await A.p.locator(".scelta input").nth(2).isChecked(), "173: e «Indietro» torna alla domanda prima");
   await avanti(A.p).click();
   // un altro telefono: il nome non c'è, si lasciano i contatti (sezione 174)
   const B = await telefono(); await vai(B.p); const tb = await B.p.locator("body").evaluate(b => b.textContent);
@@ -13720,7 +13721,7 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
   modo = "500"; await avanti(A.p).click(); await A.p.waitForTimeout(150); check(await passo(A.p) === "6 di 6", "173: anche con un errore del server");
   modo = "ok"; await vai(A.p); check(await passo(A.p) === "6 di 6", "173: riaprendo, le risposte non partite sono ancora lì");
   await avanti(A.p).click(); await A.p.getByText("Grazie, Massimo.").waitFor();
-  check(JSON.stringify(ris[inv.tel].r) === "[[0],[0,5],[0],[0],[0],[0]]" && ris[inv.tel].v === 1, "173: con «Concludi» partono le sei risposte (" + JSON.stringify(ris[inv.tel].r) + ")");
+  check(JSON.stringify(ris[inv.tel].r) === "[[0],[2],[0],[0],[0],[0]]" && ris[inv.tel].v === 2, "173: con «Concludi» partono le sei risposte (" + JSON.stringify(ris[inv.tel].r) + ")");
   await vai(A.p); check(await A.p.getByText("Grazie, Massimo.").isVisible(), "173: riaprendo dopo la fine si vede il grazie");
   // riguardare senza cambiare non rimanda; cambiando sì; dopo 5 basta
   await A.p.getByText("Rivedi le risposte").click(); for(let k = 0; k < 6; k++) await avanti(A.p).click(); await A.p.getByText("Grazie, Massimo.").waitFor();
@@ -13732,7 +13733,7 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
   // quello che resta sul telefono: solo il percorso di questo invito, senza nomi; dati rovinati non fanno danni
   const mem = await A.p.evaluate(() => Object.entries(localStorage));
   check(mem.length === 1 && mem[0][0] === "experience.invito." + COD && !/massimo|marta/i.test(mem[0][1]), "173: sul telefono solo il percorso, senza nomi (" + JSON.stringify(mem) + ")");
-  await A.p.evaluate(([k, t]) => localStorage.setItem(k, JSON.stringify({ t, p:99, r:[[77, "x", 1], "no", null, [0, 0], {}, [-1]], i:5 })), ["experience.invito." + COD, inv.tel]);
+  await A.p.evaluate(([k, t]) => localStorage.setItem(k, JSON.stringify({ v:2, t, p:99, r:[[77, "x", 1], "no", null, [0, 0], {}, [-1]], i:5 })), ["experience.invito." + COD, inv.tel]);
   await vai(A.p); check(await passo(A.p) === "2 di 6", "173: con la memoria rovinata si riparte dalla prima domanda senza risposta (" + await passo(A.p) + ")");
   // il link si chiude mentre risponde
   await prima(A.p); await avanti(A.p).click(); await prima(A.p); await avanti(A.p).click(); await avanti(A.p).click(); await prima(A.p); await avanti(A.p).click(); await prima(A.p); inv.chiuso = true; await avanti(A.p).click();
@@ -13896,8 +13897,10 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
   const daNuove = nome => page.locator(".nuova-exp button.persona", { hasText:nome }).click(), riga = nome => page.locator(".le-persone-exp button.persona", { hasText:nome }).first(), inElenco = () => page.locator(".le-persone-exp").count();
   const trascina = (x1, x2) => page.evaluate(([x1, x2]) => { const el = document.querySelector("#app"), tocca = (tipo, x) => { const t = new Touch({ identifier:1, target:el, clientX:x, clientY:400 }); el.dispatchEvent(new TouchEvent(tipo, { bubbles:true, cancelable:true, touches:tipo === "touchend" ? [] : [t], changedTouches:[t] })); }; tocca("touchstart", x1); tocca("touchend", x2); }, [x1, x2]);
   // le domande: identiche a quelle della landing
-  const land = await page.evaluate(async u => (await fetch(u)).text(), new URL("../invito/invito.js", BASE).href), D = await page.evaluate(() => window.GROWUP_TEST.DOMANDE_EXP[1]);
-  check(D.length === 6 && D.every(x => land.includes(`chiedo:"${x.d}"`) && x.s.every(y => land.includes(`"${y}"`))) && /const VERSIONE = 1;/.test(land), "176: le domande nell'app sono quelle della landing, versione 1");
+  const land = await page.evaluate(async u => (await fetch(u)).text(), new URL("../invito/invito.js", BASE).href), DD = await page.evaluate(() => [window.GROWUP_TEST.DOMANDE_EXP[2], window.GROWUP_TEST.TITOLETTI_EXP, window.GROWUP_TEST.DOMANDE_EXP[1]]), [D, TIT, D1] = DD;
+  check(D.length === 6 && D.every(x => land.includes(`chiedo:"${x.d}"`) && x.s.every(y => land.includes(`"${y}"`))) && /const VERSIONE = 2;/.test(land), "176: le domande nell'app sono quelle della landing, versione 2");
+  check((land.match(/scelte:\[/g) || []).length === 6 && D.map(x => x.s.length).join() === "3,3,4,3,3,3" && TIT.length === 6 && [...land.matchAll(/sopra:"([^"]+)"/g)].map(x => x[1]).join() === TIT.join(), "176: tante risposte quante nel database (096), e i titoletti della landing");
+  check(D1.map(x => x.s.length).join() === "4,6,4,4,4,4" && D1[3].s[2] === "Valuto anche quanto dura e quanto mi costa utilizzarlo.", "176: le domande della versione 1 ci sono ancora");
   // l'elenco: tutti, anche chi è arrivato dal link girato
   const l0 = (await page.locator(".le-persone-exp li").allInnerTexts()).map(x => x.replace(/\s+/g, " ").trim());
   check(l0.length === 5 && l0.includes("Laura Dall'invito di Massimo Prova Ha finito le domande") && l0.includes("Davide Rossi Dall'invito di Massimo Prova Ha lasciato i contatti") && l0.includes("Massimo Prova Invito del 1° dicembre Ha finito le domande"), "176: l'elenco con tutti e il loro stato (" + l0.join(" / ") + ")");
@@ -13907,7 +13910,7 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
   check(await titolo() === "Experience" && await accesa() === "Experience" && await page.locator("#app .btn.link").first().innerText() === "‹ Experience", "176: la pagina sta in Experience, con «‹ Experience»");
   check(t.includes("333 000 1760 · @laura <i>x</i>") && t.includes("Dall'invito di Massimo Prova Apri Massimo") && t.includes("✓ Consenso a essere ricontattato/a: 24 dic") && !t.includes("Ha scritto:") && !/Segna un passo|In agenda|Target/.test(t), "176: contatti, da quale invito arriva e il consenso, senza passi né agenda");
   const r = (await page.locator(".risposte-exp dl").innerText()).split("\n").map(x => x.trim()).filter(Boolean);
-  check(r.length === 6 + 8 && r[1] === "Ogni tanto mi piace provare qualcosa di nuovo." && r.includes("La durata del prodotto") && r.includes("Cura della casa") && r.at(-1) === "Per il momento mi interessa solamente conoscere i prodotti.", "176: «Le sue risposte», domanda e scelte (" + r.length + ")");
+  check(r.length === 6 * 2 + 8 && r[0] === "LE TUE SCELTE QUOTIDIANE" && r[1].startsWith("Quando acquisti i prodotti") && r[2] === "Ogni tanto mi piace provare qualcosa di nuovo." && r.includes("La durata del prodotto") && r.includes("Cura della casa") && r.includes("Valuto anche quanto dura e quanto mi costa utilizzarlo.") && r.at(-1) === "Per il momento mi interessa solamente conoscere i prodotti.", "176: «Le sue risposte» della versione 1: titoletto, le sue domande e le sue scelte (" + r.length + ")");
   check(await page.evaluate(() => document.documentElement.scrollWidth <= 360) && await page.locator(".persona-exp a.wa").getAttribute("href") === "https://wa.me/393330001760", "176: la pagina sta nei 360 px, WhatsApp sul suo numero");
   for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120); await page.screenshot({ path:S + `/e2e/176-scheda-${tema}.png`, fullPage:true }); } await page.emulateMedia({ colorScheme:"light" });
   // Apri Massimo; «‹ Experience» allo stesso punto; Indietro del telefono; il gesto
@@ -13951,8 +13954,8 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
   check(!DB.partners.some(p => p.chiave === chiave), "177: la chiave del test non è di nessun altro");
   DB.partners.push({ id:pid, nome:"Marta Prova", sponsor_id:"R", stato:"attivo", codice_invito:"EX177X", codice_amway:"7177001", chiave, privacy_accettata_il:ora, confermato_il:ora, partenza_confermata_il:ora, creato_il:"2025-01-10T09:00:00.000Z", data_iscrizione:"2025-01-10" });
   DB.experience = [pid]; DB.expInviti = []; const ris = (k, persona, risposte, h, extra) => Object.assign({ id:id(k), proprietario:pid, persona_id:id(persona), invito_id:null, girato:true, nome_scritto:"x", visto_il:ora, consenso_il:ora, creato_il:ora, finito_il:`2026-12-24T${h}:00:00.000Z`, versione:1, risposte }, extra);
-  DB.expPersone = ["Casa", "Tanti", "Senza", "Due Volte"].map((nome, k) => ({ id:id(10 + k), proprietario:pid, nome, creato_il:ora, aggiornato_il:ora }));
-  DB.expRisposte = [ris(30, 10, [[1], [2], [3], [0], [0], [1]], 10), ris(31, 11, [[0], [0, 5], [0, 1, 3], [2], [3], [3]], 10), ris(32, 12, null, 10, { finito_il:null }), ris(33, 13, [[0], [1], [1], [3], [1], [0]], 10), ris(34, 13, [[0], [3], [0], [1], [2], [2]], 12)];
+  DB.expPersone = ["Casa", "Tanti", "Senza", "Due Volte", "Nuove Domande"].map((nome, k) => ({ id:id(10 + k), proprietario:pid, nome, creato_il:ora, aggiornato_il:ora }));
+  DB.expRisposte = [ris(30, 10, [[1], [2], [3], [0], [0], [1]], 10), ris(31, 11, [[0], [0, 5], [0, 1, 3], [2], [3], [3]], 10), ris(32, 12, null, 10, { finito_il:null }), ris(33, 13, [[0], [1], [1], [3], [1], [0]], 10), ris(34, 13, [[0], [3], [0], [1], [2], [2]], 12), ris(35, 14, [[1], [1], [0, 1], [2], [2], [2]], 12, { versione:2 })];
   ({ ctx, page } = await apri({ viewport:{ width:360, height:780 } }, "#chiave=" + chiave)); await page.click(".nav-basso [data-act=vista-experience]");
   const vai = async nome => { if(await page.locator("[data-act=experience-elenco]").count()) await page.click("[data-act=experience-elenco]"); await page.locator(".le-persone-exp button", { hasText:nome }).click(); return (await page.locator(".suggerimenti-exp p").allInnerTexts()).join(" | "); };
   const a = await vai("Casa");
@@ -13963,10 +13966,27 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
   check(b === "Da cosa partire. Ha scelto più ambiti: chiedi da quale vorrebbe iniziare. Guardate insieme cosa compra in un mese. | Come parlarne. Racconta un dettaglio concreto di come è fatto il prodotto. Di' quanto dura una confezione. Ragiona già sui numeri: portali. | Il prossimo passo. Proponi un giorno e un'ora, entro un paio di giorni.", "177: più ambiti e due cose che contano (" + b + ")");
   check(await vai("Senza") === "", "177: senza risposte niente suggerimenti");
   const d = await vai("Due Volte"); check(d.includes("Nutrizione e benessere: chiedi come si prende cura di sé ogni giorno.") && d.includes("Parti da un prodotto che sta per finire.") && !d.includes("Bellezza"), "177: se ha risposto due volte valgono le ultime (" + d + ")");
+  const nv = await vai("Nuove Domande"), rv = (await page.locator(".risposte-exp dl").innerText()).split("\n").map(x => x.trim()).filter(Boolean);
+  check(nv === "Da cosa partire. Ha scelto più ambiti: chiedi da quale vorrebbe iniziare. Parti da un prodotto che sta per finire. | Come parlarne. Fai provare, invece di descrivere. Lascia che giudichi dopo la prova. | Il prossimo passo. Proponi una chiacchierata breve, entro un paio di giorni, e spiega i vantaggi sugli acquisti con un esempio.", "177: una persona con le domande nuove (" + nv + ")");
+  check(rv.slice(0, 3).join("|") === "LE TUE SCELTE QUOTIDIANE|E tu, come scegli?|Ogni tanto mi piace provare qualcosa di nuovo." && rv.join("|").includes("IL CONSUMO INTELLIGENTE|Come scegli quale acquistare?|Preferisco quello che mi offre i risultati migliori.") && await page.evaluate(() => document.documentElement.scrollWidth <= 360), "177: «Le sue risposte» con il titoletto sopra ogni domanda");
+  for(const tema of ["light", "dark"]){ await page.emulateMedia({ colorScheme:tema }); await page.waitForTimeout(120); await page.screenshot({ path:S + `/e2e/177-domande-nuove-${tema}.png`, fullPage:true }); } await page.emulateMedia({ colorScheme:"light" });
   // ogni combinazione ha tre righe con un testo; una versione sconosciuta o risposte rovinate non fanno danni
   const tutte = await page.evaluate(() => { const f = window.GROWUP_TEST.suggerimentiExp, out = new Set(); let male = 0;
     for(let c = 0; c < 4; c++) for(let k = 0; k < 6; k++) for(let k2 = k; k2 < 6; k2++) for(let e = 0; e < 4; e++) for(let g = 0; g < 4; g++) for(let h = 0; h < 4; h++){ const l = f({ versione:1, risposte:[[0], k === k2 ? [k] : [k, k2], [c], [e], [g], [h]] }); if(l.length !== 3 || l.some(x => x[1].length < 15 || x[1].length > 190 || /undefined|null/.test(x[1]))) male++; l.forEach(x => out.add(x[1])); }
     return { male, testo:[...out].join(" "), strane:[f({ versione:9, risposte:[[0]] }), f(null), f({ versione:1, risposte:null }), f({ versione:1, risposte:[[9], [9], [9], [9], [9], [9]] })].map(x => x.length).join() }; });
+  /* versione 2: ogni risposta dà il suo consiglio, parola per parola; soprattutto la 4, dove «i risultati migliori» ora è la terza */
+  const V2 = { inizio:["Proponi un prodotto solo.", "Proponi due o tre prodotti dello stesso ambito.", "Parti da un prodotto che sta per finire."],
+    conta:["Racconta un dettaglio concreto di come è fatto il prodotto.", "Fai provare, invece di descrivere.", "Parla di costo per utilizzo, non solo di prezzo."],
+    sceglie:["Porta un conto semplice sul costo per utilizzo.", "Confronta con quello che usa già.", "Lascia che giudichi dopo la prova."],
+    passo:["Resta sui prodotti. Della modalità di acquisto parla solo se te lo chiede.", "Prima la prova. Risentitevi dopo che l'ha usato e riparti da com'è andata.", "Proponi una chiacchierata breve, entro un paio di giorni, e spiega i vantaggi sugli acquisti con un esempio."],
+    ambiti:["Nutrizione e benessere: chiedi come si prende cura di sé ogni giorno.", "Bellezza: chiedi com'è la sua routine e cosa cambierebbe.", "Cura della persona: chiedi quali prodotti usa tutti i giorni.", "Cura della casa: chiedi cosa usa per le pulizie e cosa non la convince."] };
+  const v2 = await page.evaluate(V => { const f = window.GROWUP_TEST.suggerimentiExp, male = []; let n = 0;
+    for(let a = 0; a < 3; a++) for(let b = 0; b < 3; b++) for(const c of [[0], [1], [2], [3], [0, 2], [0, 1, 2, 3]]) for(let d = 0; d < 3; d++) for(let e = 0; e < 3; e++) for(let g = 0; g < 3; g++){ n++;
+      const atteso = [["Da cosa partire", (c.length > 1 ? "Ha scelto più ambiti: chiedi da quale vorrebbe iniziare." : V.ambiti[c[0]]) + " " + V.inizio[e]], ["Come parlarne", V.conta[b] + (b === 2 && d === 0 ? "" : " " + V.sceglie[d])], ["Il prossimo passo", V.passo[g]]];
+      if(JSON.stringify(f({ versione:2, risposte:[[a], [b], c, [d], [e], [g]] })) !== JSON.stringify(atteso)) male.push([a, b, c, d, e, g].join("-")); }
+    return { n, male, uno:f({ versione:1, risposte:[[0], [0], [0], [3], [0], [2]] }).map(x => x[1]).join(" "), numeri:f({ versione:1, risposte:[[0], [0], [0], [2], [0], [0]] })[1][1], vecchie:f({ versione:2, risposte:[[3], [5], [4], [3], [3], [3]] }).length }; }, V2);
+  check(v2.n === 1458 && !v2.male.length, "177: versione 2, ogni combinazione ha i consigli giusti (" + v2.male.slice(0, 3) + ")");
+  check(v2.uno.includes("Lascia che giudichi dopo la prova.") && v2.uno.includes("Proponi una chiacchierata breve e spiega i vantaggi con un esempio.") && v2.numeri.includes("Ragiona già sui numeri: portali.") && v2.vecchie === 0, "177: la versione 1 ha ancora i suoi consigli");
   check(tutte.male === 0 && tutte.strane === "0,0,0,0", "177: tutte le combinazioni hanno le tre righe, quelle rovinate niente (" + tutte.male + " / " + tutte.strane + ")");
   check(!/amway|guadagn|attività|business|reddito|salute|malatti|cura[a-z]* (il|la|le) (malatt|dolor)|dimagr/i.test(tutte.testo), "177: mai guadagni, attività o salute");
   await ctx.close(); const e = errori.slice(n0); check(!e.length, "177: nessun errore nella pagina (" + e.slice(0, 2).join(" | ") + ")");
@@ -13978,7 +13998,7 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
 //      parte, si copia; nell'anteprima del Partner e negli esempi non invia niente. «Guarda più tardi» manda ancora solo il link.
 {
   const COD = "c8".repeat(16), INVITO = new URL("../invito/", BASE).href, LINK = INVITO + "#" + COD, err = [], chiamate = [];
-  const TESTO = "Ti giro questo invito: 6 domande, circa 3 minuti. " + LINK, GIRA = "Invia a un'altra persona";
+  const TESTO = "Ti giro questo invito: 6 domande, circa 2 minuti. " + LINK, GIRA = "Invia a un'altra persona";
   const apri = async (stato, share, hash = "#" + COD, miei, w = 390) => { const c = await browser.newContext({ viewport:{ width:w, height:780 }, locale:"it-IT", reducedMotion:"reduce", hasTouch:true, isMobile:true });
     await c.route(/supabase\.co/, r => { const d = r.request().postDataJSON(), f = r.request().url().split("/").pop(); if(d) chiamate.push(f);
       return r.fulfill({ status:200, contentType:"application/json", headers:{ "access-control-allow-origin":"*", "access-control-allow-headers":"*" }, body:JSON.stringify(f === "experience_apri" ? stato : { stato:"ok" }) }); });
@@ -14067,7 +14087,7 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
   let { c, p } = await tel("#" + COD + "." + SEG);
   check(chiamate.length === 1 && chiamate[0].p_codice === COD && chiamate[0].p_segno === SEG && p.url() === LINK, "179: dal QR il segno va al database e sparisce dall'indirizzo (" + p.url() + ")");
   await p.getByRole("button", { name:"Invia a un'altra persona" }).click(); await p.getByRole("button", { name:"Guarda più tardi" }).click(); await p.getByRole("button", { name:"Salva il link" }).click();
-  check(await p.evaluate(() => JSON.stringify(window.__share)) === JSON.stringify([{ text:"Ti giro questo invito: 6 domande, circa 3 minuti. " + LINK }, { url:LINK }]), "179: quello che esce è sempre il link normale");
+  check(await p.evaluate(() => JSON.stringify(window.__share)) === JSON.stringify([{ text:"Ti giro questo invito: 6 domande, circa 2 minuti. " + LINK }, { url:LINK }]), "179: quello che esce è sempre il link normale");
   await p.getByText("Inizia a scoprire").click(); await p.locator(".scelta").first().click(); await p.locator(".comandi .btn").last().click(); await p.reload(); await p.locator(".passo").waitFor();
   check((await p.locator(".passo").innerText()) === "2 di 6" && !("p_segno" in chiamate[1]) && chiamate[1].p_telefono === chiamate[0].p_telefono && p.url() === LINK, "179: riaprendo dal link riprende da dov'era, stesso telefono e senza segno");
   check(!/ab12|0000001790/.test(await p.evaluate(() => JSON.stringify(Object.entries(localStorage)))), "179: segno e numero non restano sul telefono"); await c.close();
@@ -14155,7 +14175,7 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
     const sp = await col(p, ".comandi .btn:last-child"); check(sp.f === "#dde4ee" && sp.t === "#55637a" && (await col(p, ".scheda")).f === BLU && (await col(p, ".barra i")).f === ROSSO && (await col(p, ".comandi .btn")).f === AZZURRO, "181: domanda, pulsante non attivo grigio, barra rossa, «Indietro» azzurro");
     await guarda(p, "domanda-1-ferma-" + w); await p.locator(".scelta").nth(1).click(); const s1 = await col(p, ".scelta:has(input:checked)"), s0 = await col(p, ".scelta"), i0 = await col(p, ".scelta input");
     check(s1.f === AZZURRO && s1.b === BLU && (await col(p, ".scelta input:checked")).f === BLU && s0.f === BIANCO && s0.b === "#cfdae8" && i0.b === "#7288a6" && (await col(p, ".comandi .btn:last-child")).f === ROSSO, "181: risposta scelta azzurra e blu, «Continua» rosso");
-    await avanti(p).click(); for(let k = 2; k <= 6; k++){ await p.locator(".scelta").first().click(); if(k === 2) await p.locator(".scelta").nth(2).click(); await guarda(p, `domanda-${k}-${w}`); if(k < 6) await avanti(p).click(); }
+    await avanti(p).click(); for(let k = 2; k <= 6; k++){ await p.locator(".scelta").first().click(); if(k === 3) await p.locator(".scelta").nth(2).click(); await guarda(p, `domanda-${k}-${w}`); if(k < 6) await avanti(p).click(); }
     /* l'errore di invio: sopra i pulsanti, senza coprirli */
     rete = false; await avanti(p).click(); await p.getByText("Non riesco a inviare.").waitFor(); const e1 = await col(p, ".avviso-invio"), sopra = await p.evaluate(() => document.querySelector(".avviso-invio").getBoundingClientRect().bottom <= document.querySelector(".comandi .btn").getBoundingClientRect().top);
     check(e1.f === "#fdeeee" && e1.t === E && e1.b === E && sopra && await p.locator(".avviso-invio").evaluate(e => getComputedStyle(e, "::before").content.startsWith('"!"')), "181: l'errore nel suo riquadro, con il segno, sopra i pulsanti");
@@ -14176,6 +14196,31 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
   const vecchi = /#(f8f6f0|164b3c|123b30|172e29|5b6b65|4b7a5b|d6e4d6|b6ceab|e8c17d|e7f1e8|dce4dc|528464|6d907b|dfe5df|5c6863|f3f3ee|cfd8d0|6b7771|a5281b)|248,\s*246,\s*240/i;
   check(!vecchi.test(Object.values(file).join("\n")) && /theme-color" content="#ffffff"/.test(file["index.html"]) && /og:image" content="[^"]+\/img\/anteprima-blu\.jpg"/.test(file["index.html"]) && /#12386f/.test(file["img/icona.svg"]), "181: nessun colore di prima, immagine del link nuova");
   check((await fetch(INVITO + "img/anteprima.jpg")).status === 404, "181: l'immagine vecchia non c'è più"); check(!err.length, "181: nessun errore (" + err.slice(0, 2).join(" | ") + ")");
+}
+
+// 182. Experience, le domande versione 2 (29 dicembre 2026): un percorso salvato con le domande vecchie (senza versione) riparte dall'inizio senza
+//      errori, con lo stesso telefono; chi era già entrato dal link girato non rifà il modulo e tiene il suo nome; con la versione giusta si riprende.
+{
+  const COD = "e2".repeat(16), TEL = "5b".repeat(16), INVITO = new URL("../invito/", BASE).href, K = "experience.invito." + COD, err = [], VECCHIE = [[3], [0, 5], [1], [3], [3], [3]];
+  const tel = async (x, salvato) => { const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", reducedMotion:"reduce", hasTouch:true, isMobile:true }), chiamate = [];
+    await c.addInitScript(([k, v]) => { try{ if(!localStorage.getItem(k)) localStorage.setItem(k, v); }catch(e){} }, [K, typeof salvato === "string" ? salvato : JSON.stringify(salvato)]);
+    await c.route(/supabase\.co/, r => { const h = { "access-control-allow-origin":"*", "access-control-allow-headers":"*" }; if(r.request().method() === "OPTIONS") return r.fulfill({ status:204, headers:h });
+      const f = r.request().url().split("/").pop(); chiamate.push([f, r.request().postDataJSON()]); return r.fulfill({ status:200, contentType:"application/json", headers:h, body:JSON.stringify(f === "experience_apri" ? x : { stato:"ok" }) }); });
+    const p = await c.newPage(); p.on("pageerror", e => err.push(String(e))); p.on("console", m => { if(m.type() === "error") err.push(m.text()); }); await p.goto(INVITO + "#" + COD); await p.locator("main:not([aria-busy])").waitFor(); return { c, p, chiamate, mem:() => p.evaluate(k => JSON.parse(localStorage.getItem(k)), K) }; };
+  const PRIMO = { stato:"primo", saluto:"Massimo", firma:"Marta" }, ENTRATA = { stato:"altro", firma:"Marta", entrato:true }, passo = p => p.locator(".passo").innerText(), avanti = p => p.locator(".comandi .btn").last();
+  const tutte = async p => { for(let k = 0; k < 6; k++){ check(await p.locator(".scelta input:checked").count() === 0 && await avanti(p).isDisabled(), "182: domanda " + (k + 1) + ", nessuna scelta di prima"); await p.locator(".scelta").nth(2).click(); await avanti(p).click(); } await p.getByText(/^Grazie/).waitFor(); };
+  for(const [nome, v] of [["a metà", { t:TEL, p:4, r:VECCHIE.slice(0, 4), i:"" }], ["alla 6, con tutte le scelte", { t:TEL, p:6, r:VECCHIE, i:"" }], ["già finito", { t:TEL, p:7, r:VECCHIE, i:JSON.stringify(VECCHIE) }], ["di un'altra versione", { v:1, t:TEL, p:4, r:VECCHIE, i:"" }]]){
+    const { c, p, chiamate, mem } = await tel(PRIMO, v); check(await p.getByText("Ciao Massimo!").isVisible() && chiamate[0][1].p_telefono === TEL, "182: percorso vecchio " + nome + ": si riparte dalla copertina, con lo stesso telefono");
+    await p.getByText("Inizia a scoprire").click(); await tutte(p); const u = chiamate.at(-1);
+    check(u[0] === "experience_rispondi" && u[1].p_versione === 2 && JSON.stringify(u[1].p_risposte) === "[[2],[2],[2],[2],[2],[2]]" && u[1].p_telefono === TEL && chiamate.length === 2, "182: " + nome + ", partono solo le risposte nuove, versione 2");
+    const m = await mem(); check(m.v === 2 && m.t === TEL && m.p === 7, "182: sul telefono resta la versione");
+    await p.reload(); await p.getByText("Grazie, Massimo.").waitFor(); check(true, "182: riaprendo ritrova il grazie"); await c.close(); }
+  for(const v of [{ t:TEL, p:4, r:VECCHIE, i:"", n:"Laura" }, { t:TEL, p:7, r:VECCHIE, i:JSON.stringify(VECCHIE), n:"Laura" }]){
+    const { c, p, chiamate, mem } = await tel(ENTRATA, v); check(await passo(p) === "1 di 6" && !(await p.locator("form").count()) && !(await p.getByRole("button", { name:"Indietro" }).count()) && chiamate[0][1].p_telefono === TEL, "182: chi era già entrato riparte dalla 1, senza il modulo");
+    check((await mem()).n === "Laura", "182: il suo nome resta"); await tutte(p); check((await p.locator(".fine h1").innerText()) === "Grazie, Laura." && !chiamate.some(x => x[0] === "experience_entra"), "182: e alla fine «Grazie, Laura.», senza lasciare di nuovo i contatti"); await c.close(); }
+  { const { c, p } = await tel(PRIMO, { v:2, t:TEL, p:4, r:[[0], [2], [0, 3], [2], [], []], i:"" }); check(await passo(p) === "4 di 6" && await p.locator(".scelta input").nth(2).isChecked(), "182: con la versione giusta si riprende da dove si era"); await c.close(); }
+  for(const v of ["null", "[]", "rotto{", "7", '{"v":2}', '{"v":"2","t":5}']){ const { c, p, chiamate } = await tel(PRIMO, v); check(await p.getByText("Ciao Massimo!").isVisible() && /^[0-9a-f]{32}$/.test(chiamate[0][1].p_telefono), "182: memoria rovinata (" + v + "), si apre lo stesso"); await c.close(); }
+  check(!err.length, "182: nessun errore (" + err.slice(0, 2).join(" | ") + ")");
 }
 
 await browser.close();

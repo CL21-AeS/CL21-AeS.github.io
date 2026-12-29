@@ -39,7 +39,7 @@ tutto con la Lista e il resto dell'app si studia dopo: **non anticiparlo**. Dove
 | Passo | Cosa | Stato |
 |---|---|---|
 | 11.1 | Colori, icona, errori e immagine del link. Senza database | fatta (29 dicembre 2026) |
-| 11.2 | Testi, «2 minuti», domande versione 2, migrazione 096, risposte e consigli nell'app. Tutto insieme; prima la 096 sul database vero, poi si unisce la PR | aspetta l'ok di Stefano (e un ok a parte per la 096) |
+| 11.2 | Testi, «2 minuti», domande versione 2, migrazione 096, risposte e consigli nell'app. Tutto insieme; prima la 096 sul database vero, poi si unisce la PR | fatta (29 dicembre 2026); 096 applicata al database vero |
 | 11.3 | Controlli finali e lista per il collaudo dai telefoni | da fare |
 
 **I colori della landing**: fondo bianco, riquadri e testi blu, il rosso solo dove si tocca per andare avanti e nella barra di avanzamento.
@@ -54,9 +54,13 @@ tutto con la Lista e il resto dell'app si studia dopo: **non anticiparlo**. Dove
   pulsanti, sopra di loro.
 - L'immagine del link è `img/anteprima-blu.jpg` (di Stefano). Cambiandola serve un nome nuovo: WhatsApp può tenere in memoria quella vecchia.
 
-**Già deciso per la 11.2** (29 dicembre 2026): nell'app, in «Le sue risposte», sopra ogni domanda il suo titoletto; chi ha già finito con le domande vecchie
-riparte dall'inizio; solo per la versione 2, alla terza risposta della domanda 6 il consiglio è «Proponi una chiacchierata breve, entro un paio di giorni, e
-spiega i vantaggi sugli acquisti con un esempio.»
+**Testi e domande, versione 2** (di Stefano; in `invito.js` e, solo domande e risposte, in `DOMANDE_EXP`; si cambiano solo con il suo ok)
+- Una risposta per domanda, tranne la 3 (anche tutte). Risposte possibili 3, 3, 4, 3, 3, 3. La 3 non ha un titolo grande: il testo del riquadro è il titolo della
+  pagina. La 6 ha solo il titolo. «Il tuo punto di vista» non c'è più.
+- Il percorso salvato sul telefono porta la versione delle domande (`v`). Se è diversa o manca, si riparte dall'inizio, anche chi aveva già finito: restano il
+  numero casuale del telefono e il nome di chi era entrato, che così non rifà il modulo. Le risposte vecchie restano nell'app finché non finisce di nuovo.
+- La versione 1 resta valida nel database e leggibile nell'app, con le sue domande e i suoi consigli.
+- Nell'app, in «Le sue risposte», sopra ogni domanda c'è il suo titoletto: alcune domande, lette da sole, non si capiscono.
 
 ## «Scambiamoci il numero» e «Invia a un'altra persona» (piano approvato da Stefano il 25 dicembre 2026)
 
@@ -73,7 +77,7 @@ l'invito a un'altra persona.
 
 **«Invia a un'altra persona»** (fatto): per tutti, anche per chi arriva dal link girato. Pulsante azzurro nella pagina finale, scritta piccola in
 copertina accanto a «Guarda più tardi» (e sotto il modulo dei contatti). Apre la condivisione del telefono con «Ti giro questo invito: 6 domande,
-circa 3 minuti. [link]»; se non c'è copia testo e link e dice «Copiato». Mai un nome nel testo. Stesso link e stesso codice: chi lo riceve segue
+circa 2 minuti. [link]»; se non c'è copia testo e link e dice «Copiato». Mai un nome nel testo. Stesso link e stesso codice: chi lo riceve segue
 il percorso della fase 5. Nell'anteprima del Partner: «Anteprima: non invia niente».
 
 **«Scambiamoci il numero»** (fatto; si apre nella stessa scheda, così tornando da WhatsApp l'invito è ancora lì):
@@ -125,7 +129,7 @@ o lo togli, vale anche per gli inviti già fatti con questo numero.»
   CSP stretta, testi sempre come testo. L'app segna il telefono del Partner con una chiave a parte.
 - La CSP di `invito/` permette di collegarsi solo al progetto Supabase. La pagina usa solo `experience_apri`, `experience_entra` e
   `experience_rispondi`, senza sessione.
-- Sul telefono di chi risponde: `experience.invito.<codice>` (numero casuale, pagina, scelte; niente nomi). Sul telefono del Partner:
+- Sul telefono di chi risponde: `experience.invito.<codice>` (versione delle domande, numero casuale, pagina, scelte). Sul telefono del Partner:
   `experience.miei` (codice, saluto e firma dei suoi inviti, e se hanno il numero, mai il numero), scritta dall'app per l'anteprima e cancellata uscendo.
 - **Il testo del consenso, versione 1** (`CONSENSO` in `invito.js`, `consenso_versione` nel database): «Nome, contatti e risposte arrivano
   solo a [firma], che ti ha fatto avere questo invito e vedrà da quale invito arrivi. Puoi chiedere di cancellarli quando vuoi.» e
@@ -134,7 +138,7 @@ o lo togli, vale anche per gli inviti già fatti con questo numero.»
 - Inviati i contatti il modulo non torna più: un numero scritto male non si corregge dalla pagina (il Partner ha comunque il social, se c'è).
 - Cambiando le domande della landing va cambiata la versione, lì (`VERSIONE`) e in `experience_risposte_valide`, e si aggiungono le domande
   nuove a `DOMANDE_EXP` in `app.js` senza togliere le vecchie: servono a leggere le risposte già date.
-- Per andare avanti serve almeno una scelta per domanda; alla 2 al massimo due (le altre si fermano).
+- Per andare avanti serve almeno una scelta per domanda; più di una solo alla 3 (dalla versione 2).
 - Una persona ha un invito solo (`experience_crea` riapre quello che c'è). Condivisione annullata: non si segna niente.
 - Riaperto l'invito, l'Indietro **del browser** su Safari esce subito dalla pagina (Safari salta i passi aggiunti senza un tocco): le risposte restano
   e «Indietro» della pagina funziona. Accettato.
@@ -142,7 +146,7 @@ o lo togli, vale anche per gli inviti già fatti con questo numero.»
 - Nel link solo il codice (32 caratteri, dopo `#`), mai il nome. Il QR si genera sul telefono.
 - Mai Amway, attività o guadagno nella pagina, nel titolo o nell'anteprima del link.
 
-## Testi nuovi della landing (approvati per la prova; quelli del PDF restano identici)
+## Testi nuovi della landing (approvati per la prova; quelli delle domande sono in «La landing nuova»)
 - Link girato: «Hai ricevuto un invito da [firma]. Scrivi chi sei e inizia: sono 6 domande.» · «Il tuo nome» · «WhatsApp» · «Instagram o altro
   contatto social» · «Basta uno dei due contatti.» · «Nome, contatti e risposte arrivano solo a [firma], che ti ha fatto avere questo invito e
   vedrà da quale invito arrivi. Puoi chiedere di cancellarli quando vuoi.» · casella vuota «Acconsento a essere ricontattato/a da [firma].»
@@ -153,8 +157,8 @@ o lo togli, vale anche per gli inviti già fatti con questo numero.»
   connessione e riprova.» con «Riprova» (aggiunto nella fase 4) · troppi invii: «Per ora non è possibile
   continuare. Riprova più tardi.» · senza rete: «Non riesco a inviare. Controlla la connessione e riprova: le tue risposte sono ancora qui.»
 - Partner: «Anteprima: la vedi così perché sei tu a invitare. Non viene salvato niente.» · su ogni pagina «Versione di prova»
-- Anteprima del link: «Le piccole scelte. Il grande valore.» / «Un invito personale: 6 domande, circa 3 minuti.»
-- WhatsApp e Condividi (24 dicembre 2026): «Ciao, sono [firma]. Come d'accordo ti mando il link: 3 minuti, quando ti è comodo. [link]». Di
+- Anteprima del link: «Le piccole scelte. Il grande valore.» / «Un invito personale: 6 domande, circa 2 minuti.»
+- WhatsApp e Condividi (24 dicembre 2026): «Ciao, sono [firma]. Come d'accordo ti mando il link: 2 minuti, quando ti è comodo. [link]». Di
   solito va a una persona appena conosciuta: niente «ho pensato a te». Mai il nome di chi riceve.
 
 ## Testi nuovi dell'app
@@ -173,6 +177,8 @@ Il telefono con l'app riconosce i propri inviti e mostra solo l'anteprima: per f
 - [ ] Nuovo invito; il QR inquadrato da un altro telefono; il messaggio di WhatsApp; «Condividi».
 - [ ] Massimo: «Ciao Massimo!», tre risposte, chiude, riapre, continua, «Concludi». Nell'app «Aperto», poi «Ha finito le domande».
 - [ ] Colori nuovi, su iPhone e su Android: tutte le pagine, un errore del modulo, «Concludi» in modalità aereo, il testo ingrandito dalle impostazioni.
+- [ ] Domande nuove: alla 2 una sola risposta, alla 3 anche tutte. Un invito iniziato prima del cambio riparte dall'inizio; Laura, già entrata, non rifà il
+      modulo. Nell'app «Come muoverti» e «Le sue risposte» con il titoletto; le risposte vecchie si leggono ancora.
 - [ ] Il link mandato su WhatsApp mostra l'immagine blu (può volerci un po' se il telefono ricorda quella vecchia).
 - [ ] «Guarda più tardi» → «Salva il link» su iPhone e su Android.
 - [ ] «Invia a un'altra persona», su iPhone e su Android: dalla copertina e dalla pagina finale si apre la condivisione; nella chat arrivano testo e
@@ -205,6 +211,10 @@ sulla salute, promesse di risultati o accenni a guadagni. La domanda 1 non si us
 - **Il prossimo passo** (domanda 6): «Resta sui prodotti. Della modalità di acquisto parla solo se te lo chiede.» · «Prima la prova. Risentitevi dopo
   che l'ha usato e riparti da com'è andata.» · «Proponi una chiacchierata breve e spiega i vantaggi con un esempio.» · «Proponi un giorno e
   un'ora, entro un paio di giorni.»
+
+**Versione 2 delle domande** (29 dicembre 2026): gli stessi testi per le risposte rimaste. Domanda 2: i primi tre. Domanda 4: «Porta un conto semplice sul costo per
+utilizzo.» · «Confronta con quello che usa già.» · «Lascia che giudichi dopo la prova.» (i risultati migliori ora sono la terza risposta). Domanda 5: i primi tre.
+Domanda 6: i primi due, poi il testo nuovo di Stefano «Proponi una chiacchierata breve, entro un paio di giorni, e spiega i vantaggi sugli acquisti con un esempio.»
 
 ## Da fare prima del rilascio (fase 9)
 
