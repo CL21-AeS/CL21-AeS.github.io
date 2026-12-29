@@ -41,13 +41,13 @@ try{
   await A.condivide(); await A.tocca(".altro .testuale", 1); check(JSON.stringify(await A.js(() => window.__s)) === JSON.stringify([{ text:testo }]), "«Invia a un'altra persona»: testo e link senza segno");
   await A.tocca(".altro .testuale", 0); await A.tocca(".tardi .btn", 0); const s = await A.js(() => window.__s); check(s.length === 1 || s[1].url === x.link, "«Guarda più tardi» salva il link normale");
   const wa = new URL(await A.js(() => document.querySelector(".scambio a").href)); check(wa.origin + wa.pathname === "https://wa.me/" + N && wa.searchParams.get("text") === `Ciao Anna, sono Massimo. Ti lascio il mio numero. Qui resta anche il link dell'invito: ${x.link}`, "il pulsante apre la chat del Partner con il testo");
-  await A.tocca(".btn.oro"); await A.risponde(1, 3); await A.aspetta(() => document.querySelector(".passo").textContent.startsWith("4 "), "la 4");
+  await A.tocca(".btn.inizia"); await A.risponde(1, 3); await A.aspetta(() => document.querySelector(".passo").textContent.startsWith("4 "), "la 4");
   await A.indietro(); await A.aspetta(() => document.querySelector(".passo").textContent.startsWith("3 "), "Indietro del browser alla 3"); check(await A.c(".scelta input:checked") === 1, "Indietro del browser torna alla domanda prima, con la scelta"); await A.tocca(".comandi .btn:last-child");
   // riapre dal link che è nella chat
   r = await A.apre(x.link); check(r.numero === N && await A.passo() === "4 di 6", "riaprendo dal link nella chat riprende da dov'era (" + await A.passo() + ")");
   /* appena riaperto, l'Indietro del browser esce dalla pagina: Safari salta i passi aggiunti senza un tocco. Le risposte restano; il pulsante della pagina va */
-  await A.tocca(".comandi .menta"); await A.aspetta(() => document.querySelector(".passo").textContent.startsWith("3 "), "il pulsante Indietro"); check(await A.c(".scelta input:checked") === 1, "riaperto, «Indietro» della pagina torna alla domanda prima"); await A.tocca(".comandi .btn:last-child");
-  await A.risponde(4, 6); await A.aspetta(() => /Grazie, Massimo/.test(document.body.textContent), "il grazie"); check(await A.c(".scambio a") === 1 && await A.c(".gira.menta") === 1, "alla fine i due pulsanti"); await A.foto("safari-fine.png");
+  await A.tocca(".comandi .azzurro"); await A.aspetta(() => document.querySelector(".passo").textContent.startsWith("3 "), "il pulsante Indietro"); check(await A.c(".scelta input:checked") === 1, "riaperto, «Indietro» della pagina torna alla domanda prima"); await A.tocca(".comandi .btn:last-child");
+  await A.risponde(4, 6); await A.aspetta(() => /Grazie, Massimo/.test(document.body.textContent), "il grazie"); check(await A.c(".scambio a") === 1 && await A.c(".gira.azzurro") === 1, "alla fine i due pulsanti"); await A.foto("safari-fine.png");
   // Laura, secondo telefono, dal link girato e poi dallo stesso QR
   r = await L.apre(x.link); check(r.stato === "altro" && !/Massimo|Scambiamoci/.test(await L.testo()) && !avuti.join().includes(N), "il secondo telefono non riceve numero, nome né pulsante");
   r = await L.apre(x.qr); check(r.stato === "altro" && !avuti.join().includes(N) && await L.c(".scambio") === 0, "nemmeno inquadrando lo stesso QR");

@@ -1,8 +1,15 @@
 # Growup Team — a che punto siamo
 
-Ultimo aggiornamento: 25 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
+Ultimo aggiornamento: 29 dicembre 2026. Da leggere all'inizio di ogni nuova sessione con Claude Code.
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
+
+## Experience, i colori nuovi della landing (29 dicembre 2026, passo 11.1, app e database non toccati)
+
+Nella landing `invito/`: fondo bianco, riquadri blu, rosso solo per andare avanti; errori in un riquadro loro; icona e immagine del link nuove
+(`img/anteprima-blu.jpg`). Con il testo ingrandito «growup.» e «Indietro» non si spezzano più e l'errore di invio non copre i pulsanti. Testi e domande
+sono ancora quelli di prima: cambiano nel passo 11.2, con la migrazione 096, che **aspetta l'ok di Stefano**. Tabella dei colori e decisioni in
+`EXPERIENCE.md`. **Test**: sezione 181 (colori, contrasti, 390 e 360 px, testo ingrandito), `experience-safari.mjs`. **Per tornare indietro**: Revert della PR.
 
 ## Experience, i controlli finali dello scambio del numero (25 dicembre 2026, passo 10.5, app e database non toccati)
 

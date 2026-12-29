@@ -13557,7 +13557,7 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
   ({ c, p } = await apriI("#prova", 320));
   const meta = await p.evaluate(() => [document.title, ...[...document.querySelectorAll("meta[content]")].filter(m => !m.httpEquiv).map(m => m.content)].join(" | "));
   check(!VIETATI.test(meta) && !/massimo|stefano|alessia|growup-team/i.test(meta) && /noindex/.test(meta), "171: titolo e anteprima del link senza nomi (" + meta + ")");
-  const img = await p.evaluate(async u => { const i = new Image(); i.src = u; await i.decode(); return [i.naturalWidth, i.naturalHeight].join("x"); }, INVITO + "img/anteprima.jpg");
+  const img = await p.evaluate(async u => { const i = new Image(); i.src = u; await i.decode(); return [i.naturalWidth, i.naturalHeight].join("x"); }, INVITO + "img/anteprima-blu.jpg");
   check(img === "1200x630", "171: l'immagine dell'anteprima c'è (" + img + ")");
   check(await p.evaluate(async () => { try{ return (await navigator.serviceWorker.getRegistrations()).length === 0; }catch(e){ return true; } }), "171: nessun service worker");
   await c.close();
@@ -13994,7 +13994,7 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
   const giusto = JSON.stringify([[{ text:TESTO }], [], []]);
   // il primo telefono: copertina e fine
   let { c, p } = await apri(PRIMO, "ok");
-  check(await p.locator(".btn").count() === 1 && await p.locator(".btn.oro").innerText() === "Inizia a scoprire", "178: in copertina l'unico pulsante pieno è «Inizia a scoprire»");
+  check(await p.locator(".btn").count() === 1 && await p.locator(".btn.inizia").innerText() === "Inizia a scoprire", "178: in copertina l'unico pulsante pieno è «Inizia a scoprire»");
   await gira(p).click(); check(await usciti(p) === giusto, "178: dalla copertina parte il testo con il link, senza nomi (" + await usciti(p) + ")");
   await p.screenshot({ path:S + "/e2e/178-copertina.png", fullPage:true });
   await p.evaluate(() => { window.__share = []; }); await p.getByRole("button", { name:"Guarda più tardi" }).click(); await p.getByRole("button", { name:"Salva il link" }).click();
@@ -14094,18 +14094,18 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
   const fine = async p => { for(let k = 0; k < 6; k++){ await p.locator(".scelta").first().click(); await p.locator(".comandi .btn").last().click(); } await p.getByText(/^Grazie/).waitFor(); };
   let { c, p, wa, chiamate } = await tel(QR, "#" + COD + "." + SEG);
   check(await box(p).locator("p").innerText() === RIGA && await box(p).locator("a").innerText() === "Scambiamoci il numero", "180: dal QR, la riga e il pulsante in copertina");
-  check(await p.evaluate(() => { const y = s => document.querySelector(s).getBoundingClientRect().top; return y(".btn.oro") < y(".scambio") && y(".scambio") < y(".altro") && document.querySelectorAll(".btn.oro").length === 1; }), "180: dopo «Inizia a scoprire», prima degli altri");
+  check(await p.evaluate(() => { const y = s => document.querySelector(s).getBoundingClientRect().top; return y(".btn.inizia") < y(".scambio") && y(".scambio") < y(".altro") && document.querySelectorAll(".btn.inizia").length === 1; }), "180: dopo «Inizia a scoprire», prima degli altri");
   check(buono(await box(p).locator("a").getAttribute("href")) && !(await p.content()).includes(SEG), "180: apre la chat del Partner con il testo e il link senza segno");
   check(!wa.length && chiamate.join() === "experience_apri", "180: da solo non parte niente"); await p.screenshot({ path:S + "/e2e/180-copertina.png", fullPage:true });
   await box(p).locator("a").click(); await p.getByText("chat").waitFor(); check(wa.length === 1 && buono(wa[0]) && chiamate.length === 1, "180: toccandolo si apre WhatsApp e Experience non registra niente");
   await p.goBack(); await p.getByText("Ciao Massimo & C!").waitFor(); check(await box(p).isVisible(), "180: tornando indietro l'invito è ancora lì");
   await p.getByText("Inizia a scoprire").click(); check(!(await box(p).count()), "180: durante le domande non c'è, e si fanno anche senza"); await fine(p);
-  check(buono(await box(p).locator("a").getAttribute("href")) && await p.locator(".gira").evaluate(b => b.classList.contains("menta")), "180: c'è anche alla fine"); await p.screenshot({ path:S + "/e2e/180-fine.png", fullPage:true });
+  check(buono(await box(p).locator("a").getAttribute("href")) && await p.locator(".gira").evaluate(b => b.classList.contains("azzurro")), "180: c'è anche alla fine"); await p.screenshot({ path:S + "/e2e/180-fine.png", fullPage:true });
   await box(p).locator("a").click(); await p.getByText("chat").waitFor(); await p.goBack(); await p.getByText(/^Grazie/).waitFor(); check(await box(p).isVisible(), "180: e tornando si è ancora alla fine");
   check(!(await p.evaluate(() => JSON.stringify(Object.entries(localStorage)))).includes(NUM), "180: il numero non resta sul telefono"); await c.close();
   // senza numero, dal link, dal link girato, numero rovinato
   for(const [n, x] of [["dal link", PRIMO], ["link girato", { stato:"altro", firma:"Marta #1", entrato:false }], ["link girato, anche se arrivasse", { stato:"altro", firma:"Marta #1", entrato:true, numero:NUM }], ["numero rovinato", Object.assign({}, PRIMO, { numero:"javascript:1" })]]){
-    ({ c, p } = await tel(x)); const prima = await box(p).count(); if(await p.locator(".oro").count()) await p.locator(".oro").click(); if(await p.locator(".passo").count()) await fine(p);
+    ({ c, p } = await tel(x)); const prima = await box(p).count(); if(await p.locator(".inizia").count()) await p.locator(".inizia").click(); if(await p.locator(".passo").count()) await fine(p);
     check(!prima && !(await box(p).count()) && !/wa\.me|0000001800/.test(await p.content()), "180: " + n + ", niente pulsante e niente numero"); await c.close(); }
   // l'anteprima del Partner: si vede solo se l'invito ha il numero, e non apre niente
   ({ c, p, wa, chiamate } = await tel(QR, "#" + COD, 390, { [COD]:["Massimo", "Marta", 1] })); await box(p).locator("button").click();
@@ -14113,6 +14113,69 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
   ({ c, p } = await tel(QR, "#" + COD, 390, { [COD]:["Massimo", "Marta"] })); check(!(await box(p).count()), "180: anteprima di un invito senza numero: non c'è"); await c.close();
   for(const w of [360, 320]){ ({ c, p } = await tel(QR, "#" + COD, w)); check(await p.evaluate(() => { const b = document.querySelector(".cambio"); return document.documentElement.scrollWidth <= innerWidth && b.scrollWidth <= b.clientWidth && b.getBoundingClientRect().height < 60; }), "180: a " + w + " px sta su una riga"); await p.screenshot({ path:S + `/e2e/180-${w}.png`, fullPage:true }); await c.close(); }
   check(!err.length, "180: nessun errore (" + err.slice(0, 2).join(" | ") + ")");
+}
+
+// 181. Experience, i colori nuovi della landing (29 dicembre 2026, tabella di Stefano): fondo bianco, riquadri e testi blu, rosso solo per
+//      andare avanti e nella barra; «Scambiamoci il numero» blu in copertina e rosso alla fine; «Invia a un'altra persona» sempre azzurro;
+//      gli errori in un riquadro loro con il segno. Contrasto di ogni testo almeno 4,5:1, niente esce di lato a 360 px anche con il testo grande.
+{
+  const COD = "e1".repeat(16), INVITO = new URL("../invito/", BASE).href, err = []; let risposta = null, rete = true;
+  const tel = async (x, hash = "#" + COD, w = 390) => { risposta = x; rete = true; const c = await browser.newContext({ viewport:{ width:w, height:844 }, locale:"it-IT", reducedMotion:"reduce", hasTouch:true, isMobile:true });
+    await c.route(/supabase\.co/, r => rete ? r.fulfill({ status:200, contentType:"application/json", headers:{ "access-control-allow-origin":"*", "access-control-allow-headers":"*" }, body:JSON.stringify(/apri$/.test(r.request().url()) ? risposta : { stato:"limite" }) }) : r.abort());
+    const p = await c.newPage(); p.on("pageerror", e => err.push(String(e))); await p.goto(INVITO + hash); await p.locator("main:not([aria-busy])").waitFor(); return { c, p }; };
+  const PRIMO = { stato:"primo", saluto:"Massimo", firma:"Marta", numero:"390000001810" };
+  const esa = t => "#" + t.match(/[\d.]+/g).slice(0, 3).map(n => Number(n).toString(16).padStart(2, "0")).join("");
+  const col = async (p, s) => { const [f, t, b] = await p.locator(s).first().evaluate(e => { const c = getComputedStyle(e); return [c.backgroundColor, c.color, c.borderTopColor]; }); return { f:esa(f), t:esa(t), b:esa(b) }; };
+  /* ogni testo sul primo fondo pieno che ha dietro, con il conto del contrasto delle WCAG; e i campi vuoti con il testo di esempio */
+  const contrasto = p => p.evaluate(() => {
+    const n = c => c.match(/[\d.]+/g).map(Number), lum = c => { const v = c.slice(0, 3).map(x => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+    const fondo = e => { for(; e; e = e.parentElement){ const c = n(getComputedStyle(e).backgroundColor); if(c.length < 4 || c[3] === 1) return c; } return [255, 255, 255]; };
+    const conto = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+    const out = []; for(const e of document.querySelectorAll("body *")){ if(!e.getClientRects().length) continue;
+      if([...e.childNodes].some(k => k.nodeType === 3 && k.data.trim())) out.push([conto(n(getComputedStyle(e).color), fondo(e)), e.textContent.slice(0, 30)]);
+      if(e.placeholder) out.push([conto(n(getComputedStyle(e, "::placeholder").color), fondo(e)), e.placeholder]); }
+    return out.sort((a, b) => a[0] - b[0])[0]; });
+  /* il testo ingrandito, come da impostazioni del telefono: si ingrandiscono solo i caratteri */
+  const grande = (p, k) => p.evaluate(k => { const l = [...document.querySelectorAll("body *")].map(e => [e, parseFloat(getComputedStyle(e).fontSize)]); l.forEach(([e, s]) => e.style.setProperty("font-size", s * k + "px", "important")); }, k);
+  const guarda = async (p, nome) => { const c = await contrasto(p); check(c[0] >= 4.5, `181: ${nome}, contrasto almeno 4,5 (${c[0].toFixed(2)} «${c[1]}»)`);
+    await p.screenshot({ path:S + `/e2e/181-${nome}.png`, fullPage:true });
+    for(const k of [1.3, 1.6]){ await grande(p, k === 1.3 ? 1.3 : 1.6 / 1.3); const m = await p.evaluate(() => [document.documentElement.scrollWidth - innerWidth, [...document.querySelectorAll("button, a, .errore, h1, h2, p")].filter(e => e.scrollWidth > e.clientWidth + 1 && e.clientWidth).map(e => e.textContent).join()]);
+      check(m[0] <= 0 && !m[1], `181: ${nome}, testo al ${k * 100}%: niente esce (${m.join(" ")})`);
+      const rotte = await p.evaluate(() => [...document.querySelectorAll("button, .marca")].filter(e => !/\s/.test(e.textContent.trim()) && (r => { r.selectNodeContents(e); return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1; })(document.createRange())).map(e => e.textContent).join());
+      const coperto = await p.evaluate(() => { const a = document.querySelector(".avviso-invio"), b = document.querySelector(".comandi .btn"); return !!a && !!a.textContent && a.getBoundingClientRect().bottom > b.getBoundingClientRect().top; });
+      check(!rotte && !coperto, `181: ${nome}, testo al ${k * 100}%: nessuna parola spezzata, l'errore non copre i pulsanti (${rotte})`); }
+    await p.screenshot({ path:S + `/e2e/181-${nome}-grande.png`, fullPage:true }); await p.evaluate(() => document.querySelectorAll("[style*=font-size]").forEach(e => e.style.removeProperty("font-size"))); };
+  const BLU = "#12386f", ROSSO = "#c4283a", AZZURRO = "#e9f0f9", BIANCO = "#ffffff", E = "#8f1d1d", avanti = p => p.locator(".comandi .btn").last();
+  for(const w of [390, 360]){
+    let { c, p } = await tel(PRIMO, "#" + COD + "." + "ab12".repeat(4), w);
+    const cop = await col(p, ".copertina"), ini = await col(p, ".btn.inizia"), sc = await col(p, ".cambio"), rq = await col(p, ".scambio"), pr = await col(p, ".prova");
+    check(cop.f === BLU && ini.f === ROSSO && ini.t === BIANCO && sc.f === BLU && sc.t === BIANCO && rq.f === BIANCO && rq.b === BLU && pr.f === AZZURRO && pr.t === BLU && (await col(p, "body")).f === BIANCO && (await col(p, ".copertina em")).t === BIANCO, "181: copertina blu, «Inizia a scoprire» rosso, «Scambiamoci il numero» blu");
+    await p.getByText("Guarda più tardi").click(); const td = await col(p, ".tardi"), cp = await col(p, ".tardi .btn"); check(td.f === AZZURRO && td.t === BLU && cp.f === BIANCO && cp.t === BLU, "181: «Guarda più tardi» azzurro, «Copia» bianco");
+    await guarda(p, "copertina-" + w); await p.locator(".btn.inizia").click();
+    const sp = await col(p, ".comandi .btn:last-child"); check(sp.f === "#dde4ee" && sp.t === "#55637a" && (await col(p, ".scheda")).f === BLU && (await col(p, ".barra i")).f === ROSSO && (await col(p, ".comandi .btn")).f === AZZURRO, "181: domanda, pulsante non attivo grigio, barra rossa, «Indietro» azzurro");
+    await guarda(p, "domanda-1-ferma-" + w); await p.locator(".scelta").nth(1).click(); const s1 = await col(p, ".scelta:has(input:checked)"), s0 = await col(p, ".scelta"), i0 = await col(p, ".scelta input");
+    check(s1.f === AZZURRO && s1.b === BLU && (await col(p, ".scelta input:checked")).f === BLU && s0.f === BIANCO && s0.b === "#cfdae8" && i0.b === "#7288a6" && (await col(p, ".comandi .btn:last-child")).f === ROSSO, "181: risposta scelta azzurra e blu, «Continua» rosso");
+    await avanti(p).click(); for(let k = 2; k <= 6; k++){ await p.locator(".scelta").first().click(); if(k === 2) await p.locator(".scelta").nth(2).click(); await guarda(p, `domanda-${k}-${w}`); if(k < 6) await avanti(p).click(); }
+    /* l'errore di invio: sopra i pulsanti, senza coprirli */
+    rete = false; await avanti(p).click(); await p.getByText("Non riesco a inviare.").waitFor(); const e1 = await col(p, ".avviso-invio"), sopra = await p.evaluate(() => document.querySelector(".avviso-invio").getBoundingClientRect().bottom <= document.querySelector(".comandi .btn").getBoundingClientRect().top);
+    check(e1.f === "#fdeeee" && e1.t === E && e1.b === E && sopra && await p.locator(".avviso-invio").evaluate(e => getComputedStyle(e, "::before").content.startsWith('"!"')), "181: l'errore nel suo riquadro, con il segno, sopra i pulsanti");
+    await p.screenshot({ path:S + `/e2e/181-errore-invio-schermo-${w}.png` }); await guarda(p, "errore-invio-" + w);
+    await c.close();
+    ({ c, p } = await tel(null, "#prova", w)); await p.locator(".btn.inizia").click(); for(let k = 0; k < 6; k++){ await p.locator(".scelta").first().click(); await avanti(p).click(); }
+    check((await col(p, ".cambio")).f === ROSSO && (await col(p, ".gira")).f === AZZURRO && (await col(p, ".chi")).f === AZZURRO && (await col(p, ".fine h1")).t === BLU && (await col(p, ".fine .etichetta")).t === "#2a5fa8", "181: pagina finale, «Scambiamoci il numero» rosso, «Invia a un'altra persona» azzurro"); await guarda(p, "fine-" + w); await c.close();
+    ({ c, p } = await tel({ stato:"altro", firma:"Marta", entrato:false }, "#" + COD, w)); await guarda(p, "girato-" + w); await p.locator("button.btn").click();
+    const ca = await col(p, "[name=nome]"), er = await col(p, ".errore"); check(ca.b === E && er.f === "#fdeeee" && er.t === E && (await col(p, "[name=social]")).b === "#cfdae8", "181: il campo sbagliato e l'errore"); await guarda(p, "girato-errore-" + w);
+    await p.fill("[name=nome]", "Laura"); await p.fill("[name=social]", "@laura"); await p.locator("button.btn").click(); check((await col(p, "[name=consenso]")).b === E && (await col(p, "[name=nome]")).b === "#cfdae8", "181: anche la casella del consenso"); await guarda(p, "girato-consenso-" + w);
+    await p.locator(".consenso").click(); check((await p.locator("button.btn").click(), await p.getByText("Per ora non è possibile continuare.").waitFor(), (await col(p, ".errore")).t) === E, "181: troppi invii, stesso riquadro"); await c.close();
+    ({ c, p } = await tel(null, "#", w)); await guarda(p, "non-disponibile-" + w); await c.close();
+  }
+  /* senza rete aprendo: «Riprova» rosso */
+  { const c = await browser.newContext({ viewport:{ width:360, height:780 }, reducedMotion:"reduce" }); await c.route(/supabase\.co/, r => r.abort()); const p = await c.newPage(); await p.goto(INVITO + "#" + COD); await p.getByRole("button", { name:"Riprova" }).waitFor(); check((await col(p, ".vuota .btn")).f === ROSSO, "181: «Riprova» rosso"); await guarda(p, "senza-rete"); await c.close(); }
+  /* niente verde, crema o oro di prima, in nessun file della landing; anteprima e colore del telefono nuovi */
+  const file = {}; for(const f of ["index.html", "invito.css", "invito.js", "img/icona.svg"]) file[f] = await (await fetch(INVITO + f)).text();
+  const vecchi = /#(f8f6f0|164b3c|123b30|172e29|5b6b65|4b7a5b|d6e4d6|b6ceab|e8c17d|e7f1e8|dce4dc|528464|6d907b|dfe5df|5c6863|f3f3ee|cfd8d0|6b7771|a5281b)|248,\s*246,\s*240/i;
+  check(!vecchi.test(Object.values(file).join("\n")) && /theme-color" content="#ffffff"/.test(file["index.html"]) && /og:image" content="[^"]+\/img\/anteprima-blu\.jpg"/.test(file["index.html"]) && /#12386f/.test(file["img/icona.svg"]), "181: nessun colore di prima, immagine del link nuova");
+  check((await fetch(INVITO + "img/anteprima.jpg")).status === 404, "181: l'immagine vecchia non c'è più"); check(!err.length, "181: nessun errore (" + err.slice(0, 2).join(" | ") + ")");
 }
 
 await browser.close();
