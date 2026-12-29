@@ -67,6 +67,12 @@ Amway.
 1. Nomi e contatto dei titolari nell'informativa (Stefano sta valutando).
 2. ~~Copie di sicurezza~~: le gestisce Stefano su Drive.
 
+## Experience, la landing nuova — 29 dicembre 2026
+Livello: rapido, più il database vero e il sito pubblicato. **Nessun problema nuovo.** La 096 cambia solo il controllo delle risposte, chiuso da fuori; da fuori si
+possono chiamare solo `experience_apri`, `experience_entra` ed `experience_rispondi`, nessuna tabella. RLS attiva ovunque; Experience accesa per un profilo solo. Gli
+avvisi dell'advisor sulle funzioni di Experience sono quelli voluti. Nella landing niente librerie, collegamenti o dati nuovi: sul telefono di chi risponde in più c'è
+solo la versione delle domande. I dati raccolti e i testi di consenso non cambiano (versione 1). Restano le voci «Da fare prima del rilascio» di `EXPERIENCE.md`.
+
 ## Come sono protetti i dati
 
 | Dove | Protezione |

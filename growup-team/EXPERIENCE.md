@@ -40,7 +40,7 @@ tutto con la Lista e il resto dell'app si studia dopo: **non anticiparlo**. Dove
 |---|---|---|
 | 11.1 | Colori, icona, errori e immagine del link. Senza database | fatta (29 dicembre 2026) |
 | 11.2 | Testi, «2 minuti», domande versione 2, migrazione 096, risposte e consigli nell'app. Tutto insieme; prima la 096 sul database vero, poi si unisce la PR | fatta (29 dicembre 2026); 096 applicata al database vero |
-| 11.3 | Controlli finali e lista per il collaudo dai telefoni | da fare |
+| 11.3 | Controlli finali: sicurezza, privacy, Safari, sito vero (fatti il 29 dicembre 2026). Resta il collaudo dai telefoni, lista qui sotto | in parte |
 
 **I colori della landing**: fondo bianco, riquadri e testi blu, il rosso solo dove si tocca per andare avanti e nella barra di avanzamento.
 - Blu `#12386f`: riquadri, marchio, «1 di 6», titolo finale, risposta scelta, contorno della tastiera (bianco dentro i riquadri blu).
@@ -171,30 +171,46 @@ o lo togli, vale anche per gli inviti già fatti con questo numero.»
 
 ## Il collaudo dai telefoni (da fare da Stefano e Alessia, solo nomi e numeri inventati)
 
-Il telefono con l'app riconosce i propri inviti e mostra solo l'anteprima: per fare Massimo e Laura servono una finestra in incognito, Safari
-(se l'app sta sulla Home) o un altro telefono.
-- [ ] Barra a 5 voci su tutti e due i telefoni; un altro Partner ne vede 4. Firma «Stefano» e «Alessia».
-- [ ] Nuovo invito; il QR inquadrato da un altro telefono; il messaggio di WhatsApp; «Condividi».
-- [ ] Massimo: «Ciao Massimo!», tre risposte, chiude, riapre, continua, «Concludi». Nell'app «Aperto», poi «Ha finito le domande».
-- [ ] Colori nuovi, su iPhone e su Android: tutte le pagine, un errore del modulo, «Concludi» in modalità aereo, il testo ingrandito dalle impostazioni.
-- [ ] Domande nuove: alla 2 una sola risposta, alla 3 anche tutte. Un invito iniziato prima del cambio riparte dall'inizio; Laura, già entrata, non rifà il
-      modulo. Nell'app «Come muoverti» e «Le sue risposte» con il titoletto; le risposte vecchie si leggono ancora.
-- [ ] Il link mandato su WhatsApp mostra l'immagine blu (può volerci un po' se il telefono ricorda quella vecchia).
-- [ ] «Guarda più tardi» → «Salva il link» su iPhone e su Android.
-- [ ] «Invia a un'altra persona», su iPhone e su Android: dalla copertina e dalla pagina finale si apre la condivisione; nella chat arrivano testo e
-      link, senza nomi, e il link si apre. Anche da Laura. Dal telefono con l'app: «Anteprima: non invia niente».
-- [ ] «Il tuo WhatsApp» accanto alla firma, su tutti e due i telefoni; un invito nuovo; il QR si inquadra bene e l'invito si apre.
-- [ ] «Scambiamoci il numero», su iPhone e su Android, inquadrando il QR di un invito nuovo: si apre la chat giusta con il testo scritto, si può
-      cambiare, parte solo se si invia; tornando indietro l'invito è ancora lì. C'è anche nella pagina finale.
-- [ ] Dopo il QR, si riapre l'invito dal link nella chat: riprende da dov'era e il pulsante c'è ancora.
-- [ ] Un invito mandato con WhatsApp e uno girato: «Scambiamoci il numero» non c'è.
-- [ ] «L'ho aperto io», poi il QR da un altro telefono: il pulsante c'è lì, e non più su quello di prima.
-- [ ] Laura, stesso link da un altro posto: non vede Massimo, senza consenso non va avanti, lascia i contatti e risponde.
-- [ ] La notifica entro 5 minuti su Android e su iPhone; il tocco apre Experience.
-- [ ] Persone nuove: «Fatto», la scheda, «Le sue risposte», «Apri Massimo», «‹ Experience», Indietro del telefono.
+Aggiornato il 29 dicembre 2026 con la landing nuova. Il telefono con l'app riconosce i propri inviti e mostra solo l'anteprima: per fare Massimo e Laura
+servono una finestra in incognito, Safari (se l'app sta sulla Home) o un altro telefono. Almeno una volta su iPhone e una su Android.
+
+**1. Nell'app**
+- [ ] Barra a 5 voci su tutti e due i telefoni; un altro Partner ne vede 4. Firma «Stefano» e «Alessia», con «Il tuo WhatsApp».
+- [ ] Nuovo invito. Il messaggio di WhatsApp e «Condividi» dicono «2 minuti» e portano il link giusto.
+- [ ] Il link nella chat mostra l'immagine blu (se si vede quella vecchia, riprovare più tardi: il telefono può ricordarla).
+
+**2. Massimo inquadra il QR**
+- [ ] Copertina: «Ciao Massimo!», «Inizia a scoprire» rosso, «Scambiamoci il numero» blu.
+- [ ] «Continua» grigio finché non si sceglie. Una sola risposta per domanda, alla 3 anche tutte.
+- [ ] Dopo tre risposte chiude e riapre dal link nella chat: riprende da dov'era, e «Scambiamoci il numero» c'è ancora.
+- [ ] «Concludi» in modalità aereo: l'errore compare sopra i pulsanti; tolta la modalità aereo, funziona. Nell'app «Aperto», poi «Ha finito le domande».
+- [ ] Pagina finale: «Scambiamoci il numero» rosso, «Invia a un'altra persona» azzurro.
+- [ ] «Scambiamoci il numero»: si apre la chat giusta con il testo scritto, si può cambiare, parte solo se si invia; tornando l'invito è ancora lì.
+- [ ] «Guarda più tardi» → «Salva il link».
+- [ ] «Invia a un'altra persona», dalla copertina e dalla fine: nella chat arrivano testo («2 minuti») e link, senza nomi. Dal telefono con l'app: «Anteprima:
+      non invia niente».
+
+**3. Laura riceve il link da Massimo**
+- [ ] Non vede il nome di Massimo né «Scambiamoci il numero». Senza nome, contatto o consenso non va avanti e l'errore si capisce.
+- [ ] Lascia i contatti e risponde: «Grazie, Laura.» Riaprendo non rifà il modulo.
+- [ ] La notifica entro 5 minuti, su Android e su iPhone; il tocco apre Experience.
 - [ ] Il numero di Laura scritto da un terzo posto: «Il numero è già in Experience…» e la scheda non cambia.
-- [ ] Unione con una scheda inventata (non si annulla). «L'ho aperto io».
-- [ ] La Lista e i contatti della settimana non cambiano. Alla fine: «Togli da Experience» per i nomi di prova.
+
+**4. Nell'app, le persone**
+- [ ] «Persone nuove»: «Fatto», la scheda, «Apri Massimo», «‹ Experience», Indietro del telefono.
+- [ ] «Le sue risposte» con il titoletto sopra ogni domanda e «Come muoverti». Con «i risultati migliori» alla 4: «Lascia che giudichi dopo la prova.» Con «quali
+      vantaggi potrei avere» alla 6: il testo nuovo.
+- [ ] Una persona con le risposte vecchie: si leggono ancora con le loro domande. **Prima** di riaprire il suo invito.
+- [ ] «L'ho aperto io», poi il QR da un altro telefono: «Scambiamoci il numero» c'è lì, e non più su quello di prima.
+- [ ] Unione con una scheda inventata (non si annulla).
+
+**5. Il cambio delle domande**
+- [ ] Un invito aperto con le domande vecchie, dallo stesso telefono: riparte dalla copertina, senza scelte segnate. Chi era già entrato dal link girato riparte
+      dalla domanda 1.
+
+**6. Per finire**
+- [ ] Il testo ingrandito dalle impostazioni del telefono: niente tagliato, nessun pulsante coperto.
+- [ ] La Lista e i contatti della settimana non sono cambiati. «Togli da Experience» per i nomi di prova.
 
 ## «Come muoverti»: i suggerimenti (testi approvati da Stefano il 24 dicembre 2026, si cambiano solo con il suo ok)
 

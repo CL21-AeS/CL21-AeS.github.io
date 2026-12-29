@@ -4,6 +4,12 @@ Ultimo aggiornamento: 29 dicembre 2026. Da leggere all'inizio di ogni nuova sess
 Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 
 
+## Experience, i controlli finali della landing nuova (29 dicembre 2026, passo 11.3, app e database non toccati)
+
+Sicurezza, privacy, Safari e sito pubblicato: nessun problema (`SICUREZZA.md`). **Resta** il collaudo dai telefoni: lista rifatta in `EXPERIENCE.md`. Corretti tre test che
+dipendevano dal giorno, l'app era giusta: 117 (a fine dicembre l'appuntamento cade nell'anno dopo e la scheda dice l'anno), 132 (la scadenza di un invito, «Aperto fino al
+5 gennaio», scambiata per il vecchio termine del giorno 5), 161 (a fine mese in Oggi salgono altre persone: ora gira sempre il 10, come la 148).
+
 ## Experience, testi e domande versione 2 (29 dicembre 2026, passo 11.2, app v213, migrazione 096)
 
 Nella landing i testi nuovi di Stefano, «circa 2 minuti» e le domande versione 2 (tre risposte ciascuna, quattro alla 3; una sola scelta tranne la 3). Un percorso
