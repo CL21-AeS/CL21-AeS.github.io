@@ -9,7 +9,8 @@ Il metodo e la tecnica usati (da riusare per altre app) sono in `METODO.md`.
 Nella landing i testi nuovi di Stefano, «circa 2 minuti» e le domande versione 2 (tre risposte ciascuna, quattro alla 3; una sola scelta tranne la 3). Un percorso
 iniziato con le domande vecchie riparte dall'inizio. Nell'app: le risposte della versione 1 si leggono sempre con le loro domande e i loro consigli; un titoletto sopra
 ogni domanda; il messaggio di WhatsApp dice «2 minuti». La 096 cambia solo `experience_risposte_valide`: accetta anche la versione 2.
-**La 096 NON è ancora applicata al database vero: aspetta l'ok di Stefano. Va applicata PRIMA di unire la PR**, altrimenti «Concludi» non va avanti.
+**La 096 è applicata al database vero** (29 dicembre 2026, con l'ok di Stefano, prima di unire la PR): funzione identica al file, chiusa da fuori, inviti e risposte
+che c'erano intatti.
 **Test**: sezioni 171, 176, 177 (tutte le combinazioni), 182 (percorso vecchio), «096» in `tests_rls.sql`, `experience-vero.mjs`, `experience-safari.mjs`. Il controllo
 «091: Laura non va nella copia dei dati» ora cerca il numero intero: con quattro cifre a volte falliva per caso.
 **Per tornare indietro**: Revert della PR, poi `096_experience_domande2_togli.sql`.

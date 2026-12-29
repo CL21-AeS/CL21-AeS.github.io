@@ -39,7 +39,7 @@ tutto con la Lista e il resto dell'app si studia dopo: **non anticiparlo**. Dove
 | Passo | Cosa | Stato |
 |---|---|---|
 | 11.1 | Colori, icona, errori e immagine del link. Senza database | fatta (29 dicembre 2026) |
-| 11.2 | Testi, «2 minuti», domande versione 2, migrazione 096, risposte e consigli nell'app. Tutto insieme; prima la 096 sul database vero, poi si unisce la PR | pronta (29 dicembre 2026); la 096 aspetta l'ok a parte di Stefano |
+| 11.2 | Testi, «2 minuti», domande versione 2, migrazione 096, risposte e consigli nell'app. Tutto insieme; prima la 096 sul database vero, poi si unisce la PR | fatta (29 dicembre 2026); 096 applicata al database vero |
 | 11.3 | Controlli finali e lista per il collaudo dai telefoni | da fare |
 
 **I colori della landing**: fondo bianco, riquadri e testi blu, il rosso solo dove si tocca per andare avanti e nella barra di avanzamento.
