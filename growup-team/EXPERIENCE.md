@@ -30,8 +30,33 @@ tutto con la Lista e il resto dell'app si studia dopo: **non anticiparlo**. Dove
 | 8b | Experience a sé (094): persone separate dalla Lista, pagina della persona in Experience | fatta (24 dicembre 2026) |
 | 8c | «Come muoverti»: i suggerimenti nella pagina della persona, sopra le risposte | fatta (24 dicembre 2026) |
 | 10 | «Invia a un'altra persona» e «Scambiamoci il numero»: piano e decisioni nella sezione qui sotto | in corso |
+| 11 | La landing nuova: colori, testi e domande versione 2. Piano nella sezione qui sotto | in corso |
 | — | Integrazione con il resto dell'app | da studiare dopo |
 | 9 | Rilascio agli altri | **NON adesso** |
+
+## La landing nuova (piano approvato da Stefano il 29 dicembre 2026)
+
+| Passo | Cosa | Stato |
+|---|---|---|
+| 11.1 | Colori, icona, errori e immagine del link. Senza database | fatta (29 dicembre 2026) |
+| 11.2 | Testi, «2 minuti», domande versione 2, migrazione 096, risposte e consigli nell'app. Tutto insieme; prima la 096 sul database vero, poi si unisce la PR | aspetta l'ok di Stefano (e un ok a parte per la 096) |
+| 11.3 | Controlli finali e lista per il collaudo dai telefoni | da fare |
+
+**I colori della landing**: fondo bianco, riquadri e testi blu, il rosso solo dove si tocca per andare avanti e nella barra di avanzamento.
+- Blu `#12386f`: riquadri, marchio, «1 di 6», titolo finale, risposta scelta, contorno della tastiera (bianco dentro i riquadri blu).
+- Rosso `#c4283a` con testo bianco: Inizia a scoprire, Continua, Concludi, Riprova, la parte piena della barra. «Scambiamoci il numero» è **blu pieno in
+  copertina** (lì il rosso è di «Inizia a scoprire») e **rosso nella pagina finale**. «Invia a un'altra persona» è sempre azzurro.
+- Azzurro `#e9f0f9` con testo blu: Indietro, Invia a un'altra persona, riquadro del Partner, «Versione di prova», «Guarda più tardi» (lì dentro «Salva il
+  link» e «Copia» sono bianchi).
+- Testi `#14233a`, secondari, note e testo di esempio nei campi `#55637a`; nei riquadri blu bianco, `#d5e2f3` i più piccoli, `#a9c8ee` i titoletti; «Il prossimo
+  passo» `#2a5fa8`. Bordi e barra vuota `#cfdae8`, cerchi e quadratini `#7288a6`, pulsante non attivo `#dde4ee` con testo `#55637a`.
+- Errori: riquadro `#fdeeee`, bordo e testo `#8f1d1d`, con «!» davanti; il campo sbagliato ha il bordo `#8f1d1d`. L'errore di invio sta nella fascia dei
+  pulsanti, sopra di loro.
+- L'immagine del link è `img/anteprima-blu.jpg` (di Stefano). Cambiandola serve un nome nuovo: WhatsApp può tenere in memoria quella vecchia.
+
+**Già deciso per la 11.2** (29 dicembre 2026): nell'app, in «Le sue risposte», sopra ogni domanda il suo titoletto; chi ha già finito con le domande vecchie
+riparte dall'inizio; solo per la versione 2, alla terza risposta della domanda 6 il consiglio è «Proponi una chiacchierata breve, entro un paio di giorni, e
+spiega i vantaggi sugli acquisti con un esempio.»
 
 ## «Scambiamoci il numero» e «Invia a un'altra persona» (piano approvato da Stefano il 25 dicembre 2026)
 
@@ -40,13 +65,13 @@ l'invito a un'altra persona.
 
 | Passo | Cosa | Stato |
 |---|---|---|
-| 10.1 | Tavola di prova. Scelta la **B**: il numero in un riquadro bianco suo, sotto quello verde | fatta (25 dicembre 2026) |
+| 10.1 | Tavola di prova. Scelta la **B**: il numero in un riquadro bianco suo, sotto quello verde (dal 29 dicembre 2026 blu) | fatta (25 dicembre 2026) |
 | 10.2 | «Invia a un'altra persona», senza database | fatta (25 dicembre 2026) |
 | 10.3 | Il numero del Partner nell'app, il segno nel QR, la migrazione (ok di Stefano a parte prima del database vero). La pagina impara a leggere il segno in questo stesso passo, altrimenti i QR nuovi non si aprono | fatta (25 dicembre 2026); 095 applicata al database vero |
 | 10.4 | «Scambiamoci il numero» in copertina e nella pagina finale | fatta (25 dicembre 2026) |
 | 10.5 | Controlli finali: sicurezza, privacy e motore di Safari fatti (25 dicembre 2026). Resta il collaudo dai telefoni | in parte |
 
-**«Invia a un'altra persona»** (fatto): per tutti, anche per chi arriva dal link girato. Pulsante pieno nella pagina finale, scritta piccola in
+**«Invia a un'altra persona»** (fatto): per tutti, anche per chi arriva dal link girato. Pulsante azzurro nella pagina finale, scritta piccola in
 copertina accanto a «Guarda più tardi» (e sotto il modulo dei contatti). Apre la condivisione del telefono con «Ti giro questo invito: 6 domande,
 circa 3 minuti. [link]»; se non c'è copia testo e link e dice «Copiato». Mai un nome nel testo. Stesso link e stesso codice: chi lo riceve segue
 il percorso della fase 5. Nell'anteprima del Partner: «Anteprima: non invia niente».
@@ -147,6 +172,8 @@ Il telefono con l'app riconosce i propri inviti e mostra solo l'anteprima: per f
 - [ ] Barra a 5 voci su tutti e due i telefoni; un altro Partner ne vede 4. Firma «Stefano» e «Alessia».
 - [ ] Nuovo invito; il QR inquadrato da un altro telefono; il messaggio di WhatsApp; «Condividi».
 - [ ] Massimo: «Ciao Massimo!», tre risposte, chiude, riapre, continua, «Concludi». Nell'app «Aperto», poi «Ha finito le domande».
+- [ ] Colori nuovi, su iPhone e su Android: tutte le pagine, un errore del modulo, «Concludi» in modalità aereo, il testo ingrandito dalle impostazioni.
+- [ ] Il link mandato su WhatsApp mostra l'immagine blu (può volerci un po' se il telefono ricorda quella vecchia).
 - [ ] «Guarda più tardi» → «Salva il link» su iPhone e su Android.
 - [ ] «Invia a un'altra persona», su iPhone e su Android: dalla copertina e dalla pagina finale si apre la condivisione; nella chat arrivano testo e
       link, senza nomi, e il link si apre. Anche da Laura. Dal telefono con l'app: «Anteprima: non invia niente».

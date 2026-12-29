@@ -109,34 +109,35 @@ function vCopertina(){
     titolone(),
     el("p", { class:"grande" }, "Ogni giorno scegli qualcosa per te, per chi ami e per la tua casa. E se da quelle stesse scelte potessi ottenere qualcosa in più?"),
     el("p", { class:"piccolo" }, "Un percorso di 6 domande, fatto per te. Scopri cosa conta davvero nei tuoi acquisti."),
-    pulsante("Inizia a scoprire", "btn oro", () => vai(1)),
+    pulsante("Inizia a scoprire", "btn inizia", () => vai(1)),
     el("p", { class:"nota" }, `Il tuo nome e le tue risposte arrivano solo a ${i.firma}, che ti ha invitato.`),
     el("p", { class:"nota" }, "Circa 3 minuti · Nessun impegno"))),
-    vScambio(),
+    vScambio("btn cambio blu"),
     el("div", { class:"altro" }, st.tardi ? null : pulsante("Guarda più tardi", "testuale", () => { st.tardi = true; disegna(); document.querySelector(".tardi").focus(); }),
       pulsanteGira("testuale")),
     st.tardi ? vTardi() : null), piede()];
 }
 /* chi ha inquadrato il QR non ha un messaggio da riaprire: il link se lo salva da qui */
 function vTardi(){
-  const copia = pulsante("Copia", "btn menta", async () => {
+  const copia = pulsante("Copia", "btn azzurro", async () => {
     try{ await navigator.clipboard.writeText(location.href); copia.textContent = "Copiato"; }
     catch(e){ window.prompt("Copia", location.href); }
   });
   return el("div", { class:"tardi", tabindex:-1, role:"status" }, el("p", {}, "Va bene. Salva il link per riaprirlo quando vuoi."),
-    el("div", { class:"due" }, navigator.share ? pulsante("Salva il link", "btn menta", () => { navigator.share({ url:location.href }).catch(() => {}); }) : null, copia));
+    el("div", { class:"due" }, navigator.share ? pulsante("Salva il link", "btn azzurro", () => { navigator.share({ url:location.href }).catch(() => {}); }) : null, copia));
 }
 
 /* «Scambiamoci il numero»: solo sul primo telefono arrivato dal QR, perché solo lì il database manda il numero del Partner. È un link alla sua
    chat con il testo già scritto: lo invia la persona, mai da solo. Si apre in questa scheda, così tornando da WhatsApp l'invito è ancora qui.
-   Lo scambio del numero va detto per primo: mai presentarlo come un modo per salvare l'invito */
-function vScambio(){
+   Lo scambio del numero va detto per primo: mai presentarlo come un modo per salvare l'invito.
+   In copertina il pulsante è blu, perché il rosso è di «Inizia a scoprire»; nella pagina finale è rosso */
+function vScambio(classe){
   const i = st.invito;
   if(!i.numero && !i.scambio) return null;
   const testo = `Ciao ${i.firma}, sono ${i.nome}. Ti lascio il mio numero. Qui resta anche il link dell'invito: ${linkNormale(i)}`;
   const dentro = [simboloChat(), el("span", {}, "Scambiamoci il numero")];
-  const b = i.numero && !i.anteprima ? el("a", { class:"btn cambio", href:`https://wa.me/${i.numero}?text=${encodeURIComponent(testo)}`, rel:"noopener noreferrer" }, ...dentro)
-    : el("button", { type:"button", class:"btn cambio", "aria-live":"polite", onclick:() => { b.textContent = "Anteprima: non invia niente"; } }, ...dentro);
+  const b = i.numero && !i.anteprima ? el("a", { class:classe, href:`https://wa.me/${i.numero}?text=${encodeURIComponent(testo)}`, rel:"noopener noreferrer" }, ...dentro)
+    : el("button", { type:"button", class:classe, "aria-live":"polite", onclick:() => { b.textContent = "Anteprima: non invia niente"; } }, ...dentro);
   return el("div", { class:"scambio" }, el("p", {}, `Scrivi a ${i.firma} su WhatsApp: vi scambiate il numero e nella chat ti resta anche questo invito.`), b);
 }
 function simboloChat(){
@@ -229,8 +230,7 @@ function vDomanda(n){
       el("div", { class:"scheda" }, el("p", { class:"etichetta" }, d.sopra), el("h1", {}, d.titolo), el("p", {}, d.testo)),
       el("div", { class:"punto", role:"group", "aria-labelledby":"chiedo", "aria-describedby":"aiuto" }, el("p", { class:"etichetta" }, "Il tuo punto di vista"),
         el("h2", { id:"chiedo" }, d.chiedo), el("p", { class:"aiuto", id:"aiuto" }, d.aiuto), ...righe),
-      el("p", { class:"errore avviso-invio", role:"alert" }),
-      el("div", { class:"comandi" }, n === 1 && st.invito.entrato ? null : pulsante("Indietro", "btn menta", () => history.back()), avanti)), piede()];
+      el("div", { class:"comandi" }, el("p", { class:"errore avviso-invio", role:"alert" }), n === 1 && st.invito.entrato ? null : pulsante("Indietro", "btn azzurro", () => history.back()), avanti)), piede()];
 }
 
 function vFine(){
@@ -239,8 +239,8 @@ function vFine(){
     el("h1", {}, (c => c ? `Grazie, ${c}.` : "Grazie.")(st.invito.nome || st.invito.chi || primaParola(st.dati.nome))),
     el("p", { class:"testo" }, "Le scelte migliori iniziano da ciò che conta per te. Ora puoi approfondire con la persona che ti ha invitato e scoprire insieme a lei quali soluzioni sono adatte alle tue esigenze."),
     el("div", { class:"chi" }, el("b", {}, st.invito.firma), el("span", {}, "La persona che ti ha invitato")),
-    vScambio(),
-    pulsanteGira(st.invito.numero || st.invito.scambio ? "btn menta gira" : "btn gira"),
+    vScambio("btn cambio"),
+    pulsanteGira("btn azzurro gira"),
     pulsante("Rivedi le risposte", "testuale", () => vai(1))), piede()];
 }
 function primaParola(n){ return n.trim().split(/\s+/)[0]; }
