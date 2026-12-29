@@ -3581,7 +3581,7 @@ begin
       '[["<b>"],[0],[0],[0],[0],[0]]', '[0,0,0,0,0,0]', '[[0],[0],[0,1,2,3,3],[0],[0],[0]]']) v loop
       perform growup_test.ok(public.experience_rispondi(k, t1, j, 1) = '{"stato":"non_valido"}', '090: risposte non possibili rifiutate: ' || j::text);
     end loop;
-    perform growup_test.ok(public.experience_rispondi(k, t1, null, 1) = '{"stato":"non_valido"}' and public.experience_rispondi(k, t1, buone, 2) = '{"stato":"non_valido"}'
+    perform growup_test.ok(public.experience_rispondi(k, t1, null, 1) = '{"stato":"non_valido"}' and public.experience_rispondi(k, t1, buone, 3) = '{"stato":"non_valido"}'
                            and public.experience_rispondi(k, t1, buone, null) = '{"stato":"non_valido"}', '090: senza risposte o con un''altra versione no');
     -- quelle buone, fino a 5 volte
     perform growup_test.ok(public.experience_rispondi(k, t1, buone, 1) = '{"stato":"ok"}', '090: le risposte si salvano e non tornano indietro');
@@ -3721,7 +3721,7 @@ begin
     insert into public.experience_impostazioni (partner_id, attiva) values (r, true);
     perform growup_test.come(u6);
     perform growup_test.ok(growup_test.righe('select id from public.experience_risposte') = 0 and not exists (select 1 from public.experience_persone where id = la), '091: l''admin e upline non vede né le righe né Laura');
-    perform growup_test.ok(public.copia_dati()::text !~ 'Laura|@laura|0912', '091: Laura non va nella copia dei dati');
+    perform growup_test.ok(public.copia_dati()::text !~ 'Laura|@laura|333 000 0912', '091: Laura non va nella copia dei dati');
     execute 'reset role'; select id into x_id from public.experience_risposte where persona_id = la;
     perform growup_test.come(u6); perform growup_test.deve_fallire(format('select public.experience_visto(%L)', x_id), '091: né segna «Fatto»');
     perform growup_test.come(u5); perform public.experience_visto(x_id);
@@ -3912,6 +3912,35 @@ begin
     execute 'reset role'; update public.experience_impostazioni set attiva = false where partner_id = a; perform growup_test.come(null);
     perform growup_test.ok(public.experience_apri(k, t3, g) = '{"stato":"sconosciuto"}', '095: interruttore spento, il QR è chiuso');
     perform growup_test.come(u5); perform growup_test.deve_fallire('select public.experience_numero(null, null)', '095: né si cambia il numero');
+    execute 'reset role'; delete from public.experience_persone where proprietario = a; delete from public.experience_impostazioni;
+  end;
+
+  -- ---- 096: le domande versione 2 (la 1 resta valida: la provano i controlli 090) ----
+  declare
+    i1 uuid; k text; j jsonb; n int; q int; t1 constant text := repeat('9a', 16);
+    ok2 constant jsonb := '{"stato":"ok"}'; no2 constant jsonb := '{"stato":"non_valido"}';
+  begin
+    execute 'reset role'; insert into public.experience_impostazioni (partner_id, attiva) values (a, true);
+    perform growup_test.come(u5); i1 := public.experience_crea(null, 'Massimo Prova', 'Anna'); select codice into k from public.experience_inviti where id = i1;
+    perform growup_test.come(null); perform public.experience_apri(k, t1);
+    -- due risposte dove se ne può dare una, scelte che non ci sono più, domande vuote o mancanti
+    for j in select v::jsonb from unnest(array['[[0],[0,1],[0],[0],[0],[0]]', '[[3],[0],[0],[0],[0],[0]]', '[[0],[3],[0],[0],[0],[0]]', '[[0],[5],[0],[0],[0],[0]]', '[[0],[0],[4],[0],[0],[0]]', '[[0],[0],[0],[3],[0],[0]]',
+      '[[0],[0],[0],[0],[3],[0]]', '[[0],[0],[0],[0],[0],[3]]', '[[0,1],[0],[0],[0],[0],[0]]', '[[0],[0],[0],[0,1],[0],[0]]', '[[0],[0],[0],[0],[0,1],[0]]', '[[0],[0],[0],[0],[0],[0,1]]', '[[0],[0],[1,1],[0],[0],[0]]',
+      '[[0],[],[0],[0],[0],[0]]', '[[0],[0],[0],[0],[0]]', '[]', 'null']) v loop
+      perform growup_test.ok(public.experience_rispondi(k, t1, j, 2) = no2, '096: versione 2, risposte non possibili rifiutate: ' || j::text);
+    end loop;
+    perform growup_test.ok(public.experience_rispondi(k, t1, null, 2) = no2 and public.experience_rispondi(k, t1, '[[0],[0],[0],[0],[0],[0]]', 0) = no2 and public.experience_rispondi(k, t1, '[[0],[0],[0],[0],[0],[0]]', 3) = no2
+                           and public.experience_rispondi(k, t1, '[[0],[0],[0],[0],[0],[0]]', null) = no2, '096: senza risposte o con una versione che non esiste no');
+    -- la versione 1 e poi la 2 dallo stesso telefono: resta l'ultima, con la sua versione
+    perform growup_test.ok(public.experience_rispondi(k, t1, '[[3],[4,5],[0],[3],[3],[3]]', 1) = ok2, '096: la versione 1 si salva ancora');
+    perform growup_test.ok(public.experience_rispondi(k, t1, '[[2],[2],[0,1,2,3],[2],[2],[2]]', 2) = ok2, '096: la versione 2 si salva, con tutti gli ambiti');
+    execute 'reset role';
+    perform growup_test.ok((select count(*) = 1 and bool_and(versione = 2 and risposte = '[[2],[2],[0,1,2,3],[2],[2],[2]]') from public.experience_risposte where invito_id = i1), '096: una riga sola, con le ultime risposte e la loro versione');
+    -- ogni risposta possibile della versione 2
+    for q in 0..5 loop for n in 0..(case when q = 2 then 3 else 2 end) loop
+      perform growup_test.ok(public.experience_risposte_valide(jsonb_set('[[0],[0],[0],[0],[0],[0]]', array[q::text], jsonb_build_array(n)), 2), '096: domanda ' || (q + 1) || ', risposta ' || (n + 1)); end loop; end loop;
+    perform growup_test.come(null); perform growup_test.deve_fallire('select public.experience_risposte_valide(''[]'', 2)', '096: anon non chiama il controllo interno');
+    perform growup_test.come(u5); perform growup_test.deve_fallire('select public.experience_risposte_valide(''[]'', 2)', '096: né chi è entrato');
     execute 'reset role'; delete from public.experience_persone where proprietario = a; delete from public.experience_impostazioni;
   end;
 

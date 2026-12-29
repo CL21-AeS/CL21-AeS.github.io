@@ -10745,7 +10745,7 @@ function linkExp(x){ return location.origin + location.pathname.replace(/growup-
 function linkQrExp(x){ return linkExp(x) + (x.segno ? "." + x.segno : ""); }
 /* il testo di WhatsApp e Condividi (scelto da Stefano il 24 dicembre 2026): di solito va a una persona appena conosciuta, quindi dice chi
    scrive (la firma dell'invito) e non dà confidenza. Mai il nome di chi lo riceve: il messaggio si può girare */
-function messaggioExp(x){ return `Ciao, sono ${x.firma}. Come d'accordo ti mando il link: 3 minuti, quando ti è comodo. ${linkExp(x)}`; }
+function messaggioExp(x){ return `Ciao, sono ${x.firma}. Come d'accordo ti mando il link: 2 minuti, quando ti è comodo. ${linkExp(x)}`; }
 function finitoExp(x){ return st.expRisposte.some(r => r.invito_id === x.id && r.persona_id === x.persona_id && r.finito_il); }
 function statoExp(x){ return finitoExp(x) ? { cl:"v", txt:"Ha finito le domande" } : x.aperto_il ? { cl:"g", txt:"Aperto" } : x.inviato_il ? { cl:"g", txt:"Inviato" } : { cl:"", txt:"Da inviare" }; }
 function quandoExp(x){ const g = giornoExp(x.creato_il); return g === oggi() ? "Invito di oggi" : `Invito ${delGiornoExp(g)}`; }
@@ -10817,7 +10817,9 @@ function scadeExp(p){
   return n <= 30 ? Math.max(0, n) : null;
 }
 /* ---- 093, fase 7: le risposte e la provenienza, nella pagina della persona ---- */
-/* le domande della landing (invito/invito.js, identiche: lo controlla la sezione 176 dei test), per versione */
+/* le domande della landing (invito/invito.js, identiche: lo controlla la sezione 176 dei test), per versione. Quelle vecchie non si tolgono: servono
+   a leggere le risposte già date. I titoletti, uguali nelle due versioni, dicono di cosa parla la domanda (alcune da sole non si capiscono) */
+const TITOLETTI_EXP = ["Le tue scelte quotidiane", "Dietro ogni prodotto", "Le tue esigenze", "Il consumo intelligente", "Un modo diverso di consumare", "La libertà di scegliere"];
 const DOMANDE_EXP = { 1:[
   { d:"Quando acquisti i prodotti che utilizzi ogni giorno, quanto sei aperto a valutare nuove alternative?",
     s:["Sono abituato ai prodotti che utilizzo.", "Ogni tanto mi piace provare qualcosa di nuovo.", "Sono sempre interessato a conoscere alternative migliori.", "Sto cercando un modo per migliorare i miei acquisti."] },
@@ -10831,6 +10833,17 @@ const DOMANDE_EXP = { 1:[
     s:["Provando un singolo prodotto.", "Provando alcuni prodotti che mi interessano.", "Sostituendo gradualmente alcuni prodotti che utilizzo abitualmente.", "Valutando un nuovo modo di gestire i miei acquisti quotidiani."] },
   { d:"Se esistesse una modalità di acquisto con vantaggi dedicati a chi utilizza abitualmente questi prodotti, quanto ti interesserebbe conoscerla?",
     s:["Per il momento mi interessa solamente conoscere i prodotti.", "Potrebbe interessarmi dopo averli provati.", "Mi piacerebbe capire quali vantaggi potrei avere.", "Vorrei approfondire questa possibilità."] }
+], 2:[   // 29 dicembre 2026
+  { d:"E tu, come scegli?", s:["Uso quasi sempre gli stessi prodotti.", "Ogni tanto mi piace provare qualcosa di nuovo.", "Cerco spesso alternative migliori."] },
+  { d:"Quale aspetto è più importante per te?", s:["La qualità", "L’efficacia e i risultati", "Il prezzo"] },
+  { d:"In quali ambiti della tua quotidianità ti piacerebbe scoprire qualcosa di nuovo?",
+    s:["Nutrizione e benessere", "Bellezza", "Cura della persona", "Cura della casa"] },
+  { d:"Come scegli quale acquistare?",
+    s:["Scelgo quello che costa meno al momento dell’acquisto.", "Cerco il miglior rapporto tra qualità e prezzo.", "Preferisco quello che mi offre i risultati migliori."] },
+  { d:"Come preferiresti iniziare?",
+    s:["Provando un singolo prodotto.", "Provando alcuni prodotti che mi interessano.", "Sostituendo gradualmente alcuni prodotti che utilizzo abitualmente."] },
+  { d:"Se esistesse una modalità di acquisto con vantaggi dedicati a chi utilizza abitualmente questi prodotti, quanto ti interesserebbe conoscerla?",
+    s:["Per il momento mi interessa solamente conoscere i prodotti.", "Potrebbe interessarmi dopo averli provati.", "Mi piacerebbe capire quali vantaggi potrei avere."] }
 ] };
 function arriviExp(p){ return st.expRisposte.filter(r => r.persona_id === p.id).sort((a, b) => a.creato_il < b.creato_il ? 1 : -1); }
 /* quello che ha scritto, solo se è diverso da quello che c'è nella scheda (chi scrive potrebbe essere un altro) */
@@ -10839,7 +10852,7 @@ function scrittoExp(r, p){
     && (!r.contatto_scritto || (num1 ? num1 === cifreTelefono(p.contatto) : uguale(r.contatto_scritto, p.contatto))) && (!r.social_scritto || uguale(r.social_scritto, p.social));
   return stesso ? "" : [r.nome_scritto, r.contatto_scritto, r.social_scritto].filter(Boolean).join(", ");
 }
-if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { DOMANDE_EXP });
+if(window.GROWUP_TEST) Object.assign(window.GROWUP_TEST, { DOMANDE_EXP, TITOLETTI_EXP });
 /* da quale invito arriva e il consenso */
 function vArrivoExp(p){
   return arriviExp(p).filter(r => r.girato).map(r => { const x = r.invito_id && st.expInviti.find(y => y.id === r.invito_id), da = personaExp(x), scritto = scrittoExp(r, p);
@@ -10854,7 +10867,7 @@ function unibileExp(p){ return arriviExp(p).some(r => r.girato && !r.gia_in_list
 function vRisposteExp(p){
   return arriviExp(p).filter(r => r.finito_il && Array.isArray(r.risposte) && DOMANDE_EXP[r.versione]).map(r => `<div class="card risposte-exp">
     <div class="spread"><span class="eyebrow">Le sue risposte</span><span class="small">${esc(dataIt(giornoExp(r.finito_il)))}</span></div>
-    <dl>${DOMANDE_EXP[r.versione].map((x, k) => `<dt>${esc(x.d)}</dt>${(Array.isArray(r.risposte[k]) ? r.risposte[k] : []).filter(n => x.s[n]).map(n => `<dd>${esc(x.s[n])}</dd>`).join("")}`).join("")}</dl></div>`).join("");
+    <dl>${DOMANDE_EXP[r.versione].map((x, k) => `<dt><span class="eyebrow">${esc(TITOLETTI_EXP[k])}</span> ${esc(x.d)}</dt>${(Array.isArray(r.risposte[k]) ? r.risposte[k] : []).filter(n => x.s[n]).map(n => `<dd>${esc(x.s[n])}</dd>`).join("")}`).join("")}</dl></div>`).join("");
 }
 /* «Come muoverti» (24 dicembre 2026): i suggerimenti, con i testi approvati da Stefano (EXPERIENCE.md: si cambiano solo con il suo ok),
    scelti dalle risposte, per versione delle domande come DOMANDE_EXP. Tre righe: da cosa partire (domande 3 e 5), come parlarne (2 e 4),
@@ -10869,6 +10882,14 @@ const SUGGERIMENTI_EXP = { 1:{
   sceglie:["Porta un conto semplice sul costo per utilizzo.", "Confronta con quello che usa già.", "Ragiona già sui numeri: portali.", "Lascia che giudichi dopo la prova."],
   passo:["Resta sui prodotti. Della modalità di acquisto parla solo se te lo chiede.", "Prima la prova. Risentitevi dopo che l'ha usato e riparti da com'è andata.",
     "Proponi una chiacchierata breve e spiega i vantaggi con un esempio.", "Proponi un giorno e un'ora, entro un paio di giorni."] } };
+/* versione 2 (29 dicembre 2026): gli stessi testi per le risposte rimaste. Attenzione alla domanda 4, dove «i risultati migliori» è passata da quarta a
+   terza; nella 6 l'ultimo testo è nuovo, scritto da Stefano */
+SUGGERIMENTI_EXP[2] = { ambiti:SUGGERIMENTI_EXP[1].ambiti, piuAmbiti:SUGGERIMENTI_EXP[1].piuAmbiti,
+  inizio:["Proponi un prodotto solo.", "Proponi due o tre prodotti dello stesso ambito.", "Parti da un prodotto che sta per finire."],
+  conta:["Racconta un dettaglio concreto di come è fatto il prodotto.", "Fai provare, invece di descrivere.", "Parla di costo per utilizzo, non solo di prezzo."],
+  sceglie:["Porta un conto semplice sul costo per utilizzo.", "Confronta con quello che usa già.", "Lascia che giudichi dopo la prova."],
+  passo:["Resta sui prodotti. Della modalità di acquisto parla solo se te lo chiede.", "Prima la prova. Risentitevi dopo che l'ha usato e riparti da com'è andata.",
+    "Proponi una chiacchierata breve, entro un paio di giorni, e spiega i vantaggi sugli acquisti con un esempio."] };
 function suggerimentiExp(r){
   const s = r && SUGGERIMENTI_EXP[r.versione], ris = k => r && Array.isArray(r.risposte) && Array.isArray(r.risposte[k]) ? r.risposte[k] : [];
   if(!s) return [];

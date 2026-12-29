@@ -34,7 +34,7 @@ sql(`insert into auth.users (id) values ('${uid}')`); sql(`insert into accessi (
 const app = q => sql(`select set_config('request.jwt.claim.sub','${uid}',false), set_config('request.jwt.claims','{"sub":"${uid}","role":"authenticated"}',false); set role authenticated; ${q}`).split("\n").slice(1).join("\n");
 const N = "390000000956", crea = nome => { const id = app(`select experience_crea(null, '${nome}', 'Anna', '${N}')`), [c, s] = sql(`select codice||' '||segno from experience_inviti where id='${id}'`).split(" "); return { id, link:`${CASA}/invito/#${c}`, qr:`${CASA}/invito/#${c}.${s}` }; };
 try{
-  const x = crea("Massimo Prova"), A = await telefono(), L = await telefono(), testo = `Ti giro questo invito: 6 domande, circa 3 minuti. ${x.link}`;
+  const x = crea("Massimo Prova"), A = await telefono(), L = await telefono(), testo = `Ti giro questo invito: 6 domande, circa 2 minuti. ${x.link}`;
   // Massimo inquadra il QR
   let r = await A.apre(x.qr); check(r.numero === N && await A.url() === x.link, "dal QR arriva il numero e il segno sparisce dall'indirizzo (" + await A.url() + ")");
   check(await A.c(".scambio a") === 1 && await A.js(() => document.documentElement.scrollWidth <= innerWidth && [...document.images].every(i => i.complete && i.naturalWidth)), "la copertina con il riquadro, foto caricate, niente di lato"); await A.foto("safari-copertina.png");
