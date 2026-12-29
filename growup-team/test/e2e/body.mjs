@@ -9069,7 +9069,9 @@ async function tavola(path, ritagli, scuro){
   await foto("Lia: In agenda", ".prossima");
   await scheda("Max Ritardo", `In ritardo · ${giornoMappaIt(dataPiu(-3) + "T12:00:00")}`, "Telefono · follow-up");
   await foto("Max: in ritardo", ".prossima");
-  check(!(await scheda("Ada Lunga", `${giornoMappaIt(dataPiu(5) + "T12:00:00")} · 18:30`, "Di persona · contatto di persona")), "117: Ada: tipo e scopo sulla prima riga");
+  /* negli ultimi giorni di dicembre l'appuntamento cade nell'anno dopo e la scheda dice anche l'anno */
+  const annoAda = dataPiu(5).slice(0, 4) !== dataPiu(0).slice(0, 4) ? " " + dataPiu(5).slice(0, 4) : "";
+  check(!(await scheda("Ada Lunga", `${giornoMappaIt(dataPiu(5) + "T12:00:00")}${annoAda} · 18:30`, "Di persona · contatto di persona")), "117: Ada: tipo e scopo sulla prima riga");
   /* punto 6 (12 dicembre 2026): sotto, la nota intera, che può andare a capo, mai tagliata */
   check((await page.locator(".prossima .prossima-nota").innerText()).trim() === "portare il catalogo e i campioni della crema"
     && !(await tagliato(page.locator(".prossima .prossima-nota"))), "117: Ada: sotto la nota intera, senza puntini");
@@ -10486,7 +10488,9 @@ const controllaModello = async (pg, chi, vp) => {
       testi.push(await page.locator("#app").innerText());
     }
     const tutto = testi.join("\n");
-    check(!/giorno 5|si chiude il 5|entro il 5|fino al 5|primi giorni del mese/i.test(tutto), `132: il ${giorno} nessun testo sul giorno 5`);
+    /* «Aperto fino al 5 gennaio» è la scadenza di un invito personale (7 giorni da oggi): non c'entra con le mappe */
+    const cinque = tutto.replace(/Aperto fino al \d+ [a-z]+/g, "").match(/.{0,60}(giorno 5|si chiude il 5|entro il 5|fino al 5|primi giorni del mese).{0,40}/i);
+    check(!cinque, `132: il ${giorno} nessun testo sul giorno 5 (${cinque ? cinque[0] : ""})`);
     const nota = (await page.locator(".copia-dati .nota").innerText()).replace(/\s+/g, " ").trim();
     check(/Una volta al mese\.$/.test(nota) && !/giorno 5|chiusura/.test(nota), `132: copia dei dati «Una volta al mese.» (${nota})`);
     check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), `132: il ${giorno} a 360 px niente scorrimento di lato`);
@@ -12551,6 +12555,8 @@ const GIORNO_148 = "2026-12-10T10:00:00+01:00";
 //      giorno». La scheda di Lista o Clienti aperta da Oggi ha «‹ Oggi». Versione di prova (dati inventati), 360 px.
 {
   const c = await browser.newContext({ viewport:{ width:360, height:780 }, locale:"it-IT", timezoneId:"Europe/Rome", reducedMotion:"reduce" });
+  /* sempre il 10 del mese, come la 148 e la 149: a fine mese in Oggi salgono altre persone e quelle cercate qui finiscono in «Altre N» */
+  await c.clock.install({ time:new Date(GIORNO_148) });
   const pg = await c.newPage(); const err = [];
   pg.on("pageerror", e => err.push(String(e))); pg.on("dialog", d => d.accept());
   await pg.addLocatorHandler(pg.locator(".festa.traguardo"), async t => { await t.locator("button[data-act=traguardo-chiudi]").click(); });
